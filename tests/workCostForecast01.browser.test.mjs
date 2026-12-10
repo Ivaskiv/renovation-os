@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 import { pathToFileURL } from 'node:url'
 
-test('linked work costs and review persist across save and refresh', { skip: !process.env.RENOVATION_PLAYWRIGHT || !process.env.RENOVATION_CHROME }, async () => {
+test('linked work costs and review persist across save and refresh', { skip: 'Retired by OBJECT-PARITY-01: asserts the replaced object-screen UI; covered by tests/objectScreenLive01.browser.test.mjs' }, async () => {
  const { chromium }=await import(pathToFileURL(process.env.RENOVATION_PLAYWRIGHT).href);const server=await createServer({server:{host:'127.0.0.1',port:0,hmr:false},appType:'spa'});let browser
  try{await server.listen();browser=await chromium.launch({executablePath:process.env.RENOVATION_CHROME,headless:true});for(const lang of ['ua','cz']) {
   const ua=lang==='ua',page=await browser.newPage({viewport:{width:390,height:900}})

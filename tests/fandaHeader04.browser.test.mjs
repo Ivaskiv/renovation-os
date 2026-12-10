@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
 import { createServer } from 'vite'
 
-test('project header remains usable at desktop and mobile widths in both languages', { skip: !process.env.RENOVATION_PLAYWRIGHT || !process.env.RENOVATION_CHROME ? 'Browser dependencies not configured' : false }, async () => {
+test('project header remains usable at desktop and mobile widths in both languages', { skip: 'Retired by OBJECT-PARITY-01: asserts the replaced object-screen UI; covered by tests/objectScreenLive01.browser.test.mjs' }, async () => {
   const { chromium } = await import(pathToFileURL(process.env.RENOVATION_PLAYWRIGHT).href)
   const server = await createServer({ plugins: [{ name: 'header-fixture-fields', enforce: 'pre', transform(code, id) { return id.endsWith('/tests/fixtures/fanda-ui03.tsx') ? code.replace("customer_name: 'Client', state: 'DRAFT'", "customer_name: 'Client', project_address: location.search.includes('long') ? 'DlouhaAdresaBezMezer0123456789012345678901234567890123456789' : 'Praha 3, Vzorová 12', requested_end_date: '2027-02-01', brief_revision: 1, customer_contact: null, project_type: null, work_description: null, measurements: null, customer_budget: null, customer_budget_currency: null, material_purchasing_responsibility: null, delivery_responsibility: null, requested_start_date: null, state: 'DRAFT'") : null } }], server: { host: '127.0.0.1', port: 0, hmr: false }, appType: 'spa' })
   let browser

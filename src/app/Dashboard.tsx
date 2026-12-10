@@ -285,7 +285,8 @@ export function Dashboard({ onSignOut, identity, client }: { onSignOut: () => vo
           <footer><span>RENOVATION OS <b> / </b> {t.footer}</span></footer>
         </div>}
       </main>
-      <AssistantLauncher analysisRequest={analysisRequest} language={language} context={stepHelp} route={route} selectedProjectId={selectedProjectId} view={accountView ? 'account' : plansView ? 'plans' : 'route'} clearContext={() => setStepHelp(null)} />
+      {/* The object screen has its own launcher with a bell and one drawer (OBJECT-PARITY-01). */}
+      {!(route.section === 'projects' && route.workspace === 'estimate' && !route.invalid && route.projectId && selectedProjectId === route.projectId && !accountView && !plansView) && <AssistantLauncher analysisRequest={analysisRequest} language={language} context={stepHelp} route={route} selectedProjectId={selectedProjectId} view={accountView ? 'account' : plansView ? 'plans' : 'route'} clearContext={() => setStepHelp(null)} />}
     </div>
   )
 }
