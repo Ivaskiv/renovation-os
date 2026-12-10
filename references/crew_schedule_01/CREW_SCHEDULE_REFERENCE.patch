@@ -1,0 +1,423 @@
+--- a/src/features/crew/WorkersDemoPage.tsx
++++ b/src/features/crew/WorkersDemoPage.tsx
+@@ -1,14 +1,14 @@
+ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+ import {
+-  approvePending, normalize, paymentPeriodTotals, periodIncludes, summarize, validateNewWorker,
+-  type DemoPayment, type DemoShift, type DemoWorker, type PaymentType, type Period, type WorkerType,
++  approvePending, applySchedule, normalize, paymentPeriodTotals, periodIncludes, previewSchedule, summarize, validateNewWorker,
++  type DemoPayment, type DemoShift, type DemoWorker, type PaymentType, type Period, type WorkerType, type ScheduleInput,
+ } from './workersDemoLogic'
+ import {
+-  demoBrigades, demoPayments, demoProjects, demoShifts, demoSpecializations, demoWorkers,
++  demoBrigades, demoProjects, demoShifts, demoSpecializations, demoWorkers,
+ } from './workersDemoData'
+ import './WorkersDemoPage.css'
+ 
+-const anchor = '2026-11-20'
++const initialDate = '2026-11-20'
+ const formatMoney = (amount: number) => `${new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: 2 }).format(amount)} Kč`
+ const formatHours = (hours: number) => new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 2 }).format(hours)
+ const workerName = (worker?: DemoWorker) => worker ? [worker.firstName, worker.lastName].filter(Boolean).join(' ') : 'Невідомий'
+@@ -89,8 +89,16 @@
+ export default function WorkersDemoPage() {
+   const [workers, setWorkers] = useState<DemoWorker[]>(() => [...demoWorkers])
+   const [shifts, setShifts] = useState<DemoShift[]>(() => [...demoShifts])
+-  const [payments, setPayments] = useState<DemoPayment[]>(() => [...demoPayments])
++  const [payments, setPayments] = useState<DemoPayment[]>([])
+   const [period, setPeriod] = useState<Period>('week')
++  const [viewDate, setViewDate] = useState(initialDate)
++  const [activeTab, setActiveTab] = useState<'workers' | 'plan' | 'timesheet' | 'payroll' | 'workerDemo'>('workers')
++  const [scheduleInput, setScheduleInput] = useState<ScheduleInput>({
++    projectId: 'kralupy2', workerIds: demoWorkers.map(worker => worker.id),
++    from: '2026-11-24', to: '2026-11-27', weekdays: [1, 2, 3, 4, 5],
++    startTime: '07:00', endTime: '16:00', breakMinutes: 60,
++  })
++  const [reviewedSignature, setReviewedSignature] = useState<string | null>(null)
+   const [filter, setFilter] = useState<'all' | WorkerType>('all')
+   const [query, setQuery] = useState('')
+   const [showModal, setShowModal] = useState(false)
+@@ -108,9 +116,9 @@
+ 
+   const workerById = useMemo(() => new Map(workers.map(w => [w.id, w])), [workers])
+   const specialtyByCode = useMemo(() => new Map(demoSpecializations.map(s => [s.code, s])), [])
+-  const summary = useMemo(() => summarize(workers, shifts, payments, period), [workers, shifts, payments, period])
+-  const periodShifts = useMemo(() => shifts.filter(s => periodIncludes(s.date, period)), [shifts, period])
+-  const periodPayments = useMemo(() => payments.filter(p => periodIncludes(p.date, period)), [payments, period])
++  const summary = useMemo(() => summarize(workers, shifts, payments, period, viewDate), [workers, shifts, payments, period, viewDate])
++  const periodShifts = useMemo(() => shifts.filter(s => periodIncludes(s.date, period, viewDate)), [shifts, period, viewDate])
++  const periodPayments = useMemo(() => payments.filter(p => periodIncludes(p.date, period, viewDate)), [payments, period, viewDate])
+   const outstandingPending = periodShifts.filter(s => s.status === 'PENDING')
+   const visibleWorkers = workers.filter(worker => {
+     const specialty = specialtyByCode.get(worker.primarySpecializationId)
+@@ -118,9 +126,25 @@
+     return (filter === 'all' || filter === worker.type) && normalize(words).includes(normalize(query))
+   })
+   const selectedWorker = workerById.get(selectedWorkerId)
+-  const monthShifts = shifts.filter(s => s.date.startsWith('2026-11'))
+-  const monthSummary = summarize(workers, monthShifts, payments, 'month')
+-  const monthPayments = paymentPeriodTotals(payments, '2026-11')
++  const month = viewDate.slice(0, 7)
++  const monthShifts = shifts.filter(s => s.date.startsWith(month))
++  const monthSummary = summarize(workers, monthShifts, payments, 'month', viewDate)
++  const monthPayments = paymentPeriodTotals(payments, month)
++  const planRows = shifts.filter(shift => shift.plannedHours !== null && shift.projectId === scheduleInput.projectId && shift.date >= scheduleInput.from && shift.date <= scheduleInput.to).sort((a, b) => a.date.localeCompare(b.date) || a.workerId.localeCompare(b.workerId))
++  const scheduleSignature = JSON.stringify(scheduleInput)
++  const planPreview = useMemo(() => previewSchedule(shifts, workers, demoProjects, scheduleInput), [shifts, workers, scheduleInput])
++  const scheduleReviewed = reviewedSignature === scheduleSignature
++  const validPlan = !planPreview.error && planPreview.conflicts.length === 0 && (planPreview.newRows.length + planPreview.attachPlans.length) > 0
++  function updateSchedule(patch: Partial<ScheduleInput>) { setScheduleInput(current => ({ ...current, ...patch })); setReviewedSignature(null) }
++  function confirmSchedule() {
++    if (!scheduleReviewed || !validPlan) return
++    const verified = previewSchedule(shifts, workers, demoProjects, scheduleInput)
++    if (verified.error || verified.conflicts.length) return
++    setShifts(current => applySchedule(current, verified))
++    setReviewedSignature(null)
++    setViewDate(scheduleInput.from)
++    setMessage(`ДЕМО: план оновлено. Нових змін: ${verified.newRows.length}; доповнено планом: ${verified.attachPlans.length}; без змін: ${verified.skipped}. Фактичні години та виплати не змінено.`)
++  }
+   const currentMonthPaid = monthPayments.advances + monthPayments.salaries + monthPayments.topUps
+ 
+   function createWorker(worker: DemoWorker) {
+@@ -133,17 +157,17 @@
+     const amount = Number(payAmount)
+     if (!Number.isFinite(amount) || amount <= 0) { setPayError('Вкажіть додатну суму.'); return }
+     if (!/^\d{4}-\d{2}$/.test(payPeriod)) { setPayError('Вкажіть місяць нарахування.'); return }
+-    setPayments(current => [...current, { id: `payment-new-${Date.now()}`, workerId: payWorkerId, date: anchor, payPeriod, type: payType, amountCZK: amount, status: 'PENDING', source: 'SYNTHETIC_DEMO' }])
++    setPayments(current => [...current, { id: `payment-new-${Date.now()}`, workerId: payWorkerId, date: initialDate, payPeriod, type: payType, amountCZK: amount, status: 'PENDING', source: 'SYNTHETIC_DEMO' }])
+     setPayAmount('')
+     setPayError('')
+     setShowPaymentForm(false)
+     setMessage('Створено ДЕМО-операцію зі статусом «Очікує»; гроші не переказано.')
+   }
+-  const employeeShifts = shifts.filter(s => s.workerId === selectedWorkerId && s.date.startsWith('2026-11'))
++  const employeeShifts = shifts.filter(s => s.workerId === selectedWorkerId && s.date.startsWith(month))
+   const employeeApprovedHours = employeeShifts.filter(s => s.status === 'APPROVED').reduce((sum, s) => sum + (s.actualHours ?? 0), 0)
+   const employeeAccrual = selectedWorker?.rateCZK == null ? null : employeeApprovedHours * selectedWorker.rateCZK
+-  const employeePaid = payments.filter(p => p.workerId === selectedWorkerId && p.payPeriod === '2026-11' && p.status === 'CONFIRMED').reduce((sum, p) => sum + p.amountCZK, 0)
+-  const employeeNext = shifts.find(s => s.workerId === selectedWorkerId && s.status === 'PLANNED' && s.date >= anchor)
++  const employeePaid = payments.filter(p => p.workerId === selectedWorkerId && p.payPeriod === month && p.status === 'CONFIRMED').reduce((sum, p) => sum + p.amountCZK, 0)
++  const employeeNext = shifts.find(s => s.workerId === selectedWorkerId && s.plannedHours !== null && s.date >= viewDate)
+   const running = clockStart !== null && clockWorkerId === selectedWorkerId
+ 
+   return <div className="rw-page">
+@@ -154,45 +178,64 @@
+     <p className="rw-demo-note" role="note"><span className="rw-dot" />ДЕМО · 5 імен і ставок взято з Excel власника; спеціалізації, типи, зміни та платежі — демонстраційні. Без запису в БД чи геолокації.</p>
+     {message && <p className="rw-alert" role="status">{message} <button type="button" onClick={() => setMessage('')} aria-label="Закрити повідомлення">×</button></p>}
+ 
+-    <div className="rw-period-bar"><div><strong>Показники команди</strong><small>Зріз на 20.11.2026 · часова зона Europe/Prague</small></div><div role="group" className="rw-filters" aria-label="Період">{(['day', 'week', 'month'] as const).map(p => <button key={p} type="button" aria-pressed={period === p} onClick={() => setPeriod(p)}>{p === 'day' ? 'ДЕНЬ' : p === 'week' ? 'ТИЖДЕНЬ' : 'МІСЯЦЬ'}</button>)}</div></div>
++    <nav className="rw-tabs" aria-label="Розділи команди">
++      {([['workers', '1. ПРАЦІВНИКИ'], ['plan', '2. ГРАФІК'], ['timesheet', '3. ТАБЕЛЬ'], ['payroll', '4. ВИПЛАТИ'], ['workerDemo', 'КАБІНЕТ · ДЕМО']] as const).map(([tab, label]) =>
++        <button key={tab} type="button" aria-current={activeTab === tab ? 'page' : undefined} onClick={() => setActiveTab(tab)}>{label}</button>
++      )}
++    </nav>
++    <div className="rw-period-bar"><div><strong>Показники команди</strong><small>Період від {viewDate} · Europe/Prague · ДЕМО</small></div><div className="rw-period-actions"><label>Дата <input type="date" value={viewDate} onChange={event => setViewDate(event.target.value)} /></label><div role="group" className="rw-filters" aria-label="Період">{(['day', 'week', 'month'] as const).map(p => <button key={p} type="button" aria-pressed={period === p} onClick={() => setPeriod(p)}>{p === 'day' ? 'ДЕНЬ' : p === 'week' ? 'ТИЖДЕНЬ' : 'МІСЯЦЬ'}</button>)}</div></div></div>
+     <div className="rw-kpis">
+       {[
+-        ['Працівників', workers.length, `${workers.filter(w => w.type === 'PERMANENT').length} постійних · ${workers.filter(w => w.type === 'BRIGADE').length} бригадників`],
+-        ['Запланованих змін', summary.plannedShifts, 'План окремо від факту'],
+-        ['Повідомлено годин', `${formatHours(summary.reportedHours)} год`, 'Без геопідтвердження'],
+-        ['Підтверджено годин', `${formatHours(summary.approvedHours)} год`, 'Для нарахування'],
+-        ['Нараховано', summary.missingRate ? 'Неповно' : formatMoney(summary.approvedAccrualCZK), 'Лише підтверджені години'],
+-        ['Виплачено', formatMoney(summary.paidInPeriodCZK), 'За датою демо-платежів'],
++        ['Працівники', workers.length, 'Реєстр · ДЕМО'],
++        ['Планові зміни', summary.plannedShifts, 'Створюються в розділі ГРАФІК'],
++        ['Факт на перевірці', `${formatHours(summary.reportedHours - summary.approvedHours)} год`, 'Не є GPS-підтвердженням'],
+       ].map(([label, value, details]) => <div className="rw-kpi" key={label}><strong>{value}</strong><span>{label}</span><small>{details}</small></div>)}
+     </div>
+ 
+-    <section className="rw-section" aria-labelledby="rw-projects"><div className="rw-section-title"><h2 id="rw-projects">Об’єкти · команда і години</h2><small>Тільки кадрові показники відповідної STAVBA</small></div>
+-      <div className="rw-projects">{demoProjects.map(project => {
+-        const projectRows = periodShifts.filter(s => s.projectId === project)
+-        const projectSummary = summarize(workers, shifts, payments, period, anchor, project)
+-        const people = [...new Set(projectRows.map(s => s.workerId))]
+-        return <article className="rw-project" key={project}><h3>{project}</h3><div className="rw-project-grid"><div><strong>{people.length}</strong><small>Працівників</small></div><div><strong>{formatHours(projectSummary.reportedHours)} год</strong><small>Повідомлено</small></div><div><strong>{formatHours(projectSummary.approvedHours)} год</strong><small>Підтверджено</small></div><div><strong>{projectSummary.missingRate ? 'Неповно' : formatMoney(projectSummary.approvedAccrualCZK)}</strong><small>Нарахування</small></div></div><p>{people.length ? people.map(id => workerName(workerById.get(id))).join(' · ') : 'У вибраному періоді немає змін.'}</p></article>
+-      })}</div>
+-    </section>
+-
+-    <section className="rw-section rw-worker-list" aria-label="Список працівників"><div className="rw-toolbar"><strong>Список працівників</strong><input value={query} onChange={e => setQuery(e.target.value)} type="search" aria-label="Пошук працівників" placeholder="Ім’я або спеціалізація" /></div><div className="rw-filters rw-list-filters" role="group" aria-label="Тип працівника">{([['all', 'УСІ'], ['PERMANENT', 'ПОСТІЙНІ'], ['BRIGADE', 'БРИГАДНИКИ']] as const).map(([key, label]) => <button type="button" aria-pressed={filter === key} onClick={() => setFilter(key)} key={key}>{label}</button>)}</div>
++    {activeTab === 'workers' && <section className="rw-section rw-worker-list" aria-label="Список працівників"><div className="rw-toolbar"><strong>Список працівників</strong><input value={query} onChange={e => setQuery(e.target.value)} type="search" aria-label="Пошук працівників" placeholder="Ім’я або спеціалізація" /></div><div className="rw-filters rw-list-filters" role="group" aria-label="Тип працівника">{([['all', 'УСІ'], ['PERMANENT', 'ПОСТІЙНІ'], ['BRIGADE', 'БРИГАДНИКИ']] as const).map(([key, label]) => <button type="button" aria-pressed={filter === key} onClick={() => setFilter(key)} key={key}>{label}</button>)}</div>
+       {visibleWorkers.length ? visibleWorkers.map(worker => { const spec = specialtyByCode.get(worker.primarySpecializationId); return <article className="rw-person" key={worker.id}><div className="rw-avatar">{worker.firstName[0]?.toUpperCase()}</div><div className="rw-person-main"><strong>{workerName(worker)}</strong><small>{spec ? `${spec.nameUk} · ${spec.nameCs}` : 'Спеціалізація не вибрана'} <i>· ДЕМО</i></small><small>{worker.rateCZK === null ? 'Ставку не вказано' : `${formatMoney(worker.rateCZK)}/год · історичне значення Excel`}</small></div><div className="rw-person-right"><span>{typeLabel(worker.type)}</span>{worker.brigadeId && <small>Бригада · ДЕМО</small>}</div></article> }) : <p className="rw-empty">За цими параметрами працівників немає.</p>}
+-    </section>
+-
+-    <section className="rw-section" aria-labelledby="rw-timesheet"><div className="rw-section-title"><h2 id="rw-timesheet">Графік і табель</h2><small>План / повідомлено / підтверджено</small></div>
++    </section>}
++
++
++    {activeTab === 'plan' && <section className="rw-section rw-plan" aria-labelledby="rw-plan-heading">
++      <div className="rw-section-title"><h2 id="rw-plan-heading">Створити графік</h2><small>Спочатку план · потім фактичний табель · далі нарахування</small></div>
++      <form onSubmit={event => { event.preventDefault(); setReviewedSignature(scheduleSignature) }}>
++        <div className="rw-plan-fields">
++          <label>STAVBA<select value={scheduleInput.projectId} onChange={event => updateSchedule({ projectId: event.target.value })}>{demoProjects.map(project => <option key={project} value={project}>{project}</option>)}</select></label>
++          <label>Від<input type="date" value={scheduleInput.from} onChange={event => updateSchedule({ from: event.target.value })} /></label>
++          <label>До<input type="date" value={scheduleInput.to} onChange={event => updateSchedule({ to: event.target.value })} /></label>
++          <label>Початок<input type="time" value={scheduleInput.startTime} onChange={event => updateSchedule({ startTime: event.target.value })} /></label>
++          <label>Кінець<input type="time" value={scheduleInput.endTime} onChange={event => updateSchedule({ endTime: event.target.value })} /></label>
++          <label>Перерва, хв<input type="number" min="0" max="960" step="1" value={scheduleInput.breakMinutes} onChange={event => updateSchedule({ breakMinutes: Number(event.target.value) })} /></label>
++        </div>
++        <fieldset className="rw-plan-checks"><legend>Працівники</legend>{workers.map(worker => <label key={worker.id}><input type="checkbox" checked={scheduleInput.workerIds.includes(worker.id)} onChange={event => updateSchedule({ workerIds: event.target.checked ? [...scheduleInput.workerIds, worker.id] : scheduleInput.workerIds.filter(id => id !== worker.id) })} />{workerName(worker)}</label>)}</fieldset>
++        <fieldset className="rw-plan-checks"><legend>Дні тижня</legend>{(['ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ', 'НД'] as const).map((label, index) => <label key={label}><input type="checkbox" checked={scheduleInput.weekdays.includes(index + 1)} onChange={event => updateSchedule({ weekdays: event.target.checked ? [...scheduleInput.weekdays, index + 1] : scheduleInput.weekdays.filter(day => day !== index + 1) })} />{label}</label>)}</fieldset>
++        <button type="submit" className="rw-secondary">ПЕРЕГЛЯНУТИ ПЛАН</button>
++      </form>
++      {scheduleReviewed && <div className="rw-plan-review" role="status">
++        {planPreview.error && <p className="rw-error">{planPreview.error}</p>}
++        {!!planPreview.conflicts.length && <><strong>Конфлікти — нічого не буде записано:</strong><ul>{planPreview.conflicts.slice(0, 10).map(text => <li key={text}>{text}</li>)}</ul>{planPreview.conflicts.length > 10 && <p>Ще {planPreview.conflicts.length - 10} конфліктів.</p>}</>}
++        {!planPreview.error && !planPreview.conflicts.length && <><strong>Нові: {planPreview.newRows.length} · Додати план до наявного табеля: {planPreview.attachPlans.length} · Пропущено повтори: {planPreview.skipped}</strong><p>Додаткових планових людино-годин: {formatHours(planPreview.totalHours)}. Факт, GPS, підтвердження та зарплата не змінюються.</p></>}
++        <button type="button" className="rw-primary" disabled={!validPlan} onClick={confirmSchedule}>ЗБЕРЕГТИ ГРАФІК · ДЕМО</button>
++      </div>}
++      <div className="rw-plan-existing"><strong>Поточний план на обраний період: {planRows.length} змін</strong><div className="rw-table-wrap"><table><thead><tr><th>Дата</th><th>Працівник</th><th>Час</th><th>Перерва</th><th>Години</th></tr></thead><tbody>{planRows.length ? planRows.map(row => <tr key={row.id}><td>{row.date}</td><td>{workerName(workerById.get(row.workerId))}</td><td>{row.startTime && row.endTime ? `${row.startTime}–${row.endTime}` : 'Не вказано (історичний план)'}</td><td>{row.breakMinutes == null ? '—' : `${row.breakMinutes} хв`}</td><td>{formatHours(row.plannedHours ?? 0)}</td></tr>) : <tr><td colSpan={5}>Планових змін ще немає.</td></tr>}</tbody></table></div></div>
++      <p className="rw-demo-note">Записи існують лише до перезавантаження сторінки. Якщо на день вже є інша STAVBA чи інший план, операція блокується цілком.</p>
++    </section>}
++
++    {activeTab === 'timesheet' && <section className="rw-section" aria-labelledby="rw-timesheet"><div className="rw-section-title"><h2 id="rw-timesheet">Фактичний табель</h2><small>План / повідомлено / підтверджено</small></div>
+       {outstandingPending.length > 0 && <div className="rw-approval"><div><strong>{outstandingPending.length} змін на перевірці · {formatHours(outstandingPending.reduce((s, row) => s + (row.actualHours ?? 0), 0))} год</strong><small>Відмітки власника — не GPS. Підтвердження змінює тільки демодані.</small></div><button type="button" className="rw-primary" onClick={() => { setShifts(current => approvePending(current, outstandingPending.map(s => s.id))); setMessage('ДЕМО: записи підтверджено. Перераховано години й нарахування.') }}>ПІДТВЕРДИТИ · ДЕМО</button></div>}
+       <div className="rw-table-wrap"><table><thead><tr><th>Дата</th><th>STAVBA</th><th>Працівник</th><th>План, год</th><th>Факт, год</th><th>Статус</th></tr></thead><tbody>{periodShifts.length ? periodShifts.map(row => <tr key={row.id}><td>{row.date}</td><td>{row.projectId}</td><td>{workerName(workerById.get(row.workerId))}</td><td>{row.plannedHours ?? '—'}</td><td>{row.actualHours ?? '—'}</td><td>{row.status === 'PENDING' ? 'На перевірці' : row.status === 'APPROVED' ? 'Підтверджено' : 'Заплановано'}</td></tr>) : <tr><td colSpan={6}>Немає змін у вибраному періоді.</td></tr>}</tbody></table></div>
+-    </section>
+-
+-    <section className="rw-section" aria-labelledby="rw-payroll"><div className="rw-section-title"><h2 id="rw-payroll">Рух коштів · зарплата</h2><small>Аванси, зарплати й доплати не тотожні нарахуванням</small></div><div className="rw-money-summary"><div><small>Нараховано · листопад</small><strong>{monthSummary.missingRate ? 'Неповно' : formatMoney(monthSummary.approvedAccrualCZK)}</strong></div><div><small>Оплачено за листопад</small><strong>{formatMoney(currentMonthPaid)}</strong></div><div><small>Баланс листопада</small><strong>{monthSummary.missingRate ? '—' : formatMoney(monthSummary.approvedAccrualCZK - currentMonthPaid)}</strong><small>Може бути від’ємним через аванси</small></div></div>
++    </section>}
++
++    {activeTab === 'payroll' && <section className="rw-section" aria-labelledby="rw-payroll"><div className="rw-section-title"><h2 id="rw-payroll">Рух коштів · зарплата</h2><small>Аванси, зарплати й доплати не тотожні нарахуванням</small></div><div className="rw-money-summary"><div><small>Нараховано · {month}</small><strong>{monthSummary.missingRate ? 'Неповно' : formatMoney(monthSummary.approvedAccrualCZK)}</strong></div><div><small>Оплачено за {month}</small><strong>{formatMoney(currentMonthPaid)}</strong></div><div><small>Баланс {month}</small><strong>{monthSummary.missingRate ? '—' : formatMoney(monthSummary.approvedAccrualCZK - currentMonthPaid)}</strong><small>Може бути від’ємним через аванси</small></div></div>
+       <div className="rw-payment-actions"><button type="button" className="rw-secondary" onClick={() => setShowPaymentForm(v => !v)}>{showPaymentForm ? 'ЗАКРИТИ ФОРМУ' : '+ ДОДАТИ ОПЕРАЦІЮ · ДЕМО'}</button></div>
+       {showPaymentForm && <form className="rw-payment-form" onSubmit={addPayment}><label>Працівник<select value={payWorkerId} onChange={e => setPayWorkerId(e.target.value)}>{workers.map(w => <option value={w.id} key={w.id}>{workerName(w)}</option>)}</select></label><label>Тип<select value={payType} onChange={e => setPayType(e.target.value as PaymentType)}>{(Object.keys(paymentLabel) as PaymentType[]).map(t => <option value={t} key={t}>{paymentLabel[t]}</option>)}</select></label><label>Місяць<input type="month" value={payPeriod} onChange={e => setPayPeriod(e.target.value)} /></label><label>Сума Kč<input type="number" min="0.01" step="0.01" value={payAmount} onChange={e => { setPayAmount(e.target.value); setPayError('') }} /></label><button className="rw-primary" type="submit">ЗБЕРЕГТИ ЯК ОЧІКУЄ</button>{payError && <p className="rw-error" role="alert">{payError}</p>}</form>}
+       <div className="rw-table-wrap"><table><thead><tr><th>Дата</th><th>Працівник</th><th>Операція</th><th>Місяць</th><th>Сума</th><th>Стан</th></tr></thead><tbody>{periodPayments.length ? periodPayments.map(row => <tr key={row.id}><td>{row.date}</td><td>{workerName(workerById.get(row.workerId))}</td><td>{paymentLabel[row.type]}</td><td>{row.payPeriod}</td><td>{formatMoney(row.amountCZK)}</td><td>{row.status === 'CONFIRMED' ? 'ДЕМО · підтверджено' : <button type="button" className="rw-table-action" onClick={() => { setPayments(current => current.map(p => p.id === row.id && p.status === 'PENDING' ? { ...p, status: 'CONFIRMED' } : p)); setMessage('ДЕМО: статус операції змінено, реального переказу не було.') }}>ПІДТВЕРДИТИ · ДЕМО</button>}</td></tr>) : <tr><td colSpan={6}>Немає платежів у вибраному періоді.</td></tr>}</tbody></table></div>
+-    </section>
+-
+-    <section className="rw-section" aria-labelledby="rw-worker-mini"><div className="rw-section-title"><h2 id="rw-worker-mini">Мініап працівника · демонстрація</h2><small>Прототип особистого кабінету, не авторизована сесія</small></div><div className="rw-miniapp"><div className="rw-miniapp-top"><label htmlFor="rw-employee-select">Переглянути як працівник (ДЕМО)</label><select id="rw-employee-select" value={selectedWorkerId} onChange={e => { setSelectedWorkerId(e.target.value); setClockNotice('Геолокація не збирається.'); }}>
++    </section>}
++
++    {activeTab === 'workerDemo' && <section className="rw-section" aria-labelledby="rw-worker-mini"><div className="rw-section-title"><h2 id="rw-worker-mini">Мініап працівника · демонстрація</h2><small>Прототип особистого кабінету, не авторизована сесія</small></div><div className="rw-miniapp"><div className="rw-miniapp-top"><label htmlFor="rw-employee-select">Переглянути як працівник (ДЕМО)</label><select id="rw-employee-select" value={selectedWorkerId} onChange={e => { setSelectedWorkerId(e.target.value); setClockNotice('Геолокація не збирається.'); }}>
+       {workers.map(w => <option value={w.id} key={w.id}>{workerName(w)}</option>)}</select></div>
+-      <div className="rw-miniapp-stats"><div><strong>{formatHours(employeeApprovedHours)} год</strong><small>Мої підтверджені години</small></div><div><strong>{employeeAccrual === null ? 'Ставка відсутня' : formatMoney(employeeAccrual)}</strong><small>Моє нарахування · 11/2026</small></div><div><strong>{employeeAccrual === null ? '—' : formatMoney(employeeAccrual - employeePaid)}</strong><small>Баланс за листопад</small></div></div>
++      <div className="rw-miniapp-stats"><div><strong>{formatHours(employeeApprovedHours)} год</strong><small>Мої підтверджені години</small></div><div><strong>{employeeAccrual === null ? 'Ставка відсутня' : formatMoney(employeeAccrual)}</strong><small>Моє нарахування · {month}</small></div><div><strong>{employeeAccrual === null ? '—' : formatMoney(employeeAccrual - employeePaid)}</strong><small>Баланс за {month}</small></div></div>
+       <p>Мій наступний графік: <strong>{employeeNext ? `${employeeNext.date} · ${employeeNext.projectId} · ${employeeNext.plannedHours} год` : 'Немає запланованих змін'}</strong></p>
+       <div className="rw-clock-actions"><button type="button" className="rw-primary" onClick={() => {
+         if (clockStart === null) { setClockStart(Date.now()); setClockWorkerId(selectedWorkerId); setClockNotice('ДЕМО: старт зафіксовано лише в стані React, без GPS і БД.'); return }
+@@ -202,7 +245,7 @@
+         setClockNotice(`ДЕМО: завершено після ${elapsedMinutes} хв. Дані не збережено в табелі чи зарплаті.`)
+       }}>{running ? 'ЗАВЕРШИТИ ЗМІНУ' : 'ПОЧАТИ ЗМІНУ'}</button><span className="rw-pill">{running ? 'ЗМІНА ТРИВАЄ · ДЕМО' : 'БЕЗ АКТИВНОЇ ЗМІНИ'}</span></div>
+       <p className="rw-mini-note" role="status">{clockNotice}</p><p className="rw-mini-note">У production потрібні авторизація конкретного працівника, окремий доступ до своїх даних, явний дозвіл на геолокацію та затвердження табеля.</p></div>
+-    </section>
++    </section>}
+     <footer className="rw-footer">ПРИЗНАЧЕННЯ: React UI з контрольованими тестовими даними. Перезавантаження скидає всі зміни. Ні Supabase, ні Telegram, ні реальні платежі тут не задіяні.</footer>
+     {showModal && <WorkerModal onClose={() => setShowModal(false)} onCreate={createWorker} />}
+   </div>
+--- a/src/features/crew/WorkersDemoPage.css
++++ b/src/features/crew/WorkersDemoPage.css
+@@ -9,3 +9,32 @@
+ .rw-miniapp{max-width:760px;border:1px solid #416082;background:linear-gradient(150deg,#172f4b,#101e31);border-radius:17px;padding:18px}.rw-miniapp-top{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;border-bottom:1px solid #3b526b;padding-bottom:13px}.rw-miniapp-top label{font-size:13px;font-weight:700}.rw-miniapp-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:12px}.rw-miniapp-stats>div{padding:12px;border:1px solid #3b536e;border-radius:10px;background:#102236}.rw-miniapp-stats strong{display:block;font-size:18px}.rw-miniapp-stats small{display:block;color:#b2c5de;font-size:11px}.rw-miniapp p{font-size:13px;margin:15px 0}.rw-clock-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.rw-pill{border:1px solid #5278ab;color:#c6dbf9;padding:5px 9px;border-radius:999px;font-size:11px}.rw-mini-note{font-size:11px!important;color:#a9bcd6!important}.rw-footer{color:#96acc7;font-size:11px;margin-top:25px;padding:12px 0}
+ .rw-dialog{border:1px solid #5a708f;border-radius:19px;background:linear-gradient(155deg,#1d2b43,#111d2d);color:#f0f5ff;max-width:min(610px,calc(100vw - 25px));max-height:94vh;overflow-y:auto;padding:0;box-shadow:0 26px 100px #000c}.rw-dialog::backdrop{background:#020611ce;backdrop-filter:blur(8px)}.rw-modal-header{display:flex;justify-content:space-between;gap:14px;padding:22px 23px 15px;border-bottom:1px solid #38516c}.rw-modal-header h2{margin:7px 0 5px;font-size:22px}.rw-modal-header p{color:#b0c5df;font-size:12px;margin:0}.rw-close{border:1px solid #617e9d;background:#2c3c52;color:white;font-size:22px;line-height:1;padding:5px 10px;border-radius:8px;height:35px}.rw-form{padding:20px 23px}.rw-field{display:grid;gap:7px;margin-bottom:16px;font-size:12px;font-weight:700}.rw-field input,.rw-field select{width:100%;font-weight:400}.rw-field small{color:#a7b9d2;font-size:11px;font-weight:400}.rw-type-options{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}.rw-type-options button{min-height:53px;background:#172840;color:#e0ecfe;border:1px solid #4a698e;border-radius:11px;font-weight:700}.rw-type-options button[aria-pressed=true]{background:#26518a;border-color:#a0c2ff}.rw-split{display:grid;grid-template-columns:1fr 1fr;gap:12px}.rw-extras{border:1px solid #3c5678;border-radius:11px;padding:12px;margin-bottom:14px}.rw-extras summary{cursor:pointer;font-weight:700;font-size:12px}.rw-extra-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:13px 0}.rw-extra-list label{font-size:12px;display:flex;align-items:center;gap:7px}.rw-extra-list input{accent-color:#3b82f6}.rw-extras .rw-field{margin:7px 0 0}.rw-form-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}.rw-error{color:#ff9eae;font-size:12px}
+ @media(max-width:800px){.rw-page{padding:17px}.rw-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.rw-money-summary{grid-template-columns:1fr}.rw-miniapp-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:620px){.rw-projects{grid-template-columns:1fr}.rw-header>.rw-primary{width:100%}.rw-kpi{padding:13px}.rw-kpi strong{font-size:22px}.rw-person{align-items:flex-start}.rw-person-right{padding-top:5px}.rw-split,.rw-miniapp-stats{grid-template-columns:1fr}.rw-form{padding:16px}.rw-extra-list{grid-template-columns:1fr}.rw-form-actions button{flex:1}.rw-toolbar input{width:100%}.rw-period-bar .rw-filters{width:100%}.rw-period-bar .rw-filters button{flex:1}}
++
++/* Standalone sample follows the existing light Renovation OS surface, not a nested dark dashboard. */
++.rw-page{--rw-bg:transparent;--rw-text:#173d32;--rw-muted:#658075;--rw-blue:#2f694f;background:transparent;color:var(--rw-text);max-width:none;min-height:0;margin:0;padding:0;border-radius:0;font-size:14px}
++.rw-page .rw-header h1{font-size:23px}.rw-page .rw-header p{font-size:13px}
++.rw-page .rw-primary{background:#2d5d4b;border-color:#2d5d4b;color:#fff;border-radius:9px}
++.rw-page .rw-secondary{background:#f8faf8;color:#173d32;border:1px solid #c9dbd0;border-radius:9px}
++.rw-page .rw-demo-note{color:#607b6c;font-size:12px}
++.rw-page .rw-alert{background:#e8f4ed;color:#1d5942;border-color:#a8d0b7}
++.rw-page .rw-alert button{color:#1d5942}
++.rw-page .rw-filters button{background:#fff;color:#244e3e;border-color:#c6d9cc;border-radius:8px}
++.rw-page .rw-filters button[aria-pressed=true]{background:#e6f0e8;color:#173f32;border-color:#417d5c}
++.rw-page .rw-kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
++.rw-page .rw-kpi{background:#fcfdfb;border:1px solid #c9ddcf;border-radius:12px;padding:15px}
++.rw-page .rw-kpi strong{color:#164a39;font-size:22px}.rw-page .rw-kpi span{color:#3d6655}.rw-page .rw-kpi small{color:#789284}
++.rw-page .rw-worker-list,.rw-page .rw-table-wrap{background:#fcfdfb;border:1px solid #c9ddcf;border-radius:12px}
++.rw-page .rw-person{border-color:#d0e0d4}.rw-page .rw-avatar{background:#e1ede3;border-color:#d0e0d4;color:#234c39}
++.rw-page .rw-person-main small{color:#607d6c}.rw-page .rw-person-main i{color:#668270}.rw-page .rw-person-right span{color:#28533f;border-color:#9db7a4}.rw-page .rw-person-right small{color:#617966}
++.rw-page .rw-toolbar input,.rw-page .rw-payment-form :is(input,select),.rw-page .rw-miniapp select,.rw-page .rw-dialog :is(input,select){background:white;color:#173d32;border:1px solid #c4d8ca;border-radius:8px}
++.rw-page .rw-table-wrap th{background:#eaf3ec;color:#234c3a}.rw-page .rw-table-wrap td,.rw-page .rw-table-wrap th{border-color:#d2e1d6}
++.rw-page .rw-approval{background:#e5f0f7;border-color:#90b5d1;color:#1c4861}.rw-page .rw-approval small{color:#536f83}
++.rw-page .rw-table-action{background:#e6efea;color:#214c37;border-color:#bad3c0}
++.rw-page .rw-money-summary>div{background:#fcfdfb;border-color:#c7d9cc}.rw-page .rw-money-summary small{color:#617d6c}
++.rw-page .rw-payment-form{background:#f5f9f5;border-color:#c1d7c8}.rw-page .rw-miniapp{background:#f9fcfa;border-color:#c8dacb}.rw-page .rw-miniapp-stats>div{background:white;border-color:#c9d9cc}.rw-page .rw-miniapp-stats small{color:#617f6d}.rw-page .rw-mini-note{color:#667c6e!important}
++.rw-page .rw-dialog{background:#fff;color:#173d32;border-color:#c2d4c7}.rw-page .rw-modal-header{border-color:#cfe0d4}.rw-page .rw-modal-header p{color:#657d6e}.rw-page .rw-close{background:#edf4ed;border-color:#c9d9cf;color:#214d3d}.rw-page .rw-type-options button{background:#f6faf7;border-color:#becfc3;color:#1a4835}.rw-page .rw-type-options button[aria-pressed=true]{background:#e3f0e6;border-color:#4b8c66;color:#16432f}.rw-page .rw-extras{border-color:#c6dacf}.rw-page .rw-field small{color:#617d6e}.rw-page .rw-error{color:#a22429}
++.rw-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;padding-bottom:12px;border-bottom:1px solid #c8d9ce}.rw-tabs button{font:inherit;font-size:13px;font-weight:700;background:#fff;color:#244c3a;border:1px solid #c9ddcd;padding:9px 12px;min-height:42px;border-radius:9px}.rw-tabs button[aria-current=page]{background:#2c5d49;color:white;border-color:#2c5d49}
++.rw-period-actions{display:flex;align-items:end;flex-wrap:wrap;gap:12px}.rw-period-actions>label{display:grid;gap:3px;color:#3d6652;font-size:12px;font-weight:600}.rw-period-actions input,.rw-plan-fields :is(input,select){font:inherit;color:#1a4636;border:1px solid #c3d8c9;border-radius:9px;background:white;padding:9px;min-height:41px}
++.rw-plan{background:#fcfdfb;border:1px solid #c9ddcf;padding:18px;border-radius:12px}.rw-plan-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:14px}.rw-plan-fields label{display:grid;gap:5px;font-size:12px;font-weight:650;min-width:0}.rw-plan-checks{display:flex;flex-wrap:wrap;gap:8px 16px;margin:12px 0;border:1px solid #d1e0d3;border-radius:9px;padding:12px}.rw-plan-checks legend{font-size:12px;font-weight:700;padding:0 5px}.rw-plan-checks label{display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap}.rw-plan-checks input{accent-color:#2e654a;width:17px;height:17px}.rw-plan-review{background:#eaf3ed;border:1px solid #a8c8b2;border-radius:10px;margin:15px 0;padding:14px}.rw-plan-review p{font-size:13px;color:#38614c}.rw-plan-review strong{font-size:14px}.rw-plan-existing{margin-top:24px}.rw-plan-existing>strong{display:block;margin-bottom:9px}.rw-plan .rw-demo-note{margin-bottom:0}
++@media(max-width:850px){.rw-plan-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.rw-page .rw-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
++@media(max-width:620px){.rw-tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:12px}.rw-tabs button{flex:none}.rw-page .rw-kpis{grid-template-columns:1fr}.rw-plan-fields{grid-template-columns:1fr}.rw-period-actions,.rw-period-actions>label{width:100%}.rw-period-actions>.rw-filters{width:100%}.rw-plan-checks{gap:10px}}
+--- a/src/features/crew/workersDemoLogic.ts
++++ b/src/features/crew/workersDemoLogic.ts
+@@ -33,6 +33,9 @@
+   actualHours: number | null
+   status: ShiftStatus
+   origin: 'OWNER_DEMO' | 'SYNTHETIC_PLAN'
++  startTime?: string
++  endTime?: string
++  breakMinutes?: number
+ }
+ 
+ export interface DemoPayment {
+@@ -122,3 +125,94 @@
+   if (value.rateCZK.trim() && (!Number.isFinite(Number(value.rateCZK)) || Number(value.rateCZK) < 0)) return 'Ставка має бути невід’ємним числом.'
+   return null
+ }
++
++export interface ScheduleInput {
++  projectId: string
++  workerIds: string[]
++  from: string
++  to: string
++  weekdays: number[] // ISO weekdays: Monday=1 ... Sunday=7
++  startTime: string
++  endTime: string
++  breakMinutes: number
++}
++
++export interface SchedulePreview {
++  error: string | null
++  conflicts: string[]
++  newRows: DemoShift[]
++  attachPlans: Array<{ id: string; plannedHours: number; startTime: string; endTime: string; breakMinutes: number }>
++  skipped: number
++  totalHours: number
++}
++
++function parseIsoDay(date: string): Date | null {
++  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null
++  const parsed = new Date(`${date}T12:00:00Z`)
++  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date ? parsed : null
++}
++
++function parseClock(value: string): number | null {
++  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) return null
++  const [hours, minutes] = value.split(':').map(Number)
++  return hours * 60 + minutes
++}
++
++/** A reported or approved workday must not be changed when an owner creates a plan. */
++export function previewSchedule(existing: DemoShift[], workers: DemoWorker[], projects: readonly string[], input: ScheduleInput): SchedulePreview {
++  const empty = (error: string): SchedulePreview => ({ error, conflicts: [], newRows: [], attachPlans: [], skipped: 0, totalHours: 0 })
++  if (!projects.includes(input.projectId)) return empty('Оберіть існуючий об’єкт.')
++  const knownWorkers = new Set(workers.map(worker => worker.id))
++  if (!input.workerIds.length || new Set(input.workerIds).size !== input.workerIds.length || input.workerIds.some(id => !knownWorkers.has(id))) return empty('Оберіть працівників із реєстру без повторів.')
++  const start = parseIsoDay(input.from), end = parseIsoDay(input.to)
++  if (!start || !end || start > end) return empty('Вкажіть правильний діапазон дат.')
++  const days = Math.round((end.getTime() - start.getTime()) / 86400000) + 1
++  if (days > 31) return empty('За один раз можна запланувати максимум 31 день.')
++  if (!input.weekdays.length || input.weekdays.some(day => !Number.isInteger(day) || day < 1 || day > 7)) return empty('Оберіть хоча б один день тижня.')
++  const startMinute = parseClock(input.startTime), endMinute = parseClock(input.endTime)
++  if (startMinute === null || endMinute === null || endMinute <= startMinute) return empty('Вкажіть коректний час початку та завершення в межах доби.')
++  if (!Number.isInteger(input.breakMinutes) || input.breakMinutes < 0 || input.breakMinutes >= endMinute - startMinute) return empty('Перерва має бути меншою за тривалість зміни.')
++  const hours = (endMinute - startMinute - input.breakMinutes) / 60
++  if (hours > 16) return empty('Тривалість зміни не може перевищувати 16 годин.')
++
++  const preview: SchedulePreview = { error: null, conflicts: [], newRows: [], attachPlans: [], skipped: 0, totalHours: 0 }
++  const selectedDays = new Set(input.weekdays)
++  for (let offset = 0; offset < days; offset++) {
++    const date = new Date(start)
++    date.setUTCDate(date.getUTCDate() + offset)
++    const weekday = date.getUTCDay() || 7
++    if (!selectedDays.has(weekday)) continue
++    const dateIso = date.toISOString().slice(0, 10)
++    for (const workerId of input.workerIds) {
++      const found = existing.filter(shift => shift.workerId === workerId && shift.date === dateIso)
++      if (found.length > 1 || found.some(shift => shift.projectId !== input.projectId)) {
++        preview.conflicts.push(`${workerId} · ${dateIso}: уже зайнятий на іншому об’єкті або має кілька записів`)
++        continue
++      }
++      const match = found[0]
++      if (match && match.plannedHours !== null) {
++        if (match.plannedHours !== hours || (match.startTime && match.startTime !== input.startTime) || (match.endTime && match.endTime !== input.endTime) || (match.breakMinutes != null && match.breakMinutes !== input.breakMinutes)) preview.conflicts.push(`${workerId} · ${dateIso}: наявний план відрізняється`)
++        else preview.skipped++
++        continue
++      }
++      if (match) {
++        preview.attachPlans.push({ id: match.id, plannedHours: hours, startTime: input.startTime, endTime: input.endTime, breakMinutes: input.breakMinutes })
++      } else {
++        preview.newRows.push({ id: `plan-${workerId}-${dateIso}`, workerId, projectId: input.projectId, date: dateIso, plannedHours: hours, actualHours: null, status: 'PLANNED', origin: 'SYNTHETIC_PLAN', startTime: input.startTime, endTime: input.endTime, breakMinutes: input.breakMinutes })
++      }
++      preview.totalHours += hours
++    }
++  }
++  if (!preview.newRows.length && !preview.attachPlans.length && !preview.conflicts.length && !preview.skipped) return empty('У діапазоні немає вибраних днів тижня.')
++  return preview
++}
++
++export function applySchedule(existing: DemoShift[], preview: SchedulePreview): DemoShift[] {
++  if (preview.error || preview.conflicts.length) return existing
++  const updates = new Map(preview.attachPlans.map(row => [row.id, row]))
++  return existing.map(row => {
++    const plan = updates.get(row.id)
++    if (!plan || row.plannedHours !== null) return row
++    return { ...row, plannedHours: plan.plannedHours, startTime: plan.startTime, endTime: plan.endTime, breakMinutes: plan.breakMinutes }
++  }).concat(preview.newRows)
++}
+--- a/src/features/crew/workersDemoLogic.test.cjs
++++ b/src/features/crew/workersDemoLogic.test.cjs
+@@ -51,3 +51,74 @@
+   assert.match(validateNewWorker({ ...base, secondarySpecializations: ['zednik'] }), /дублюватися/)
+   assert.match(validateNewWorker({ ...base, rateCZK: '-5' }), /невід’ємним/)
+ })
++
++const { previewSchedule, applySchedule } = require('./.verification/workersDemoLogic.js')
++const projects = ['FANDA SVITINSKYJ', 'kralupy2']
++const standard = {
++  projectId: 'kralupy2', workerIds: demoWorkers.map(w => w.id),
++  from: '2026-11-24', to: '2026-11-27', weekdays: [1, 2, 3, 4, 5],
++  startTime: '07:00', endTime: '16:00', breakMinutes: 60,
++}
++
++test('bulk schedule makes exactly 20 planned shifts (160 hours) without actual hours', () => {
++  const preview = previewSchedule(demoShifts, demoWorkers, projects, standard)
++  assert.equal(preview.error, null)
++  assert.deepEqual(preview.conflicts, [])
++  assert.equal(preview.newRows.length, 20)
++  assert.equal(preview.totalHours, 160)
++  assert.ok(preview.newRows.every(row => row.status === 'PLANNED' && row.actualHours === null && row.plannedHours === 8))
++  const saved = applySchedule(demoShifts, preview)
++  assert.equal(summarize(demoWorkers, saved, [], 'month').reportedHours, 55)
++  assert.equal(summarize(demoWorkers, saved, [], 'month').approvedAccrualCZK, 0)
++})
++
++test('repeating schedule is idempotent, no double shifts', () => {
++  const once = applySchedule(demoShifts, previewSchedule(demoShifts, demoWorkers, projects, standard))
++  const repeatPreview = previewSchedule(once, demoWorkers, projects, standard)
++  assert.equal(repeatPreview.newRows.length, 0)
++  assert.equal(repeatPreview.skipped, 20)
++  assert.deepEqual(applySchedule(once, repeatPreview), once)
++})
++
++test('planned shift on reported workday links to existing record, without approving or altering facts', () => {
++  const input = { ...standard, from: '2026-11-20', to: '2026-11-20', weekdays: [5], startTime: '07:00', endTime: '18:00', breakMinutes: 0 }
++  const preview = previewSchedule(demoShifts, demoWorkers, projects, input)
++  assert.equal(preview.attachPlans.length, 5)
++  assert.equal(preview.newRows.length, 0)
++  const updated = applySchedule(demoShifts, preview)
++  assert.equal(updated.length, demoShifts.length)
++  assert.ok(updated.filter(s => s.date === '2026-11-20').every(s => s.actualHours === 11 && s.plannedHours === 11 && s.status === 'PENDING'))
++})
++
++test('cross-project conflict stops entire batch atomically', () => {
++  const input = { ...standard, from: '2026-11-23', to: '2026-11-24', weekdays: [1, 2] }
++  const preview = previewSchedule(demoShifts, demoWorkers, projects, input)
++  assert.ok(preview.conflicts.length > 0)
++  assert.deepEqual(applySchedule(demoShifts, preview), demoShifts)
++})
++
++test('different plan for same worker/date is rejected without overwriting', () => {
++  const input = { ...standard, from: '2026-11-23', to: '2026-11-23', weekdays: [1], workerIds: ['xlsx-2'], startTime: '07:00', endTime: '18:00', breakMinutes: 0 }
++  const preview = previewSchedule(demoShifts, demoWorkers, projects, input)
++  assert.equal(preview.conflicts.length, 1)
++  assert.deepEqual(applySchedule(demoShifts, preview), demoShifts)
++})
++
++test('invalid inputs do not produce plan', () => {
++  for (const input of [
++    { ...standard, workerIds: [] },
++    { ...standard, workerIds: ['unknown'] },
++    { ...standard, projectId: 'not real' },
++    { ...standard, from: '2026-11-31' },
++    { ...standard, from: '2026-11-28', to: '2026-11-27' },
++    { ...standard, from: '2026-11-01', to: '2026-12-02' },
++    { ...standard, weekdays: [] },
++    { ...standard, startTime: '18:00', endTime: '07:00' },
++    { ...standard, breakMinutes: 600 },
++  ]) {
++    const preview = previewSchedule(demoShifts, demoWorkers, projects, input)
++    assert.ok(preview.error, JSON.stringify(input))
++    assert.equal(preview.newRows.length, 0)
++    assert.deepEqual(applySchedule(demoShifts, preview), demoShifts)
++  }
++})

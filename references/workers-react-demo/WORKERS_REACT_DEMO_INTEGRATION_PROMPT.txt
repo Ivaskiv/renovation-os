@@ -1,0 +1,39 @@
+RENOVATION OS — WORKERS-UI-01 · REACT DEMO INTEGRATION
+ROLE: Staff Frontend Engineer / ERP UX Lead
+REPO: /Users/viravira/Documents/renovation-os
+MODE: LOCAL UI + TESTS ONLY · NO DB, MIGRATIONS, CLOUD WRITES, COMMIT, PUSH
+
+GOAL:
+Integrate the supplied React implementation of the approved HTML workers preview into the EXISTING Crew workspace, using explicitly labeled fixture data from the Excel workbook.
+
+READ:
+- references/renovation_os_workers_preview.html
+- references/RENOVATION_OS_корпоративний_словник_CZ_UA.xlsx
+- references/Prace  (1).xlsx, if locally available
+- references/workers-react-demo/WorkersDemoPage.tsx, WorkersDemoPage.css, workersDemoData.ts, workersDemoLogic.ts and README.md
+
+PREFLIGHT:
+1. git status/diff/history; inspect CrewWorkspace.tsx, its styling, routes, tests, existing worker functionality.
+2. Keep unrelated dirty files untouched.
+3. Use existing route/tab/control; do not add another app shell or duplicated 'КОМАНДА / ПРАЦІВНИКИ' headings.
+4. Preserve existing STAVBY cards and all existing Supabase-backed flows.
+
+IMPLEMENT:
+- Install/copy the four supplied React source files inside src/features/crew/ (or appropriate existing location).
+- Add one discoverable 'ПРАЦІВНИКИ · ДЕМО' view to current CrewWorkspace, avoiding extra owner navigation where possible.
+- The page contains five worker names and historical rates from workbook; 20 draft specializations for demo selection; type/specialization/brigade assignments and payout history are expressly synthetic; owner message dated 20.11.2026 seeds five unapproved 11-hour entries on kralupy2.
+- Do not store fixture rows in Supabase, localStorage, or production API.
+- Ensure owner can explore employee modal, search and filters, day/week/month, per-STAVBA crew metrics, approval of DEMO timesheet, accrual versus cash, money ledger, and demo Mini App clock-in/out.
+- Keep all preview controls clearly labeled DEMO.
+- Keep production Worker CRUD and actual employee identity unimplemented until canonical API exists; do not claim they work.
+
+TEST:
+- Run targeted regression tests in existing repo tools; first identify compatible testing setup.
+- Run typecheck, lint, build and git diff --check.
+- If available, smoke-test on desktop/mobile and verify only one 'Працівники' heading and no duplicate sidebar.
+- Report actual statuses; never claim live/test success without executing.
+- No new database schema, no env changes, no deploy and no commit/push.
+
+REPORT: /tmp/renovation_workers_ui_demo_01.txt
+STATUS / PROBLEM / ROOT_CAUSE / CHANGED / FILES_CHANGED / TESTS / TYPECHECK / BUILD / MANUAL_OR_LIVE_TEST / RISKS / NEXT_SINGLE_BLOCKER
+STOP after this step.

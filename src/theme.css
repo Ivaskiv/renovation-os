@@ -1,0 +1,79 @@
+:root {
+  --canvas: #eaf1e9; --sidebar: #193c31; --pine: #2f5848; --sidebar-active: #365f4d; --sage: #7f9d86;
+  --surface: #fbfdf9; --surface-soft: #eff5ef; --text: #193c31; --text-muted: #526f5c; --border: #c7d9cd;
+  --warning: #f1cb75; --danger: #a74444; --success: #207c56; --save-pending: #f1cb75; --save-success: #207c56; --save-error: #a74444;
+  --project-1: #163d83; --project-2: #8e441d; --project-3: #11613f; --project-4: #4c2c83; --project-on: #ffffff; --project-motif: rgba(255,255,255,.12); --project-badge: rgba(255,255,255,.94); --project-badge-text: #193c31;
+  --logo-1: #c5db71; --logo-2: #7eb79b; --logo-3: #286f53; --overlay: #10251cc4; --focus: #7f9d86;
+  --info: #1e5682; --info-soft: #e5f0f8; --success-soft: #dff1e5; --danger-soft: #fff0ec; --save-saving: #526f5c; --disabled: #526f5c; --brand-dark: #183c32; --brand: #2f5848; --accent: #4d8066; --accent-soft: #dcebdc; --surface-3: #deebe2; --warning-soft: #f7ecd8; --on-brand: #fff; --project-text: #1c4734; --kpi-1: #deebe2; --kpi-2: #dcebdc; --kpi-3: #eff5ef; --kpi-4: #f7ecd8;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --radius-card: 12px; --shadow-card: 0 3px 14px #193c3109; --sidebar-width: 230px; --font-body: Inter, Arial, sans-serif; --font-small: 12px; --font-body-size: 14px; --font-title: 28px; --weight-normal: 400; --weight-strong: 700;
+}
+
+/* Liquid glass tokens: opaque surfaces remain the default fallback. */
+:root {
+  --creation-glass-bg: rgba(232, 242, 233, .93);
+  --creation-manual: #dff1e5; --creation-link: #e5f0f8; --creation-excel: #f7ecd8;
+  --creation-manual-icon: var(--success); --creation-link-icon: var(--info); --creation-excel-icon: var(--success);
+  --creation-hover: rgba(255, 255, 255, .3);
+  --glass-bg: rgba(251, 253, 249, .92);
+  --glass-border: rgba(199, 217, 205, .9);
+  --glass-blur: 14px;
+  --glass-shadow: 0 8px 28px rgba(24, 60, 50, .12);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, .7);
+  --glass-control-bg: rgba(255, 255, 255, .12);
+  --glass-control-hover: rgba(255, 255, 255, .2);
+  --glass-control-border: rgba(255, 255, 255, .38);
+  --glass-control-highlight: inset 0 1px 0 rgba(255, 255, 255, .22);
+  --glass-control-opaque: #183c32;
+  --glass-dark-bg: rgba(25, 60, 49, .96);
+  --glass-dark-border: rgba(199, 217, 205, .35);
+  --glass-info-bg: rgba(229, 240, 248, .93);
+  --glass-finance-bg: rgba(220, 235, 220, .93);
+  --glass-kpi-1: rgba(222, 235, 226, .93);
+  --glass-kpi-2: rgba(220, 235, 220, .93);
+  --glass-kpi-3: rgba(239, 245, 239, .93);
+  --glass-kpi-4: rgba(247, 236, 216, .94);
+}
+
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  /* One shared effect for small, existing surfaces; scrolling content remains unfiltered. */
+  .app-shell.app-shell :is(.topbar, .profile-panel, .estimate-calc-dialog, .delete-dialog, .sidebar.drawer-open, .dashboard-metrics article, .dashboard-panel, .crew-panel, .creation-panel) {
+    -webkit-backdrop-filter: blur(var(--glass-blur));
+    backdrop-filter: blur(var(--glass-blur));
+    background-color: var(--glass-bg);
+    border-color: var(--glass-border);
+    box-shadow: var(--glass-highlight), var(--glass-shadow);
+  }
+  .app-shell.app-shell .creation-panel { background-color: var(--creation-glass-bg); }
+  .app-shell.app-shell .sidebar.drawer-open { background-color: var(--glass-dark-bg); border-color: var(--glass-dark-border); }
+  .app-shell.app-shell .dashboard-metrics article:nth-child(1) { background-color: var(--glass-kpi-1); }
+  .app-shell.app-shell .dashboard-metrics article:nth-child(2) { background-color: var(--glass-kpi-2); }
+  .app-shell.app-shell .dashboard-metrics article:nth-child(3) { background-color: var(--glass-kpi-3); }
+  .app-shell.app-shell .dashboard-metrics article:nth-child(4) { background-color: var(--glass-kpi-4); }
+  .app-shell.app-shell .dashboard-side .dashboard-panel:first-child { background-color: var(--glass-info-bg); }
+  .app-shell.app-shell .dashboard-side .dashboard-panel:last-child { background-color: var(--glass-finance-bg); }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .app-shell.app-shell :is(.topbar, .profile-panel, .estimate-calc-dialog, .delete-dialog, .sidebar.drawer-open, .dashboard-metrics article, .dashboard-panel, .crew-panel, .creation-panel) {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background-color: var(--surface);
+    border-color: var(--border);
+    box-shadow: var(--shadow-card);
+  }
+  .app-shell.app-shell .sidebar.drawer-open { background-color: var(--sidebar); border-color: var(--pine); }
+  .app-shell.app-shell .dashboard-metrics article:nth-child(1) { background-color: var(--kpi-1); }
+  .app-shell.app-shell .dashboard-metrics article:nth-child(2) { background-color: var(--kpi-2); }
+  .app-shell.app-shell .dashboard-metrics article:nth-child(3) { background-color: var(--kpi-3); }
+  .app-shell.app-shell .dashboard-metrics article:nth-child(4) { background-color: var(--kpi-4); }
+  .app-shell.app-shell .dashboard-side .dashboard-panel:first-child { background-color: var(--info-soft); }
+  .app-shell.app-shell .dashboard-side .dashboard-panel:last-child { background-color: var(--accent-soft); }
+}
+
+/* Colored project cards retain their identity; the highlight does not blur content. */
+.app-shell.app-shell :is(.dashboard-project, .saved-project-list .saved-project, .crew-project) {
+  box-shadow: var(--glass-highlight), var(--shadow-card);
+}
+
+/* Shared modal close control; placement follows each dialog heading. */
+.modal-close{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;padding:0;border:1px solid color-mix(in srgb, var(--text) 22%, transparent);border-radius:50%;background:color-mix(in srgb, var(--surface) 72%, transparent);color:var(--text);box-shadow:var(--glass-control-highlight);-webkit-backdrop-filter:blur(var(--glass-blur));backdrop-filter:blur(var(--glass-blur));font-size:26px;line-height:1;cursor:pointer;transition:background-color .18s ease,transform .12s ease}.modal-close:hover:not(:disabled){background:color-mix(in srgb, var(--text) 12%, var(--surface))}.modal-close:active:not(:disabled){transform:scale(.96)}.modal-close:focus-visible{outline:3px solid var(--focus);outline-offset:2px}.modal-close:disabled{opacity:.6;cursor:not-allowed}.rw-modal-header{flex-wrap:nowrap}.rw-modal-header>div,.estimate-dialog-heading>div{min-width:0}@media(prefers-reduced-motion:reduce){.modal-close{transition:none}}

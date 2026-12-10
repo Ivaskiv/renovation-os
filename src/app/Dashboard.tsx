@@ -1,0 +1,291 @@
+import { useBackdropDismiss } from '../shared/ui/useBackdropDismiss'
+import { BrandMark } from './BrandMark'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { createClient } from '@supabase/supabase-js'
+import { money } from '../features/estimates'
+import type { EstimateAnalysisRequest, EstimateLeaveGuard, Language } from '../features/estimates'
+import type { OwnerIdentity } from '../features/auth/types'
+import { CrewWorkspace } from '../features/crew/CrewWorkspace'
+import { projectColorMap } from '../features/crew/calendar'
+import { ProjectsPanel, ProjectCard, listProjects } from '../features/projects/ProjectsPanel'
+import type { Project } from '../features/projects/ProjectsPanel'
+import { OwnerAccount } from '../features/account/OwnerAccount'
+import { Plans } from '../features/subscriptions/Plans'
+import { useDeveloperPlan } from '../features/subscriptions/useDeveloperPlan'
+import type { AccountTab } from '../features/account/OwnerAccount'
+import { navigationHash, parseNavigation } from './navigation'
+import type { NavigationState, Section } from './navigation'
+import assistantIcon from '../../references/renovation-ai-assistant.png'
+
+type StepHelp = { title: string; description: string; origin: HTMLButtonElement; projectId: string; checkId: number; status: 'done' | 'current' | 'pending' }
+function AssistantLauncher({ language, context, analysisRequest, route, selectedProjectId, view, clearContext }: { language: Language; context: StepHelp | null; analysisRequest: EstimateAnalysisRequest | null; route: NavigationState; selectedProjectId: string | null; view: 'route' | 'account' | 'plans'; clearContext: () => void }) {
+  const [open, setOpen] = useState(false)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const launcher = useRef<HTMLButtonElement>(null)
+  const ua = language === 'ua'
+  const activeContext = context && view === 'route' && route.section === 'projects' && route.projectId === context.projectId && selectedProjectId === context.projectId ? context : null
+  const activeAnalysis = analysisRequest && view === 'route' && route.section === 'projects' && route.workspace === 'estimate' && route.projectId === analysisRequest.projectId && selectedProjectId === analysisRequest.projectId ? analysisRequest : null
+  const financial = activeAnalysis?.financial
+  const missingLabels: Record<string, [string,string]> = { contractPrice: ['договірна ціна', 'smluvní cena'], materials: ['матеріальні витрати та платники', 'náklady na materiál a plátci'], materialsReview: ['перевірка можливого дублювання матеріалів', 'kontrola možných duplicit materiálu'], transportReview: ['перевірка дублювання транспорту', 'kontrola duplicit dopravy'], laborReview: ['перевірка дублювання праці', 'kontrola duplicit práce'], otherReview: ['перевірка дублювання інших витрат', 'kontrola duplicit ostatních nákladů'], transport: ['транспортні витрати', 'náklady na dopravu'], labor: ['витрати на працю', 'náklady na práci'], other: ['інші витрати', 'ostatní náklady'], equipment: ['обладнання', 'vybavení'], subcontracting: ['субпідряд', 'subdodávky'], overhead: ['накладні витрати', 'režijní náklady'], reserve: ['резерв', 'rezerva'] }
+  const isOpen = open || activeContext !== null
+  useEffect(() => {
+    const node = dialog.current
+    if (isOpen && node && !node.open) node.showModal()
+    return () => { if (node?.open) node.close() }
+  }, [isOpen])
+  function close() { dialog.current?.close(); setOpen(false); (activeContext?.origin ?? launcher.current)?.focus(); clearContext() }
+  const backdrop = useBackdropDismiss(close)
+  const guidance = view === 'account' ? (ua ? 'У кабінеті власника переглядайте налаштування облікового запису.' : 'V účtu majitele najdete nastavení účtu.')
+    : view === 'plans' ? (ua ? 'Тут можна переглянути тарифи та їх доступність.' : 'Zde si můžete prohlédnout tarify a jejich dostupnost.')
+    : route.section === 'projects' ? (route.invalid || !route.projectId || route.projectId !== selectedProjectId
+      ? (ua ? 'Оберіть об’єкт зі списку, щоб відкрити його робочий простір.' : 'Vyberte stavbu ze seznamu a otevřete její pracovní prostor.')
+      : ({
+          estimate: ua ? 'У кошторисі доступні кроки підготовки; відкрийте допомогу біля потрібного кроку.' : 'V rozpočtu najdete kroky přípravy; otevřete nápovědu u příslušného kroku.',
+          invoice: ua ? 'У фактурі можна переглянути чернетку; перегляд, завантаження та надсилання поки недоступні.' : 'Ve faktuře si můžete prohlédnout koncept; náhled, stažení a odeslání zatím nejsou dostupné.',
+          overview: ua ? 'У зведенні можна переглянути доступні дані об’єктів.' : 'V přehledu si můžete prohlédnout dostupné údaje staveb.',
+          schedule: ua ? 'Графік об’єкта поки недоступний.' : 'Harmonogram stavby zatím není dostupný.',
+          risks: ua ? 'Розділ грошей та ризиків поки недоступний.' : 'Sekce peněz a rizik zatím není dostupná.',
+        })[route.workspace])
+    : route.section === 'shifts' ? (ua ? 'У розділі бригади переглядайте команду та графік.' : 'V sekci týmu si můžete prohlédnout tým a rozvrh.')
+    : route.section === 'finance' ? (ua ? 'Фінансовий огляд очікує підтверджених даних.' : 'Finanční přehled čeká na potvrzené údaje.')
+    : (ua ? 'На головній відкрийте об’єкти або розділ бригади та графіка.' : 'Na přehledu otevřete stavby nebo sekci týmu a rozvrhu.')
+  return <>
+    <button ref={launcher} type="button" className="ai-launcher" aria-label={ua ? 'Відкрити AI-помічника' : 'Otevřít AI asistenta'} aria-haspopup="dialog" onClick={() => setOpen(true)}><img src={assistantIcon} alt="" /></button>
+    {isOpen && <dialog {...backdrop} ref={dialog} className="ai-panel" aria-labelledby="ai-panel-title" aria-describedby="ai-panel-description" onCancel={event => { event.preventDefault(); close() }}>
+      <div className="ai-panel-heading"><div><h2 id="ai-panel-title">{ua ? 'Помічник' : 'Pomocník'}</h2></div><button type="button" className="modal-close" aria-label={ua ? 'Закрити' : 'Zavřít'} autoFocus onClick={close}><span aria-hidden="true">×</span></button></div>
+      <p id="ai-panel-description">{activeContext ? <><strong>{activeContext.title}</strong><br />{ua ? 'Крок' : 'Krok'} {activeContext.checkId} / 7 · {activeContext.status === 'done' ? (ua ? 'Виконано' : 'Hotovo') : activeContext.status === 'current' ? (ua ? 'Поточний' : 'Aktuální') : (ua ? 'Не завершено' : 'Nedokončeno')}<br />{activeContext.description}</> : guidance}</p>
+      <p>{ua ? 'AI-аналіз ще не підключено' : 'AI analýza zatím není připojena'}</p>
+      {activeAnalysis && <div className="ai-analysis" aria-live="polite">
+        <p>{ua ? `Збережена версія: ${activeAnalysis.revision}` : `Uložená verze: ${activeAnalysis.revision}`}</p>
+        {activeAnalysis.dirty && <p role="status">{ua ? 'Є незбережені зміни. Аналізується остання збережена версія, без цих змін.' : 'Máte neuložené změny. Analyzuje se poslední uložená verze bez těchto změn.'}</p>}
+        {financial && <>
+          <section aria-label={ua ? 'Фінансовий підсумок' : 'Finanční souhrn'}><h3>{ua ? 'Фінансовий підсумок' : 'Finanční souhrn'}</h3>
+            {financial.work !== null && <p>{ua ? 'Вартість робіт' : 'Cena prací'}: <strong>{money(financial.work)}</strong></p>}
+            {financial.budget !== null && <p>{ua ? 'Бюджет клієнта' : 'Rozpočet zákazníka'}: <strong>{money(financial.budget).replace(/ Kč$/, financial.currency ? ` ${financial.currency}` : '')}</strong>{!financial.currency && (ua ? ' (валюту не вказано)' : ' (měna neuvedena)')}</p>}
+            {financial.difference !== null && <p>{ua ? 'Різниця бюджету та кошторису' : 'Rozdíl rozpočtu a ceny prací'}: <strong>{money(financial.difference)}</strong>. {ua ? 'Це не прибуток.' : 'Nejde o zisk.'}</p>}
+            {financial.contractPrice !== null && <p>{ua ? 'Договірна ціна' : 'Smluvní cena'}: <strong>{money(financial.contractPrice)}</strong></p>}
+            {financial.cost !== null && <p>{ua ? 'Прогноз витрат' : 'Prognóza nákladů'}: <strong>{money(financial.cost)}</strong></p>}
+            {financial.profit !== null && <p>{ua ? 'Прогноз прибутку' : 'Odhad zisku'}: <strong>{money(financial.profit)}</strong></p>}
+          </section>
+          {financial.profit === null && <section><h3>{ua ? 'Головна проблема' : 'Hlavní problém'}</h3><p>{ua ? 'Прибуток неможливо розрахувати. Бракує даних або потрібна перевірка:' : 'Zisk nelze vypočítat. Chybí údaje nebo je třeba ověřit:'} {financial.missing.map(key => missingLabels[key]?.[ua ? 0 : 1] ?? key).join(', ')}.</p>{financial.missing[0] && <button type="button" className="details-button" onClick={() => { const next = activeAnalysis.openNext; const target = financial.missing[0]; close(); next(target) }}>{financial.missing[0] === 'contractPrice' ? (ua ? 'Вказати договірну ціну' : 'Zadat smluvní cenu') : (ua ? 'Уточнити: ' : 'Doplnit: ') + (missingLabels[financial.missing[0]]?.[ua ? 0 : 1] ?? '')}</button>}</section>}
+          {activeAnalysis.reviewRows.length > 0 && <section><h3>{ua ? 'Рядки, що потребують перевірки' : 'Řádky vyžadující kontrolu'}</h3><ul>{activeAnalysis.reviewRows.map(row => <li key={row.id}>{row.name || (ua ? 'Без назви' : 'Bez názvu')} <button type="button" className="details-button" onClick={() => { const next = activeAnalysis.openNext; close(); next('row', row.id) }}>{ua ? 'ПЕРЕВІРИТИ' : 'ZKONTROLOVAT'}</button></li>)}</ul></section>}
+        </>}
+      </div>}
+
+    </dialog>}
+  </>
+}
+
+const copy = {
+  ua: {
+    nav: ['Головна', "Об'єкти", 'Бригада і графік', 'Приймання та акти', 'Фінанси та виплати', 'Фактури', 'Агент розвитку', 'Звітність'],
+    preview: 'РОБОЧИЙ ПРОСТІР',
+    title: 'Все під контролем', subtitle: 'Ваш бізнес в одному місці. Почніть з огляду об’єктів та роботи команди.',
+    overview: 'ОГЛЯД', overviewNote: 'Дані для огляду поки недоступні',
+    metrics: ['Об’єкти', 'Кошторис', 'Призначені працівники', 'Баланс зарплат'],
+    metricNotes: ['Дані недоступні', 'Дані недоступні', 'Дані недоступні', 'Дані недоступні'], noData: 'Немає даних',
+    actionsTitle: 'Швидкі дії', actionsSubtitle: 'Усе необхідне для початку роботи',
+    actions: ['НОВА STAVBA', 'ПЛАНУВАТИ ЗМІНУ', 'ПІДТВЕРДИТИ ГОДИНИ', 'СТВОРИТИ ФАКТУРУ'],
+    actionInfo: 'Дія поки недоступна. Дані не створюються і не зберігаються.', close: 'Закрити',
+    projectsTitle: 'Ваші об’єкти', projectsSubtitle: 'Дані про об’єкти поки недоступні.', allProjects: '1 ТЕСТОВИЙ ОБ’ЄКТ',
+    projectType: 'ТЕСТОВИЙ ОБ’ЄКТ', estimate: 'КОШТОРИС', details: 'ДЕТАЛІ ОБ’ЄКТА', hide: 'ЗГОРНУТИ',
+    source: 'Джерело кошторису', sourceValue: 'Excel · аркуш «Копія аркуша kralupy2»', estimateDisclaimer: 'Це історичний кошторис, а не підтверджений дохід, отримані кошти чи прибуток.',
+    shiftsTitle: 'Зміни', shiftsText: 'Дані про зміни поки недоступні.', shiftsHint: 'Тут з’явиться розклад команди, коли зміни будуть додані.',
+    financeTitle: 'Фінанси', financeText: 'Фінансових даних поки немає.', financeHint: 'Тут з’явиться фінансовий огляд, коли будуть доступні підтверджені дані.',
+    listTitle: "Будівельні об'єкти", listSubtitle: 'Дані про об’єкти поки недоступні.', search: 'Пошук за назвою', searchPlaceholder: 'Назва об’єкта', status: 'Статус', allStatuses: 'Усі статуси', unknownStatus: 'Статус невідомий', noResults: 'Об’єктів не знайдено. Спробуйте інший пошук або фільтр.', historicalEstimate: 'Історичний кошторис', actualCosts: 'Фактичні витрати', workers: 'Призначені працівники', profit: 'Прибуток', client: 'Інформація про клієнта', costsPayments: 'Витрати та платежі',
+    footer: 'ПРОСТІР ДЛЯ БУДІВЕЛЬНОГО БІЗНЕСУ',
+  },
+  cz: {
+    nav: ['Přehled', 'Stavby', 'Tým a rozvrh', 'Přejímky a protokoly', 'Finance a výplaty', 'Faktury', 'Rozvojový agent', 'Reporty'],
+    workspace: 'PRACOVNÍ PROSTOR', owner: 'Účet majitele', preview: 'PRACOVNÍ PROSTOR',
+    title: 'Všechno pod kontrolou.', subtitle: 'Vaše podnikání na jednom místě. Začněte přehledem staveb a práce týmu.',
+    overview: 'PŘEHLED', overviewNote: 'Údaje pro přehled zatím nejsou k dispozici',
+    metrics: ['Stavby', 'Rozpočet', 'Přiřazení pracovníci', 'Mzdový zůstatek'],
+    metricNotes: ['Údaje nejsou k dispozici', 'Údaje nejsou k dispozici', 'Údaje nejsou k dispozici', 'Údaje nejsou k dispozici'], noData: 'Bez údajů',
+    actionsTitle: 'Rychlé akce', actionsSubtitle: 'Vše potřebné pro začátek',
+    actions: ['NOVÁ STAVBA', 'NAPLÁNOVAT SMĚNU', 'POTVRDIT HODINY', 'VYTVOŘIT FAKTURU'],
+    actionInfo: 'Akce zatím není dostupná a žádná data se nevytvářejí ani neukládají.', close: 'Zavřít',
+    projectsTitle: 'Vaše stavby', projectsSubtitle: 'Údaje o stavbách zatím nejsou k dispozici.', allProjects: '1 TESTOVACÍ STAVBA',
+    projectType: 'TESTOVACÍ STAVBA', estimate: 'ROZPOČET', details: 'DETAIL STAVBY', hide: 'SKRÝT DETAIL',
+    source: 'Zdroj rozpočtu', sourceValue: 'Excel · list „Копія аркуша kralupy2“', estimateDisclaimer: 'Jde o historický rozpočet, nikoli o potvrzené výnosy, přijaté peníze ani zisk.',
+    shiftsTitle: 'Směny', shiftsText: 'Údaje o směnách zatím nejsou k dispozici.', shiftsHint: 'Po přidání směn se zde zobrazí rozvrh týmu.',
+    financeTitle: 'Finance', financeText: 'Zatím nejsou k dispozici žádné finanční údaje.', financeHint: 'Finanční přehled se zobrazí, až budou dostupné potvrzené údaje.',
+    listTitle: 'Stavby', listSubtitle: 'Údaje o stavbách zatím nejsou k dispozici.', search: 'Hledat podle názvu', searchPlaceholder: 'Název stavby', status: 'Stav', allStatuses: 'Všechny stavy', unknownStatus: 'Stav neznámý', noResults: 'Žádné stavby nebyly nalezeny. Zkuste jiné hledání nebo filtr.', historicalEstimate: 'Historický rozpočet', actualCosts: 'Skutečné náklady', workers: 'Přiřazení pracovníci', profit: 'Zisk', client: 'Informace o klientovi', costsPayments: 'Náklady a platby',
+    footer: 'PROSTOR PRO STAVEBNÍ PODNIKÁNÍ',
+  },
+}
+
+const sidebarSections: (Section | null)[] = ['overview', 'projects', 'shifts', null, 'finance', null, null, null]
+const sidebarIcons = [
+  <g key="0"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></g>,
+  <g key="1"><path d="M4 21V5l8-2 8 2v16" /><path d="M9 21v-5h6v5M8 9h2M14 9h2M8 13h2M14 13h2" /></g>,
+  <g key="2"><circle cx="9" cy="8" r="3.2" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 5a3 3 0 0 1 0 6M18 14c2 .6 3 2.6 3 5" /></g>,
+  <g key="3"><circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.8 2.8L16 9.5" /></g>,
+  <g key="4"><rect x="3" y="6" width="18" height="13" rx="2" /><path d="M3 10h18M16 15h2" /></g>,
+  <g key="5"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h4" /></g>,
+  <g key="6"><path d="m3 17 6-6 4 4 8-8M15 7h6v6" /></g>,
+  <path key="7" d="M4 20V10M10 20V4M16 20v-7M22 20H2" />,
+]
+
+export function Dashboard({ onSignOut, identity, client }: { onSignOut: () => void; identity: OwnerIdentity; client: ReturnType<typeof createClient> }) {
+  const [language, setLanguage] = useState<Language>('ua')
+  const [stepHelp, setStepHelp] = useState<StepHelp | null>(null)
+  const [analysisRequest, setAnalysisRequest] = useState<EstimateAnalysisRequest | null>(null)
+  const registerAnalysis = useCallback((request: EstimateAnalysisRequest) => setAnalysisRequest(request), [])
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuTrigger = useRef<HTMLButtonElement>(null)
+  const menu = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!menuOpen) return
+    const first = menu.current?.querySelector<HTMLButtonElement>('.drawer-close')
+    first?.focus()
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') { event.preventDefault(); setMenuOpen(false); menuTrigger.current?.focus(); return }
+      if (event.key !== 'Tab' || !menu.current) return
+      const controls = Array.from(menu.current.querySelectorAll<HTMLElement>('a[href], button:not([disabled])'))
+      const firstControl = controls[0], lastControl = controls[controls.length - 1]
+      if (event.shiftKey && document.activeElement === firstControl) { event.preventDefault(); lastControl?.focus() }
+      else if (!event.shiftKey && document.activeElement === lastControl) { event.preventDefault(); firstControl?.focus() }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [menuOpen])
+  const [today, setToday] = useState(() => new Date())
+  useEffect(() => { const timer = window.setInterval(() => setToday(new Date()), 60_000); return () => window.clearInterval(timer) }, [])
+  const [route, setRoute] = useState<NavigationState>(() => parseNavigation(typeof window === 'undefined' ? '' : window.location.hash))
+  const routeRef = useRef(route)
+  const [lastProjectRoute, setLastProjectRoute] = useState<NavigationState>(route.section === 'projects' ? route : { section: 'projects', projectId: null, workspace: 'estimate', invalid: false })
+  const [projectsMounted, setProjectsMounted] = useState(route.section === 'projects')
+  const [active, setActive] = useState<Section>(route.section)
+  const [projectsView, setProjectsView] = useState(route.section === 'projects')
+  const [plansView, setPlansView] = useState(false)
+  const [accountView, setAccountView] = useState(false)
+  const [accountTab, setAccountTab] = useState<AccountTab>('profile')
+  const { selectedPlan, selectPlan, approvedUser, activePlan, activationBusy, activationError, activatePlan } = useDeveloperPlan(client, identity.tenantId)
+  const [projectAction, setProjectAction] = useState(false)
+  const [externalAction, setExternalAction] = useState<{ project: Project; action: 'delete' | 'archive' } | null>(null)
+  const t = copy[language]
+
+  const [projectRevision, setProjectRevision] = useState(0)
+  const [projectResult, setProjectResult] = useState<{ status: 'loading' | 'ready' | 'error'; projects: Awaited<ReturnType<typeof listProjects>> }>({ status: 'loading', projects: [] })
+  const projectColors = projectColorMap(projectResult.projects.map(project => project.id))
+  const showOverview = !projectsView && !plansView && !accountView && active !== 'shifts'
+  useEffect(() => {
+    if (!showOverview || !client) return
+    let current = true
+    void Promise.resolve().then(async () => {
+      if (current) setProjectResult({ status: 'loading', projects: [] })
+      try { const projects = await listProjects(client, identity.tenantId); if (current) setProjectResult({ status: 'ready', projects }) }
+      catch { if (current) setProjectResult({ status: 'error', projects: [] }) }
+    })
+    return () => { current = false }
+  }, [client, identity.tenantId, showOverview, projectRevision])
+
+  const estimateGuard = useRef<EstimateLeaveGuard | null>(null)
+  const registerEstimateGuard = useCallback((guard: EstimateLeaveGuard | null) => { estimateGuard.current = guard }, [])
+  function guardEstimateExit(next: () => void) { if (estimateGuard.current) return estimateGuard.current(next); next(); return true }
+  function applyNavigation(next: NavigationState, historyMode: 'push' | 'browser', deletedProjectId?: string) {
+    const commit = () => {
+      if (window.location.hash !== navigationHash(next)) window.history.pushState(null, '', navigationHash(next))
+      routeRef.current = next; setRoute(next); setActive(next.section)
+      setAccountView(false); setPlansView(false); setProjectsView(next.section === 'projects')
+      if (next.section === 'projects') { setLastProjectRoute(next); setProjectsMounted(true) }
+    }
+    const changesRoute = JSON.stringify(next) !== JSON.stringify(routeRef.current)
+    const navigated = changesRoute && deletedProjectId !== lastProjectRoute.projectId ? guardEstimateExit(commit) : (commit(), true)
+    if (!navigated && historyMode === 'browser') window.history.replaceState(null, '', navigationHash(routeRef.current))
+    return navigated
+  }
+  const applyNavigationRef = useRef(applyNavigation)
+  useEffect(() => { applyNavigationRef.current = applyNavigation })
+  useEffect(() => {
+    const onBrowserNavigation = () => { const next = parseNavigation(window.location.hash); if (JSON.stringify(next) !== JSON.stringify(routeRef.current)) applyNavigationRef.current(next, 'browser') }
+    window.addEventListener('popstate', onBrowserNavigation)
+    window.addEventListener('hashchange', onBrowserNavigation)
+    return () => { window.removeEventListener('popstate', onBrowserNavigation); window.removeEventListener('hashchange', onBrowserNavigation) }
+  }, [])
+
+  function projectCardAction(project: Project, action: 'delete' | 'archive') {
+    if (applyNavigation({ section: 'projects', projectId: null, workspace: 'estimate', invalid: false }, 'push')) setExternalAction({ project, action })
+  }
+  function openProject(id: string) { applyNavigation({ section: 'projects', projectId: id, workspace: 'estimate', invalid: false }, 'push') }
+
+  function openOwnerAccount() {
+    guardEstimateExit(() => {
+      if (menuOpen) menuTrigger.current?.focus()
+      setMenuOpen(false); setProjectsView(false); setPlansView(false); setAccountView(true); setAccountTab('profile')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    })
+  }
+
+  function navigate(section: Section) {
+    if (menuOpen) menuTrigger.current?.focus()
+    setMenuOpen(false)
+    const next = section === 'projects' ? lastProjectRoute : { section, projectId: null, workspace: 'estimate' as const, invalid: false }
+    applyNavigation(next, 'push')
+    if (section === 'projects' || section === 'shifts') window.scrollTo({ top: 0, behavior: 'smooth' })
+    else requestAnimationFrame(() => document.getElementById(section)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  }
+
+  return (
+    <div className="app-shell" lang={language === 'ua' ? 'uk' : 'cs'}>
+      <header className="mobile-header"><span className="mobile-brand"><BrandMark /><strong>RENOVATION OS</strong></span><button ref={menuTrigger} type="button" className="drawer-trigger" aria-label={language === 'ua' ? 'Відкрити меню' : 'Otevřít nabídku'} aria-expanded={menuOpen} aria-controls="app-navigation" onClick={() => setMenuOpen(true)}><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg></button></header>
+      {menuOpen && <button type="button" className="drawer-backdrop" aria-label={language === 'ua' ? 'Закрити меню' : 'Zavřít nabídku'} onClick={() => { setMenuOpen(false); menuTrigger.current?.focus() }} />}
+      <aside ref={menu} id="app-navigation" className={menuOpen ? 'sidebar drawer-open' : 'sidebar'}>
+        <button type="button" className="drawer-close" aria-label={language === 'ua' ? 'Закрити меню' : 'Zavřít nabídku'} onClick={() => { setMenuOpen(false); menuTrigger.current?.focus() }}>×</button>
+        <a className="brand" href="#overview" onClick={event => { event.preventDefault(); navigate('overview') }} aria-label="Renovation OS">
+          <BrandMark />
+          <span className="brand-name">RENOVATION<span>OS</span><small>BUILD WITH CLARITY</small></span>
+        </a>
+        <div className="sidebar-label">{t.preview}</div>
+        <nav className="navigation" aria-label={t.preview}>
+          {sidebarSections.map((section, i) => {
+            const isActive = section !== null && !plansView && !accountView && active === section
+            return <button key={i} type="button" className={isActive ? 'nav-item active' : 'nav-item'} disabled={section === null} title={section === null ? (language === 'ua' ? 'Поки недоступно' : 'Zatím nedostupné') : undefined} aria-current={isActive ? 'page' : undefined} onClick={() => { if (section) navigate(section) }}><span className="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{sidebarIcons[i]}</svg></span><span>{t.nav[i]}</span>{isActive && <span className="nav-dot" />}</button>
+          })}
+        </nav>
+        <button type="button" className="sidebar-bottom owner-account-link" onClick={openOwnerAccount}><span className="avatar" aria-hidden="true">{Array.from(identity.companyName)[0].toLocaleUpperCase()}</span><span className="sidebar-identity"><strong>{identity.companyName}</strong><small>{language === 'ua' ? 'Кабінет власника' : 'Účet majitele'}</small></span></button>
+      </aside>
+
+      <main className="main" id="overview">
+        <header className="topbar"><span className="topbar-company">{identity.companyName}</span><div className="topbar-right"><details className="profile-menu"><summary aria-label={language === 'ua' ? 'Профіль' : 'Profil'}><span className="avatar" aria-hidden="true">{Array.from(identity.companyName)[0].toLocaleUpperCase()}</span></summary><div className="profile-panel"><strong>{identity.companyName}</strong>{identity.email && <span>{identity.email}</span>}<button type="button" className="dashboard-signout" onClick={event => { event.currentTarget.closest('details')?.removeAttribute('open'); openOwnerAccount() }}>{language === 'ua' ? 'КАБІНЕТ ВЛАСНИКА' : 'ÚČET MAJITELE'}</button><button type="button" className="dashboard-signout" onClick={event => { event.currentTarget.closest('details')?.removeAttribute('open'); guardEstimateExit(() => { setProjectsView(false); setAccountView(false); setPlansView(true); window.scrollTo({ top: 0, behavior: 'smooth' }) }) }}>{language === 'ua' ? 'ТАРИФИ' : 'TARIFY'}</button><button type="button" className="dashboard-signout" onClick={() => guardEstimateExit(onSignOut)}>{language === 'ua' ? 'ВИЙТИ' : 'ODHLÁSIT SE'}</button></div></details><div className="languages" aria-label="Language"><button type="button" className={language === 'ua' ? 'selected' : ''} aria-pressed={language === 'ua'} onClick={() => setLanguage('ua')}>UA</button><button type="button" className={language === 'cz' ? 'selected' : ''} aria-pressed={language === 'cz'} onClick={() => setLanguage('cz')}>CZ</button></div></div></header>
+        <div className="content dashboard-home" hidden={!showOverview}>
+          <div className="dashboard-hero"><div><p className="dashboard-eyebrow">{identity.companyName} · {new Intl.DateTimeFormat(language === 'ua' ? 'uk-UA' : 'cs-CZ', { dateStyle: 'long' }).format(today)}</p><h1>{t.title}</h1><p>{t.subtitle}</p></div><div className="dashboard-hero-actions"><button type="button" className="dashboard-primary" onClick={() => { setProjectAction(true); navigate('projects') }}>＋ {t.actions[0]}</button><button type="button" className="dashboard-hero-crew" onClick={() => navigate('shifts')}>{language === 'ua' ? 'ВІДКРИТИ ГРАФІК ↗' : 'OTEVŘÍT ROZVRH ↗'}</button></div></div>
+          <div className="dashboard-metrics">
+            <article><span>{language === 'ua' ? 'Активні STAVBY' : 'Aktivní stavby'}</span><strong>—</strong><small>{language === 'ua' ? 'Статус активності недоступний' : 'Stav aktivity není dostupný'}</small></article>
+            <article><span>{language === 'ua' ? 'Команда сьогодні' : 'Tým dnes'}</span><strong>—</strong><small>{language === 'ua' ? 'Призначення недоступні' : 'Přiřazení nejsou dostupná'}</small></article>
+            <article><span>{language === 'ua' ? 'Фінансовий стан' : 'Finanční stav'}</span><strong>—</strong><small>{language === 'ua' ? 'Підтверджені дані недоступні' : 'Potvrzené údaje nejsou dostupné'}</small></article>
+            <article><span>{language === 'ua' ? 'Потребує уваги' : 'Vyžaduje pozornost'}</span><strong>—</strong><small>{language === 'ua' ? 'Події недоступні' : 'Události nejsou dostupné'}</small></article>
+          </div>
+          <div className="dashboard-columns"><section className="dashboard-panel dashboard-projects"><div className="dashboard-panel-heading"><div><p className="dashboard-eyebrow">STAVBY</p><h2>{language === 'ua' ? 'Ваші об’єкти' : 'Vaše stavby'}</h2></div><button type="button" className="dashboard-link" onClick={() => navigate('projects')}>{language === 'ua' ? 'Усі об’єкти →' : 'Všechny stavby →'}</button></div>
+            {projectResult.status === 'loading' && <p className="dashboard-empty" role="status">{language === 'ua' ? 'Завантаження об’єктів…' : 'Načítání staveb…'}</p>}
+            {projectResult.status === 'error' && <p className="dashboard-empty" role="alert">{language === 'ua' ? 'Не вдалося завантажити об’єкти. Відкрийте список, щоб спробувати ще раз.' : 'Stavby se nepodařilo načíst. Otevřete seznam a zkuste to znovu.'}</p>}
+            {projectResult.status === 'ready' && (projectResult.projects.length === 0 ? <p className="dashboard-empty">{language === 'ua' ? 'Об’єктів ще немає. Створіть першу STAVBU.' : 'Zatím nemáte žádné stavby. Vytvořte první stavbu.'}</p> : <div className="dashboard-project-list">{projectResult.projects.map(project => <ProjectCard key={project.id} project={project} language={language} client={client} tenantId={identity.tenantId} color={projectColors.get(project.id)} onOpen={openProject} onDelete={item => projectCardAction(item, 'delete')} onArchive={item => projectCardAction(item, 'archive')} />)}</div>)}
+          </section><div className="dashboard-side"><section className="dashboard-panel"><p className="dashboard-eyebrow">{language === 'ua' ? 'ПЛАНУВАННЯ' : 'PLÁNOVÁNÍ'}</p><h2>{language === 'ua' ? 'План на сьогодні' : 'Dnešní plán'}</h2><p>{language === 'ua' ? 'Підтверджений графік і терміни поки недоступні.' : 'Potvrzený rozvrh a termíny zatím nejsou dostupné.'}</p><button type="button" className="dashboard-link" onClick={() => navigate('shifts')}>{language === 'ua' ? 'Бригада і графік →' : 'Tým a rozvrh →'}</button></section><section id="finance" className="dashboard-panel"><p className="dashboard-eyebrow">{language === 'ua' ? 'ФІНАНСИ' : 'FINANCE'}</p><h2>{language === 'ua' ? 'Фінансовий огляд' : 'Finanční přehled'}</h2><p>{language === 'ua' ? 'Підтверджені надходження та зобов’язання недоступні.' : 'Potvrzené příjmy a závazky nejsou dostupné.'}</p></section></div></div>
+          <section className="dashboard-quick"><div><p className="dashboard-eyebrow">{language === 'ua' ? 'ДІЇ' : 'AKCE'}</p><h2>{t.actionsTitle}</h2></div><div className="dashboard-quick-actions"><button type="button" onClick={() => { setProjectAction(true); navigate('projects') }}>＋ <span>{t.actions[0]}</span><span>↗</span></button><button type="button" onClick={() => navigate('shifts')}>◷ <span>{language === 'ua' ? 'БРИГАДА І ГРАФІК' : 'TÝM A ROZVRH'}</span><span>↗</span></button><button type="button" onClick={() => applyNavigation({ ...lastProjectRoute, workspace: 'estimate' }, 'push')}>▤ <span>{language === 'ua' ? 'КОШТОРИСИ' : 'ROZPOČTY'}</span><span>↗</span></button></div></section>
+          <footer><span>RENOVATION OS <b> / </b> {t.footer}</span></footer>
+        </div>
+        {active === 'shifts' && !projectsView && !plansView && !accountView && <CrewWorkspace key={identity.tenantId} client={client} tenantId={identity.tenantId} language={language} loadProjects={listProjects} onOpenProject={openProject} onDeleteProject={item => projectCardAction(item, 'delete')} onArchiveProject={item => projectCardAction(item, 'archive')} onNewProject={() => { setProjectAction(true); navigate('projects') }} />}
+        {accountView && <div className="content"><OwnerAccount identity={identity} language={language} client={client} tab={accountTab} onTab={setAccountTab} plans={<Plans language={language} selected={selectedPlan} onSelect={selectPlan} authorized={!!approvedUser} busy={activationBusy} active={activePlan} error={activationError} onActivate={() => void activatePlan()} />} /></div>}
+        {plansView && !accountView && <div className="content"><Plans language={language} selected={selectedPlan} onSelect={selectPlan} authorized={!!approvedUser} busy={activationBusy} active={activePlan} error={activationError} onActivate={() => void activatePlan()} /></div>}
+        {projectsMounted && <div id="projects" className="content projects-view" hidden={!projectsView || plansView || accountView}>
+          <div className="projects-view-header">
+            <div><h1>{t.listTitle}</h1></div>
+            <button type="button" className="new-project-button" onClick={() => setProjectAction(value => !value)}><span aria-hidden="true">+</span> {t.actions[0]}</button>
+          </div>
+          <ProjectsPanel onEstimateAnalysis={registerAnalysis} onEstimateGuard={registerEstimateGuard} onSelectedProject={setSelectedProjectId} onStepHelp={(title, description, origin, context) => setStepHelp({ title, description, origin, ...context })} externalAction={externalAction} clearExternalAction={() => setExternalAction(null)} client={client} tenantId={identity.tenantId} userId={identity.userId} companyName={identity.companyName} language={language} openForm={projectAction} closeForm={() => setProjectAction(false)} route={route.section === 'projects' ? route : lastProjectRoute} onRoute={next => applyNavigation(next, 'push')} onDeleted={id => {
+            setProjectResult({ status: 'loading', projects: [] }); setProjectRevision(value => value + 1)
+            if (lastProjectRoute.projectId === id) {
+              const listRoute: NavigationState = { section: 'projects', projectId: null, workspace: 'estimate', invalid: false }
+              if (routeRef.current.section === 'projects' && routeRef.current.projectId === id) applyNavigation(listRoute, 'push', id)
+              else setLastProjectRoute(listRoute)
+            }
+          }} />
+          <footer><span>RENOVATION OS <b> / </b> {t.footer}</span></footer>
+        </div>}
+      </main>
+      <AssistantLauncher analysisRequest={analysisRequest} language={language} context={stepHelp} route={route} selectedProjectId={selectedProjectId} view={accountView ? 'account' : plansView ? 'plans' : 'route'} clearContext={() => setStepHelp(null)} />
+    </div>
+  )
+}

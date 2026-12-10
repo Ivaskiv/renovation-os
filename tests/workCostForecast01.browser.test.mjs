@@ -1,0 +1,18 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createServer } from 'vite'
+import { pathToFileURL } from 'node:url'
+
+test('linked work costs and review persist across save and refresh', { skip: !process.env.RENOVATION_PLAYWRIGHT || !process.env.RENOVATION_CHROME }, async () => {
+ const { chromium }=await import(pathToFileURL(process.env.RENOVATION_PLAYWRIGHT).href);const server=await createServer({server:{host:'127.0.0.1',port:0,hmr:false},appType:'spa'});let browser
+ try{await server.listen();browser=await chromium.launch({executablePath:process.env.RENOVATION_CHROME,headless:true});for(const lang of ['ua','cz']) {
+  const ua=lang==='ua',page=await browser.newPage({viewport:{width:390,height:900}})
+  await page.addInitScript(()=>{const cost=(id,description,rate,purchaser='')=>({id,description,quantity:'1',unit:'ks',rate,purchaser});const document={version:1,source:null,contractPrice:'1000',costForecast:{equipment:'0',subcontracting:'0',overhead:'0',reserve:'0'},rows:{work:[{id:1,stableId:'work:1',description:'Work',quantity:'2',unit:'m2',rate:'100',purchaser:'',materialPayer:'contractor',costs:{materials:'100',delivery:'10',labor:'20',other:'30'}}],materials:[cost(3,'Extra','50','contractor')],labor:[cost(2,'Labor','15')],transport:[cost(4,'Transport','5')],other:[cost(5,'Other','25')]}};if (!sessionStorage.getItem('cost01-estimate')) sessionStorage.setItem('cost01-estimate',JSON.stringify({revision:1,document}))})
+  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tests/fixtures/estimate-cost01.html#projects?project=11111111-1111-4111-8111-111111111111&tab=estimate`);if(!ua)await page.getByRole('button',{name:'CZ',exact:true}).click()
+  const costs=page.locator('.estimate-cost-inputs');await costs.getByRole('button',{name:ua?'Підтверджую: дублювання немає':'Potvrzuji: bez duplicit'}).click();for(const section of ['transport','labor','other'])await costs.locator(`[data-cost-review="${section}"]`).click()
+  const metrics=page.locator('.estimate-financial-metrics');assert.match(await metrics.innerText(),/255,00/, await costs.innerText());assert.match(await metrics.innerText(),/745,00/);assert.match(await metrics.innerText(),/74,50\s*%/)
+  await page.getByRole('button',{name:ua?'ЗБЕРЕГТИ':'ULOŽIT',exact:true}).click();await page.locator('.workspace-sticky-bar .save-state--saved').waitFor();await page.reload();if(!ua)await page.getByRole('button',{name:'CZ',exact:true}).click();assert.match(await metrics.innerText(),/255,00/);assert.equal(await costs.locator('[data-cost-review]').count(),0)
+  await page.getByRole('button',{name:ua?'Розгорнути всі':'Rozbalit vše'}).click();await page.locator('.estimate-row-edit').first().click();await page.locator('.selected-work-cost').getByRole('button',{name:ua?'Доставка: Work':'Doprava: Work'}).click();const modal=page.getByRole('dialog');await modal.getByLabel(ua?'Сума вручну, Kč':'Částka ručně, Kč').fill('11');await modal.getByRole('button',{name:ua?'ЗАСТОСУВАТИ':'POUŽÍT'}).click();assert.equal(await costs.locator('[data-cost-review="transport"]').count(),1);assert.equal(await costs.locator('[data-cost-review="labor"]').count(),0);assert.doesNotMatch(await metrics.innerText(),/255,00/); await page.locator('.estimate-row-edit').first().click();await page.locator('.selected-work-cost').getByRole('button',{name:ua?'Доставка: Work':'Doprava: Work'}).click();await modal.getByLabel(ua?'Сума вручну, Kč':'Částka ručně, Kč').fill('10');await modal.getByRole('button',{name:ua?'ЗАСТОСУВАТИ':'POUŽÍT'}).click();assert.equal(await costs.locator('[data-cost-review="transport"]').count(),1)
+  await page.close()
+ }}finally{await browser?.close();await server.close()}
+})

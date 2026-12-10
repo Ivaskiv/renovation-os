@@ -1,0 +1,4 @@
+import { createRoot } from 'react-dom/client'
+import { Calculator } from '../../src/features/estimates/components/EstimateWorkspace'
+const client = { from: (table: string) => table === 'estimate_work_catalog' || table === 'estimate_category_dictionary' ? ({ select: () => ({ or: async () => ({ data: [], error: null }) }) }) : ({ select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }) }) }), rpc: async (_name: string, args: unknown) => { (window as unknown as { saved: unknown }).saved = args; return { data: [{ revision: 1 }], error: null } } }
+createRoot(document.getElementById('root')!).render(<Calculator language="ua" client={client as never} tenantId="t" projectId="p" projectName="Test" customerName={null} companyName="" workspaceView="estimate" />)

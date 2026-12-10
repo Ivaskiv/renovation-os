@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>RENOVATION OS — Працівники · інтерактивне прев’ю</title>
+<style>
+:root{color-scheme:dark;--bg:#0D1117;--panel:#141D2D;--panel2:#19243A;--stroke:#344056;--text:#E8EEF9;--muted:#A6B4CB;--blue:#3B82F6;--success:#38B898;--danger:#FF7988;--light:#DEE9FF}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -20%,#1A3152 0,transparent 45%),var(--bg);color:var(--text);font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;font-size:15px;line-height:1.45}
+button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #88B7FF;outline-offset:2px}
+.shell{max-width:1180px;min-height:100vh;margin:auto;display:grid;grid-template-columns:220px 1fr;gap:28px;padding:24px}
+.aside{border:1px solid #25334B;background:#111929D9;border-radius:20px;padding:22px 12px;display:flex;flex-direction:column;gap:26px;height:max-content;min-height:680px;position:sticky;top:24px}
+.brand{padding:2px 12px}.brand b{display:block;letter-spacing:.05em;font-size:15px}.brand small{display:block;margin-top:3px;color:var(--muted);font-size:11px;letter-spacing:.12em}
+.nav{display:grid;gap:8px}.nav span{display:block;color:var(--muted);padding:12px 14px;border-radius:10px}.nav .active{color:#EAF2FF;background:linear-gradient(90deg,#2455A5,#1B3964);font-weight:700}.aside-foot{margin-top:auto;padding:12px;color:#96A5BD;font-size:12px}
+.main{min-width:0;padding:8px 2px 28px}.crumb{font-size:12px;color:#91A7C9;margin-bottom:16px;letter-spacing:.05em}.header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}.kicker{font-weight:700;color:#92B9FF;font-size:12px;letter-spacing:.1em;margin-bottom:5px}.header h1{font-size:clamp(26px,3vw,36px);line-height:1.15;margin:0 0 8px}.sub{color:var(--muted);margin:0;max-width:600px}
+.primary{border:1px solid #68A2FF;background:linear-gradient(180deg,#4D96FB,#2569D9);color:#fff;font-weight:750;border-radius:12px;padding:13px 19px;min-height:48px;white-space:nowrap;box-shadow:0 8px 22px #103F8255}.primary:hover{filter:brightness(1.09)}.secondary{color:#E2EAF6;background:#263349;border:1px solid #4A5D7B;font-weight:650;border-radius:12px;min-height:46px;padding:11px 18px}.secondary:hover{background:#31425C}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin:25px 0}.stat{background:linear-gradient(160deg,#19243A,#121B2A);border:1px solid #2F3D54;border-radius:16px;padding:18px 19px;min-width:0}.stat .n{font-size:29px;line-height:1.12;font-weight:800;letter-spacing:-.03em}.stat .l{color:var(--muted);font-size:13px;margin-top:6px}
+.panel{background:#141D2CF0;border:1px solid #2E3B51;border-radius:18px;overflow:hidden;box-shadow:0 16px 55px #02061122}.toolbar{padding:19px 19px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.pname{font-size:17px;font-weight:700}.filters{display:flex;gap:8px;flex-wrap:wrap}.filter{border:1px solid #41516B;background:transparent;color:#C9D4E6;padding:8px 15px;border-radius:12px;font-weight:650;min-height:38px}.filter[aria-pressed=true]{border-color:#699EF9;color:white;background:#254578}.search{width:min(100%,345px);background:#0F1828;color:white;border:1px solid #485872;padding:11px 13px;border-radius:11px;min-height:44px}.search::placeholder{color:#98A8C1}
+.rows{padding:0 18px 16px}.person{display:flex;align-items:center;gap:14px;min-height:86px;padding:12px 8px;border-top:1px solid #29364B}.avatar{width:44px;height:44px;display:grid;place-items:center;flex:none;border-radius:13px;background:#25406B;border:1px solid #547BB5;color:#EAF2FF;font-size:17px;font-weight:750}.person-main{flex:1;min-width:0}.person-main strong{display:block;font-size:16px;margin-bottom:4px;overflow-wrap:anywhere}.detail{font-size:13px;color:#ADBBD1;overflow-wrap:anywhere}.person-right{text-align:right;flex:none}.tag{display:inline-block;border:1px solid #3B567B;color:#C2D9FF;border-radius:999px;font-size:12px;font-weight:650;padding:5px 10px}.tag.brigade{border-color:#786143;color:#E6CCA2;background:#45382555}.person-right small{display:block;color:#8696B1;margin-top:5px}.empty{padding:42px 18px;text-align:center;color:var(--muted)}.footnote{color:#93A6BF;font-size:12px;padding:10px 2px}
+.overlay{position:fixed;inset:0;display:none;z-index:50;background:#020611C8;backdrop-filter:blur(9px);align-items:center;justify-content:center;padding:14px}.overlay.open{display:flex}.modal{width:min(100%,620px);max-height:min(94vh,850px);overflow:auto;background:linear-gradient(160deg,#1D2B42,#121D2E);border:1px solid #4F6079;border-radius:22px;box-shadow:0 26px 90px #000A}
+.modal-head{padding:22px 24px 17px;display:flex;justify-content:space-between;gap:16px;align-items:start;border-bottom:1px solid #34445E}.modal-head h2{margin:3px 0 5px;font-size:23px}.modal-head p{margin:0;font-size:13px;color:#B5C4D9}.close{background:#2D3B50;border:1px solid #4C607A;border-radius:10px;color:#FFF;font-size:23px;line-height:1;width:37px;height:37px;flex:none}
+.form{padding:21px 24px 24px}.field{margin-bottom:19px}.field label{display:block;font-size:13px;font-weight:750;margin-bottom:8px}.required{color:#83B5FF}.hint{font-size:12px;color:#AEBBD0;margin-top:7px}.field input,.field select{width:100%;min-height:48px;border-radius:11px;border:1px solid #53617A;background:#0E1829;color:#F3F7FF;padding:11px 13px;appearance:auto}.field input::placeholder{color:#8194B1}.field select option{background:#152137}.split{display:grid;grid-template-columns:1fr 1fr;gap:14px}.type-group{display:grid;grid-template-columns:1fr 1fr;gap:12px}.choice{display:block;text-align:left;padding:14px;border:1px solid #4D607B;border-radius:12px;background:#18253A;color:#E6EFFC;min-height:88px}.choice strong{display:block;font-size:15px}.choice span{display:block;font-size:12px;color:#B9C8DE;margin-top:5px}.choice[aria-pressed=true]{border-color:#81AFFF;background:#264772;box-shadow:inset 0 0 0 1px #81AFFF}.extras{margin:8px 0 18px;padding:13px;border:1px solid #32455F;border-radius:12px;background:#152236}.extras summary{cursor:pointer;font-size:13px;font-weight:700}.extras .grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:14px}.extras label{display:flex;gap:7px;font-size:12px;color:#D8E5F7;align-items:center}.extras input{accent-color:#3B82F6;width:16px;height:16px}.extra-note{font-size:12px;color:#A6B8CF;margin:0 0 8px}.error{color:#FF9DAD;font-size:12px;margin-top:7px;min-height:1px}.form-actions{display:flex;justify-content:flex-end;gap:10px;align-items:center;padding-top:8px}.is-hidden{display:none!important}.pill{font-size:12px;color:#B9D5FF;border:1px solid #567DAF;background:#1D395D;padding:5px 10px;border-radius:999px;display:inline-block}.demo-notice{font-size:12px;color:#C9D8EE;display:flex;align-items:center;gap:8px;margin:17px 0 0}.demo-dot{width:7px;height:7px;border-radius:50%;background:#4EBF9D}.toast{position:fixed;right:22px;bottom:20px;z-index:70;color:white;background:#164B40;border:1px solid #41B895;border-radius:13px;padding:12px 17px;box-shadow:0 8px 40px #0006;display:none}.toast.show{display:block}
+
+.period-bar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:24px 0 12px;flex-wrap:wrap}.period-caption{color:var(--muted);font-size:12px;margin-top:3px}.stats-six{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:12px}.stats-six .n{font-size:26px;font-variant-numeric:tabular-nums}.stat-detail{font-size:11px;color:#95A9C4;margin-top:7px}.section-block{margin-top:28px}.section-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 11px}.section-head h2{font-size:19px;margin:0}.section-sub{font-size:12px;color:var(--muted)}.project-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.project-card{background:linear-gradient(150deg,#1A3150,#152237);border:1px solid #385377;border-radius:17px;padding:18px;min-width:0}.project-card h3{font-size:17px;margin:0 0 14px;overflow-wrap:anywhere}.project-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.project-metrics>div{background:#101D30;border:1px solid #334965;border-radius:10px;padding:11px}.project-metrics b{display:block;font-size:18px;font-variant-numeric:tabular-nums}.project-metrics small{color:#A7B8D0;font-size:11px;display:block;margin-top:3px}.project-names{color:var(--muted);margin:13px 0 0;font-size:12px;overflow-wrap:anywhere}.table-wrap{overflow-x:auto}.overview-table{border-collapse:collapse;width:100%;min-width:690px;font-size:13px}.overview-table th,.overview-table td{text-align:left;padding:13px 15px;border-bottom:1px solid #2C3B52;white-space:nowrap}.overview-table th{font-size:11px;letter-spacing:.025em;color:#AABAD0;font-weight:700;background:#1B2A41}.overview-table tr:last-child td{border-bottom:0}.overview-table td:last-child{color:#B8CEED}.overview-table .numeric{text-align:right;font-variant-numeric:tabular-nums}.empty-row{text-align:center!important;color:var(--muted);padding:25px!important}.money-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:12px}.money-summary>div{background:#172840;border:1px solid #33506F;border-radius:12px;padding:13px}.money-summary b{display:block;font-size:19px;margin-top:4px}.money-summary span{font-size:12px;color:#AABCD5}.money-summary small{display:block;color:#9AACCA;font-size:11px;margin-top:5px}.miniapp-shell{border:1px solid #3D587A;border-radius:18px;background:linear-gradient(145deg,#152C46,#0E1D31);padding:19px;max-width:700px}.miniapp-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between;padding-bottom:14px;border-bottom:1px solid #2E4561}.miniapp-top label{font-weight:650;font-size:13px}.miniapp-top select{background:#14233B;color:#EAF1FF;border:1px solid #56708C;padding:11px;border-radius:10px;min-width:205px}.employee-meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:14px 0}.employee-meta>div{border:1px solid #324E6D;border-radius:11px;padding:12px;background:#102138}.employee-meta b{display:block;font-size:20px}.employee-meta span{font-size:11px;color:#B1C0D7}.miniapp-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:15px 0 4px}.small-note{font-size:11px;color:#9FB1CB;line-height:1.55}.employee-shift{margin:13px 0;color:#CBD8EA;font-size:13px}.muted{color:var(--muted)}
+@media(max-width:760px){.project-grid{grid-template-columns:1fr}.stats-six{grid-template-columns:repeat(2,minmax(0,1fr))}.money-summary{grid-template-columns:1fr}.employee-meta{grid-template-columns:1fr 1fr}}@media(max-width:420px){.stats-six{grid-template-columns:repeat(2,minmax(0,1fr))}.period-bar .filters{width:100%}.period-bar .filter{flex:1;padding:8px 7px}.project-metrics{grid-template-columns:1fr 1fr}}
+@media(max-width:860px){.shell{display:block;padding:15px}.aside{display:none}.main{padding:12px 0}.stats{margin-top:20px}.header{align-items:stretch}.header .primary{width:100%}}@media(max-width:520px){.stats{gap:7px}.stat{padding:14px 12px}.stat .n{font-size:24px}.stat .l{font-size:11px}.toolbar{padding:16px}.search{width:100%}.rows{padding:0 12px 12px}.person-right{align-self:flex-start;padding-top:12px}.modal-head{padding:18px 17px 13px}.form{padding:16px 17px 20px}.split{grid-template-columns:1fr}.extras .grid{grid-template-columns:1fr}.type-group{gap:8px}.choice{padding:10px}.form-actions{flex-direction:column-reverse}.form-actions button{width:100%}}
+</style>
+</head>
+<body>
+<div class="shell">
+ <aside class="aside"><div class="brand"><b>RENOVATION OS</b><small>УПРАВЛІННЯ РЕМОНТАМИ</small></div><div class="nav"><span>Огляд</span><span>Об'єкти</span><span>Кошториси</span><span class="active">Працівники</span><span>Бригади</span><span>Корпоративний словник</span></div><div class="aside-foot">PREVIEW · Лише демонстрація інтерфейсу</div></aside>
+ <main class="main">
+  <div class="header"><div><h1>Працівники</h1><p class="sub">Постійні працівники та бригадники в одному реєстрі. Спеціалізація визначає, які роботи можна призначати.</p></div><button class="primary" id="openModal">＋ ДОДАТИ ПРАЦІВНИКА</button></div>
+  <div class="demo-notice"><span class="demo-dot"></span><span>ДЕМО — приклад інтерфейсу власника й працівника, без підключення до БД, реальних виплат або геолокації.</span></div>
+  <div class="period-bar"><div><strong>Показники команди</strong><div class="period-caption">Демонстраційний зріз станом на 20.11.2026</div></div><div class="filters" role="group" aria-label="Період огляду"><button class="filter" data-period="day" aria-pressed="false">ДЕНЬ</button><button class="filter" data-period="week" aria-pressed="true">ТИЖДЕНЬ</button><button class="filter" data-period="month" aria-pressed="false">МІСЯЦЬ</button></div></div>
+  <div class="stats stats-six">
+   <div class="stat"><div class="n" id="total">0</div><div class="l">Працівників</div><div class="stat-detail" id="workerBreakdown"></div></div>
+   <div class="stat"><div class="n" id="plannedShifts">—</div><div class="l">Заплановані зміни</div></div>
+   <div class="stat"><div class="n" id="approvedHours">—</div><div class="l">Підтверджено годин</div></div>
+   <div class="stat"><div class="n" id="payrollAccrued">—</div><div class="l">Нараховано, Kč</div><div class="stat-detail">За підтверджені години</div></div>
+   <div class="stat"><div class="n" id="periodPayments">—</div><div class="l">Виплачено, Kč</div><div class="stat-detail">За датою платежу</div></div>
+   <div class="stat"><div class="n" id="pendingChecks">—</div><div class="l">Зміни на перевірці</div></div>
+  </div>
+  <section class="section-block" aria-labelledby="projectTitle"><div class="section-head"><h2 id="projectTitle">Об'єкти · команда і години</h2><span class="section-sub">Дані саме модуля «Бригада і графік», без прибутку та кошторисів</span></div><div class="project-grid" id="projectCards"></div></section>
+  <div class="panel"><div class="toolbar"><div class="pname">Список працівників</div><input class="search" id="search" aria-label="Пошук працівника" type="search" placeholder="Пошук за ім'ям або спеціалізацією" /></div><div class="toolbar" style="padding-top:0"><div class="filters" role="group" aria-label="Фільтр за типом"><button class="filter" data-filter="all" aria-pressed="true">УСІ</button><button class="filter" data-filter="permanent" aria-pressed="false">ПОСТІЙНІ</button><button class="filter" data-filter="brigade" aria-pressed="false">БРИГАДНИКИ</button></div></div><div class="rows" id="workers"></div></div>
+  <section class="section-block" aria-labelledby="scheduleTitle"><div class="section-head"><h2 id="scheduleTitle">Графік і табель</h2><span class="section-sub">План / фактично / підтверджено</span></div><div class="panel"><div class="table-wrap"><table class="overview-table"><thead><tr><th>Дата</th><th>Об'єкт</th><th>Працівник</th><th>План, год</th><th>Факт, год</th><th>Стан</th></tr></thead><tbody id="shiftRows"></tbody></table></div></div></section>
+  <section class="section-block" aria-labelledby="paymentsTitle"><div class="section-head"><h2 id="paymentsTitle">Рух коштів · зарплата</h2><span class="section-sub">Аванс / зарплата / доплата · суми прив'язані до місяця нарахування</span></div><div class="money-summary" id="monthlyBalance"></div><div class="panel"><div class="table-wrap"><table class="overview-table"><thead><tr><th>Дата</th><th>Працівник</th><th>Тип руху</th><th>Місяць нарахування</th><th>Сума, Kč</th><th>Стан</th></tr></thead><tbody id="paymentRows"></tbody></table></div></div></section>
+  <section class="section-block" aria-labelledby="miniappTitle"><div class="section-head"><h2 id="miniappTitle">Мініап працівника</h2><span class="section-sub">Ізольований перегляд своїх змін, годин і виплат · демонстрація</span></div><div class="miniapp-shell"><div class="miniapp-top"><label for="employeePicker">Перегляд від імені працівника (демо)</label><select id="employeePicker"></select></div><div id="employeePanel"></div><p class="small-note">Демо не запитує геолокацію і не надсилає дані. У production — окрема авторизація працівника, геовідмітка за явною дією і підтвердження табеля керівником.</p></div></section>
+  <div class="footnote">Правило: ім'я + основна спеціалізація + тип зайнятості обов'язкові; прізвище та ставка — необов'язкові. Для бригадника потрібна вибрана бригада.</div>
+ </main>
+</div>
+<div class="overlay" id="overlay" role="presentation"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalDesc"><div class="modal-head"><div><span class="pill">НОВИЙ ПРАЦІВНИК</span><h2 id="modalTitle">Додати до команди</h2><p id="modalDesc">Спочатку оберіть спеціалізацію — вона головна для підбору робіт.</p></div><button class="close" id="closeModal" aria-label="Закрити форму">×</button></div>
+<form class="form" id="workerForm" novalidate>
+ <div class="field"><label for="specialization">ОСНОВНА СПЕЦІАЛІЗАЦІЯ <span class="required">*</span></label><select id="specialization" required><option value="">ОБЕРІТЬ СПЕЦІАЛІЗАЦІЮ</option></select><div class="hint" id="selectedSpecialty">Список із корпоративного словника CZ / UA</div><div class="error" id="specializationError"></div></div>
+ <div class="field"><label>ТИП ПРАЦІВНИКА <span class="required">*</span></label><div class="type-group"><button type="button" class="choice" id="choosePermanent" aria-pressed="true"><strong>ПОСТІЙНИЙ</strong><span>Працівник компанії</span></button><button type="button" class="choice" id="chooseBrigade" aria-pressed="false"><strong>БРИГАДНИК</strong><span>Учасник зовнішньої бригади</span></button></div></div>
+ <div class="field is-hidden" id="brigadeField"><label for="brigade">БРИГАДА <span class="required">*</span></label><select id="brigade"><option value="">ОБЕРІТЬ БРИГАДУ</option><option value="brigade-1">Бригада №1 · демо</option><option value="brigade-2">Бригада №2 · демо</option></select><div class="hint">У production — вибір уже створеної бригади, без вільного тексту</div><div class="error" id="brigadeError"></div></div>
+ <div class="split"><div class="field"><label for="firstName">ІМ'Я <span class="required">*</span></label><input id="firstName" autocomplete="off" maxlength="60" placeholder="Наприклад, Андрій" required /><div class="error" id="firstNameError"></div></div><div class="field"><label for="lastName">ПРІЗВИЩЕ <span style="font-size:11px;color:#AAB9D1;font-weight:500">(необов'язково)</span></label><input id="lastName" autocomplete="off" maxlength="60" placeholder="Можна залишити порожнім" /></div></div>
+ <details class="extras"><summary>ДОДАТКОВО: інші спеціалізації та ставка</summary><p class="extra-note">Не потрібно заповнювати під час швидкого додавання.</p><div class="grid" id="extraSpecializations"></div><div class="field" style="margin:17px 0 1px"><label for="rate">СТАВКА, Kč/год <span style="font-weight:400;color:#A6B8CF">(необов'язково)</span></label><input type="number" id="rate" min="0" step="0.01" placeholder="Без автоматичного перенесення з табелів" /></div></details>
+ <div class="form-actions"><button type="button" class="secondary" id="cancel">СКАСУВАТИ</button><button type="submit" class="primary">ЗБЕРЕГТИ ПРАЦІВНИКА</button></div>
+</form></div></div><div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+(()=>{
+'use strict';
+const specialties=[
+ ['sadrokartonar','Sádrokartonář','Монтажник гіпсокартону'],['zednik','Zedník','Муляр'],['fasadnik','Fasádník','Фасадник'],['stukater','Štukatér / omítkář','Штукатур'],['malir','Malíř pokojů','Маляр'],['obkladac','Obkladač / dlaždič','Плиточник'],['podlahar','Podlahář','Майстер підлог'],['elektrikar','Elektrikář','Електрик'],['instalater','Instalatér / topenář','Сантехнік'],['demolice','Pracovník bouracích prací','Демонтажник'],['betonar','Betonář','Бетонувальник'],['izolater','Izolatér / zateplovač','Ізолювальник / утеплювач'],['klempir','Klempíř / pokrývač','Бляхар / покрівельник'],['montaznik_dveri','Montážník dveří a zárubní','Монтажник дверей'],['vzduchotechnik','Montážník vzduchotechniky','Монтажник вентиляції'],['venkovni_upravy','Pracovník venkovních úprav','Майстер зовнішніх робіт'],['pomocny_delnik','Pomocný stavební dělník','Підсобний робітник'],['stavebni_delnik','Stavební dělník – univerzál','Будівельник-універсал'],['doprava','Řidič / zásobování stavby','Водій / постачання об’єкта'],['stroje','Obsluha stavebních strojů','Оператор будівельної техніки'] ];
+const specMap=new Map(specialties.map(([id,cs,uk])=>[id,{cs,uk}]));
+const el=id=>document.getElementById(id);
+const workers=[
+ {id:1,first:'Олексій',last:'',type:'permanent',specialization:'sadrokartonar',brigade:null,extras:[],rate:250,demo:true},
+ {id:2,first:'Петро',last:'',type:'brigade',specialization:'obkladac',brigade:'brigade-1',extras:[],rate:280,demo:true},
+ {id:3,first:'Віктор',last:'',type:'permanent',specialization:'instalater',brigade:null,extras:[],rate:260,demo:true}
+];
+let filter='all',workerType='permanent',lastFocus=null;
+const escaped=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+for(const [id,cs,uk] of specialties){ const o=document.createElement('option');o.value=id;o.textContent=`${uk} · ${cs}`;el('specialization').append(o);const l=document.createElement('label');const ch=document.createElement('input');ch.type='checkbox';ch.value=id;ch.name='additional';l.append(ch,document.createTextNode(' '+uk));el('extraSpecializations').append(l); }
+function render(){
+  el('total').textContent=workers.length;
+  const q=el('search').value.toLocaleLowerCase('uk-UA').trim();
+  const visible=workers.filter(w=>(filter==='all'||w.type===filter)&&[w.first,w.last,specMap.get(w.specialization)?.uk,specMap.get(w.specialization)?.cs].join(' ').toLocaleLowerCase('uk-UA').includes(q));
+  if(!visible.length){el('workers').innerHTML='<div class="empty">За цими параметрами працівників не знайдено.</div>';return;}
+  el('workers').innerHTML=visible.map(w=>{const n=[w.first,w.last].filter(Boolean).join(' '),s=specMap.get(w.specialization),isBrigade=w.type==='brigade',b=w.brigade==='brigade-1'?'Бригада №1':w.brigade==='brigade-2'?'Бригада №2':'';
+  return `<div class="person"><div class="avatar">${escaped(w.first[0]?.toUpperCase()||'•')}</div><div class="person-main"><strong>${escaped(n)} ${w.demo?'<span style="font-size:10px;color:#95A7C4;font-weight:500">· ДЕМО</span>':''}</strong><div class="detail">${escaped(s?.uk||'Не вибрано')} · ${escaped(s?.cs||'')}${w.extras.length?' · +'+w.extras.length+' дод. спец.':''}</div></div><div class="person-right"><span class="tag ${isBrigade?'brigade':''}">${isBrigade?'БРИГАДНИК':'ПОСТІЙНИЙ'}</span>${b?`<small>${escaped(b)}</small>`:''}</div></div>`;}).join('');
+}
+function chooseType(type){workerType=type;el('choosePermanent').setAttribute('aria-pressed',String(type==='permanent'));el('chooseBrigade').setAttribute('aria-pressed',String(type==='brigade'));el('brigadeField').classList.toggle('is-hidden',type!=='brigade');el('brigadeError').textContent='';}
+function clearErrors(){for(const id of ['specializationError','firstNameError','brigadeError'])el(id).textContent='';}
+function open(){el('workerForm').reset();el('extraSpecializations').querySelectorAll('input').forEach(x=>x.disabled=false);chooseType('permanent');clearErrors();el('selectedSpecialty').textContent='Список із корпоративного словника CZ / UA';lastFocus=document.activeElement;el('overlay').classList.add('open');document.body.style.overflow='hidden';el('specialization').focus();}
+function close(){el('overlay').classList.remove('open');document.body.style.overflow='';(lastFocus||el('openModal')).focus();}
+function updateChosen(){const id=el('specialization').value;el('selectedSpecialty').textContent=id?`Чеською: ${specMap.get(id)?.cs}`:'Список із корпоративного словника CZ / UA';for(const x of el('extraSpecializations').querySelectorAll('input')){x.disabled=x.value===id;if(x.disabled)x.checked=false;}el('specializationError').textContent='';}
+function save(e){e.preventDefault();clearErrors();const sid=el('specialization').value,first=el('firstName').value.trim(),last=el('lastName').value.trim(),bid=el('brigade').value,rate=el('rate').value;
+  let valid=true,focus=null;
+  if(!sid){el('specializationError').textContent='Оберіть спеціалізацію.';valid=false;focus=el('specialization');}
+  if(!first){el('firstNameError').textContent="Введіть ім'я працівника.";valid=false;if(!focus)focus=el('firstName');}
+  if(workerType==='brigade'&&!bid){el('brigadeError').textContent='Для бригадника потрібно вибрати бригаду.';valid=false;if(!focus)focus=el('brigade');}
+  if(!valid){focus.focus();return;}
+  const extras=Array.from(el('extraSpecializations').querySelectorAll('input:checked')).map(x=>x.value).filter(x=>x!==sid);
+  workers.unshift({id:Date.now(),first,last,specialization:sid,type:workerType,brigade:workerType==='brigade'?bid:null,extras,rate:rate===''?null:Number(rate),demo:false});
+  filter='all';for(const btn of document.querySelectorAll('[data-filter]'))btn.setAttribute('aria-pressed',String(btn.dataset.filter==='all'));
+  el('search').value='';render();renderDashboard();close();el('toast').textContent='Працівника додано в демо-список';el('toast').classList.add('show');window.setTimeout(()=>el('toast').classList.remove('show'),2500);
+}
+el('openModal').addEventListener('click',open);el('closeModal').addEventListener('click',close);el('cancel').addEventListener('click',close);el('specialization').addEventListener('change',updateChosen);el('choosePermanent').addEventListener('click',()=>chooseType('permanent'));el('chooseBrigade').addEventListener('click',()=>chooseType('brigade'));el('search').addEventListener('input',render);el('workerForm').addEventListener('submit',save);document.querySelectorAll('[data-filter]').forEach(btn=>btn.addEventListener('click',()=>{filter=btn.dataset.filter;document.querySelectorAll('[data-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x===btn)));render();}));
+el('overlay').addEventListener('click',e=>{if(e.target===el('overlay'))close();});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&el('overlay').classList.contains('open')){e.preventDefault();close();}if(e.key==='Tab'&&el('overlay').classList.contains('open')){const fs=Array.from(el('overlay').querySelectorAll('button,input,select,summary')).filter(x=>!x.disabled&&x.getClientRects().length);const a=fs[0],z=fs[fs.length-1];if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus();}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus();}}});
+
+// Sample-only data: source of truth for the real app must be the authenticated server.
+const sampleToday='2026-11-20';
+const demoShifts=[
+ {id:'s1',workerId:1,project:'FANDA SVITINSKYJ',date:'2026-11-20',planned:8,actual:7.5,status:'approved'},
+ {id:'s2',workerId:2,project:'kralupy2',date:'2026-11-20',planned:8,actual:6,status:'pending'},
+ {id:'s3',workerId:3,project:'FANDA SVITINSKYJ',date:'2026-11-20',planned:8,actual:null,status:'planned'},
+ {id:'s4',workerId:2,project:'kralupy2',date:'2026-11-19',planned:8,actual:8,status:'approved'},
+ {id:'s5',workerId:1,project:'FANDA SVITINSKYJ',date:'2026-11-18',planned:8,actual:8,status:'approved'},
+ {id:'s6',workerId:3,project:'FANDA SVITINSKYJ',date:'2026-11-17',planned:7,actual:7,status:'approved'},
+ {id:'s7',workerId:1,project:'FANDA SVITINSKYJ',date:'2026-11-09',planned:8,actual:8,status:'approved'},
+ {id:'s8',workerId:2,project:'kralupy2',date:'2026-11-23',planned:8,actual:null,status:'planned'}
+];
+const demoPayments=[
+ {id:'p1',workerId:1,type:'Аванс',date:'2026-11-19',period:'2026-11',amount:1500,status:'confirmed'},
+ {id:'p2',workerId:2,type:'Зарплата',date:'2026-11-18',period:'2026-10',amount:11000,status:'confirmed'},
+ {id:'p3',workerId:3,type:'Доплата за попередній місяць',date:'2026-11-20',period:'2026-10',amount:2000,status:'confirmed'},
+ {id:'p4',workerId:2,type:'Аванс',date:'2026-11-20',period:'2026-11',amount:1200,status:'pending'}
+];
+let dashboardPeriod='week', activeWorkerId=null,checkInStarted=null,checkedOut=[];
+const money=n=>Number.isFinite(n)?new Intl.NumberFormat('cs-CZ',{maximumFractionDigits:0}).format(n):'—';
+const hour=n=>Number.isFinite(n)?new Intl.NumberFormat('uk-UA',{maximumFractionDigits:2}).format(n):'—';
+const workerById=id=>workers.find(w=>String(w.id)===String(id));
+const workerLabel=id=>{const w=workerById(id);return w?[w.first,w.last].filter(Boolean).join(' '):'Невідомий';};
+function isInSelectedPeriod(date){if(dashboardPeriod==='day')return date===sampleToday;if(dashboardPeriod==='week')return date>='2026-11-16'&&date<='2026-11-22';return date.startsWith('2026-11');}
+function accrual(shifts){let amount=0,missingRate=false;for(const s of shifts.filter(x=>x.status==='approved')){const w=workerById(s.workerId);if(typeof w?.rate==='number'&&Number.isFinite(w.rate))amount+=s.actual*w.rate;else missingRate=true;}return {amount,missingRate};}
+function renderDashboard(){
+ const relevant=demoShifts.filter(s=>isInSelectedPeriod(s.date));
+ const approved=relevant.filter(s=>s.status==='approved');
+ const receipts=demoPayments.filter(p=>p.status==='confirmed'&&isInSelectedPeriod(p.date));
+ const totalAccrual=accrual(relevant);
+ el('plannedShifts').textContent=String(relevant.length);
+ el('approvedHours').textContent=hour(approved.reduce((sum,s)=>sum+s.actual,0));
+ el('payrollAccrued').textContent=totalAccrual.missingRate?'частково':money(totalAccrual.amount);
+ el('periodPayments').textContent=money(receipts.reduce((sum,p)=>sum+p.amount,0));
+ el('pendingChecks').textContent=String(relevant.filter(s=>s.status==='pending').length+checkedOut.filter(x=>isInSelectedPeriod(x.date)).length);
+ el('workerBreakdown').textContent=`${workers.filter(w=>w.type==='permanent').length} постійних · ${workers.filter(w=>w.type==='brigade').length} бригадників`;
+ const projects=['FANDA SVITINSKYJ','kralupy2'];
+ el('projectCards').innerHTML=projects.map(project=>{
+  const shifts=relevant.filter(s=>s.project===project);
+  const approved=shifts.filter(s=>s.status==='approved');
+  const members=[...new Set(shifts.map(s=>s.workerId))];
+  const wages=accrual(shifts);
+  return `<article class="project-card"><h3>${escaped(project)}</h3><div class="project-metrics"><div><b>${members.length}</b><small>Працівників у графіку</small></div><div><b>${shifts.length}</b><small>Запланованих змін</small></div><div><b>${hour(approved.reduce((n,s)=>n+s.actual,0))} год</b><small>Підтверджено</small></div><div><b>${wages.missingRate?'частково':money(wages.amount)+' Kč'}</b><small>Нараховано за години</small></div></div><div class="project-names">${members.map(workerLabel).map(escaped).join(' · ')||'Немає змін у вибраному періоді'}</div></article>`;
+ }).join('');
+ const allShifts=[...relevant,...checkedOut.filter(x=>isInSelectedPeriod(x.date))].sort((a,b)=>b.date.localeCompare(a.date));
+ el('shiftRows').innerHTML=allShifts.map(s=>`<tr><td>${escaped(s.date)}</td><td>${escaped(s.project)}</td><td>${escaped(workerLabel(s.workerId))}</td><td class="numeric">${hour(s.planned)}</td><td class="numeric">${s.actual===null?'—':hour(s.actual)}</td><td>${s.status==='approved'?'Підтверджено':s.status==='pending'?'На перевірці':'Заплановано'}</td></tr>`).join('')||'<tr><td class="empty-row" colspan="6">Немає змін у вибраному періоді</td></tr>';
+ const shownPayments=demoPayments.filter(p=>isInSelectedPeriod(p.date));
+ el('paymentRows').innerHTML=shownPayments.map(p=>`<tr><td>${escaped(p.date)}</td><td>${escaped(workerLabel(p.workerId))}</td><td>${escaped(p.type)}</td><td>${escaped(p.period)}</td><td class="numeric">${money(p.amount)}</td><td>${p.status==='confirmed'?'Підтверджено':'Очікує'}</td></tr>`).join('')||'<tr><td class="empty-row" colspan="6">Немає платежів у вибраному періоді</td></tr>';
+ const monthAccrued=accrual(demoShifts.filter(s=>s.date.startsWith('2026-11')));
+ const monthPaid=demoPayments.filter(p=>p.period==='2026-11'&&p.status==='confirmed').reduce((n,p)=>n+p.amount,0);
+ el('monthlyBalance').innerHTML=`<div><span>Нараховано за листопад</span><b>${monthAccrued.missingRate?'частково':money(monthAccrued.amount)+' Kč'}</b><small>Лише затверджені години</small></div><div><span>Погашено за листопад</span><b>${money(monthPaid)} Kč</b><small>Лише підтверджені виплати з призначенням 2026-11</small></div><div><span>Непогашене за листопад</span><b>${monthAccrued.missingRate?'—':money(monthAccrued.amount-monthPaid)+' Kč'}</b><small>Не включає борги або доплати за інші місяці</small></div>`;
+ if(!activeWorkerId||!workerById(activeWorkerId))activeWorkerId=workers[0]?.id??null;
+ el('employeePicker').innerHTML=workers.map(w=>`<option value="${escaped(w.id)}" ${String(w.id)===String(activeWorkerId)?'selected':''}>${escaped(workerLabel(w.id))}</option>`).join('');
+ renderEmployee();
+}
+function renderEmployee(){
+ const w=workerById(activeWorkerId);if(!w){el('employeePanel').innerHTML='<p>Працівників немає.</p>';return;}
+ const shifts=demoShifts.filter(s=>String(s.workerId)===String(w.id)).sort((a,b)=>a.date.localeCompare(b.date));
+ const completed=shifts.filter(s=>s.date.startsWith('2026-11')&&s.status==='approved');
+ const hours=completed.reduce((n,s)=>n+s.actual,0);
+ const earned=(typeof w.rate==='number')?hours*w.rate:null;
+ const paid=demoPayments.filter(p=>String(p.workerId)===String(w.id)&&p.period==='2026-11'&&p.status==='confirmed').reduce((n,p)=>n+p.amount,0);
+ const next=shifts.find(s=>s.date>='2026-11-20'&&s.status==='planned');
+ const running=String(checkInStarted?.workerId)===String(w.id);
+ el('employeePanel').innerHTML=`<div class="employee-meta"><div><b>${hour(hours)}</b><span>Мої підтверджені години · листопад</span></div><div><b>${earned===null?'—':money(earned)+' Kč'}</b><span>Моє нарахування</span></div><div><b>${earned===null?'—':money(earned-paid)+' Kč'}</b><span>Мій залишок за листопад</span></div></div><div class="employee-shift"><strong>Мій графік:</strong> ${next?`${escaped(next.date)} · ${escaped(next.project)} · ${hour(next.planned)} год`:'Немає запланованих змін'}<div class="muted">Завершені зміни й аванси доступні лише самому працівнику після авторизації.</div></div><div class="miniapp-actions"><button class="primary" id="selfClock" type="button">${running?'ЗАВЕРШИТИ ЗМІНУ':'ПОЧАТИ ЗМІНУ'}</button><span class="pill">${running?'Зміна триває':'Без активної зміни'}</span></div><div class="small-note" id="clockStatus">${running?'Час початку зафіксований локально в демо.':'Натисніть для демонстрації відмітки. Реальна геопозиція не збирається.'}</div>`;
+ el('selfClock').addEventListener('click',()=>{
+  const id=activeWorkerId;
+  if(!checkInStarted){checkInStarted={workerId:id,start:Date.now()};renderEmployee();return;}
+  if(checkInStarted.workerId!==id){el('clockStatus').textContent='Завершіть поточну зміну перед переключенням працівника.';return;}
+  const duration=Math.round((Date.now()-checkInStarted.start)/36000)/100;
+  checkedOut.push({id:'demo-'+Date.now(),workerId:id,project:next?.project||'FANDA SVITINSKYJ',date:sampleToday,planned:0,actual:duration,status:'pending'});
+  checkInStarted=null;renderDashboard();el('clockStatus').textContent='ДЕМО: зміна на перевірці керівника. Години не потрапляють у зарплату до підтвердження.';
+ });
+}
+for(const btn of document.querySelectorAll('[data-period]'))btn.addEventListener('click',()=>{dashboardPeriod=btn.dataset.period;document.querySelectorAll('[data-period]').forEach(x=>x.setAttribute('aria-pressed',String(x===btn)));renderDashboard();});
+el('employeePicker').addEventListener('change',e=>{activeWorkerId=e.target.value;renderEmployee();});
+
+render();renderDashboard();
+})();
+</script>
+</body>
+</html>

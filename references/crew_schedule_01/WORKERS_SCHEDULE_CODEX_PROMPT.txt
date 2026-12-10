@@ -1,0 +1,63 @@
+RENOVATION OS — CREW-SCHEDULE-01
+ROLE: Staff React Engineer + Construction ERP Product Architect + Data Integrity Engineer
+MODEL: GPT-6 / REASONING: High
+PROJECT: /Users/viravira/Documents/renovation-os
+MODE: LOCAL UI DEMO + TESTS. NO CLOUD WRITES, NO COMMIT/PUSH.
+
+PROBLEM CONFIRMED FROM OWNER SCREENSHOTS:
+- The owner UI has an independent Workers demo, a separate obsolete Crew schedule with “workers unavailable”, and project cards below. They do not form a single operational workflow.
+- Period filters do not generate any planned shift. The five owner-reported 11h records on 2026-11-20 have no planned schedule and remain PENDING.
+- Specialization approval is a separate administrative activity; it must not interrupt the core crew schedule flow.
+
+REFERENCE FILES:
+references/crew_schedule_01/WorkersDemoPage.tsx
+references/crew_schedule_01/WorkersDemoPage.css
+references/crew_schedule_01/workersDemoLogic.ts
+references/crew_schedule_01/workersDemoLogic.test.cjs
+references/crew_schedule_01/CREW_SCHEDULE_REFERENCE.patch
+
+IMPORTANT: Reference implementation is based on an EARLIER WorkersDemoPage artifact. It is not the current checked-out repo. DO NOT replace existing files wholesale. Study the current versions and port only the required behavior; preserve all later edits, dirty worktree, styles and working Supabase dictionary code.
+
+STEP 0 — FIRST
+- git status, diff, relevant history; inspect current CrewWorkspace, WorkersDemoPage, schedule/calendar code, worker fixtures, project cards, navigation, CSS, tests.
+- Find any existing canonical planner before adding a second one.
+- Run one terminal diagnostic writing /tmp/renovation_crew_schedule_01.txt and open in VS Code.
+
+ONE TARGETED STEP — UI SEQUENCE + DEMO SCHEDULE
+1. One clear Crew journey: ПРАЦІВНИКИ → ГРАФІК → ТАБЕЛЬ → ВИПЛАТИ. Existing specializations belong in a collapsed DOVІДNYK/admin section, not between tabular data and STAVBY cards. Keep one navigation level; do not stack the current outer demo/crew switch with an inner duplicate tab row. Keep original STAVBY cards and separate their financial KPIs from workforce metrics.
+2. Workers are first. Show 5 fixture names and historical rates; unknown worker specialization/type remains explicitly DEMO. Existing modal stays functional. No fictitious paid amounts on initial screen.
+3. In GRAFІK let owner choose a real project from current Crew's project list (in demo-only reference fixtures are clearly marked), worker selection, date range <=31 days, weekdays, start/end time and break minutes. Preview exact new/linked/skipped/conflicting shifts BEFORE apply; confirm once to create many plans.
+4. Block cross-project same-day conflicts and different preexisting plans; do not overwrite actual reported hours, approved statuses, historical records or payments. Same worker/date/project pending actual may have missing planned hours filled without changing actual hours/status. Repeated plan must not duplicate records. Show resulting plans in day/week/month views. Demo only: React state, resets on refresh. Never send a database mutation from the fixture.
+5. TABЕЛЬ shows plan, reported fact and approved fact separately. 5x11 on 20 Nov remain PENDING, not GPS verified. Approval remains distinct from plan creation and distinct from payment.
+6. PAYMENTS/Payroll: no synthetic confirmed payments in owner summary, never infer payment from hours. Keep existing paid ledger logic isolated and explicitly labeled demo.
+7. Hide old “workers unavailable” placeholder WHEN DEMO VIEW IS ACTIVE, rather than displaying contradictory content. Preserve it when genuinely canonical data is unavailable in production. Don't remove production guards.
+8. Keep current light green-white visual system and mobile responsiveness. Avoid duplicating page titles, project grids, summaries, or creating a standalone dark panel.
+9. Do not touch Supabase migrations, env, auth, Telegram, finance, keys, approvals or unrelated dirty files.
+
+TESTS (ACTUAL):
+- 5×11 original PENDING remains unchanged and 0 approved hours before owner confirmation.
+- Create 5 workers × Tue–Fri 24–27 Nov × 8h = 20 planned shifts, 160 planned hours, 0 new actual hours.
+- Same request repeated creates no duplicates; attaching a plan to existing reported day preserves actual/status.
+- Different plan / same day / other STAVBA blocks entire batch.
+- Invalid dates, empty workers, duration and breaks are rejected; keyboard/modal navigation works.
+- Day/week/month view shows new plan, existing crew/STAVBY cards unchanged; no fake paid balances.
+- Run targeted tests, typecheck, lint, build and git diff --check.
+
+REPORT: /tmp/renovation_crew_schedule_01.txt
+FORMAT:
+STATUS:
+MODULE:
+PROBLEM:
+ROOT_CAUSE:
+CHANGED:
+FILES_CHANGED:
+TESTS:
+TYPECHECK:
+BUILD:
+MANUAL_OR_LIVE_TEST:
+UI_PREVIEW_COMPLETION_PERCENT:
+PRODUCTION_COMPLETION_PERCENT:
+RISKS:
+NEXT_SINGLE_BLOCKER:
+
+STOP after this STEP. No commit/push.

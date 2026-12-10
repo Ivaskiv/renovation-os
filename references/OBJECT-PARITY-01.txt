@@ -1,0 +1,88 @@
+ROLE: Staff React/TypeScript Engineer + Product QA (estimating accountant mindset).
+
+STEP OBJECT-PARITY-01 — BRING THE LIVE OBJECT SCREEN TO THE APPROVED PREVIEW
+
+SOURCE OF TRUTH: docs/preview/object_screen.html (single-file HTML preview).
+The owner places it there before this step. If the file is missing, STOP
+and report. The preview defines structure, texts, states, order, tokens
+and domain logic. Do not redesign. Do not "improve" it. Match it.
+
+GOAL: after this step the live object screen is functionally and visually
+identical to the preview, except items explicitly marked BLOCKED below.
+
+PHASE A — AUDIT (read-only, write the table BEFORE any change)
+1. git status/diff/history. List existing tests and the persistence path
+   of the working estimate (project_working_estimates and its reader/writer).
+2. Read the whole preview. Extract its component contract from the
+   data-component attributes and the "component tree" in its dev panel:
+   BriefCard, EstimateCard, CostsCard, ContractPriceMarginCard,
+   FinancialSummaryCard, SendCard, StartWorkCard, InvoicesCard,
+   header, rail/readiness checks, next-action bar, assistant launcher
+   with bell, assistant drawer (chat, FAQ, portfolio search), guided tours.
+3. Extract the domain contract: rowAmount, estimateTotals, matOf,
+   costForecast, marginCalc, invoiceSchedule, cashPosition, readiness,
+   nextAction, assistantNotes, ownerBrief. Money is integer cents in the
+   preview; the live app uses integer haléře: keep the live unit, port the
+   logic, not the representation.
+4. Compare live vs preview and write docs/audit/OBJECT-PARITY-01.md with
+   one row per item:
+   AREA | PREVIEW BEHAVIOR | LIVE BEHAVIOR | VERDICT (MATCH / DIFF / MISSING /
+   BLOCKED_DATA_CONTRACT / NOT_FOR_PRODUCTION) | FIX
+   Cover at least: section order and headings; every label and empty
+   state; states of every card (no price / no costs / partial margin /
+   complete); material line under each counted work with payer select;
+   "Мої витрати" groups with "Витрат немає" confirmations and legacy review
+   notes; legacy rows are never summed; empty is never zero; partial margin
+   shown as "до X %"; contract price vs customer budget; send/start gates;
+   invoice schedule 30/25/25/20 with last = remainder; cash position;
+   bell badges; assistant drawer; FAQ; guided tours; dark theme tokens;
+   responsive layout at 1280, 768, 390; keyboard focus and Esc.
+
+PHASE B — FIX (only rows with DIFF or MISSING)
+Work card by card in the order above. For each: smallest diff, reuse
+existing components and hooks, no parallel implementation.
+1. Port the domain functions into ONE pure module (src/domain/objectScreen*)
+   used by the UI. No money logic inside components.
+2. Port the preview's 29 domain tests to the repo test runner with the
+   same inputs and expected values. They must pass unchanged.
+3. Match texts exactly (Ukrainian copy as in the preview). Match tokens
+   (colors, spacing, radius, type) from the preview :root and dark blocks.
+4. Remove from the live screen: dead buttons, duplicate analysis blocks,
+   the "РОЗРАХУВАТИ" button, the "RENOVATION AI" naming. The assistant is
+   one launcher with a bell and one drawer.
+
+HARD LIMITS
+- No migrations, no new tables or columns, no new AI API or model calls.
+- Assistant answers: deterministic logic from the preview only; for
+  estimate analysis call the EXISTING analyze-estimate function and
+  nothing else. No names, contacts or payment data in assistant context.
+- FANDA-UI-04A stays BLOCKED_DATA_CONTRACT. ORDER-02A is required for any
+  non-name/customer field.
+- NOT_FOR_PRODUCTION (do not port): dev panel (AUDIT, COMPONENTS, tests
+  panel, state dump), scenario switcher, demo portfolio objects (Kralupy 2,
+  Byt Čakovice, Fasáda Čakovice, FANDA SVITINSKYJ), demo toasts.
+  Portfolio search in the live assistant reads only real projects of the
+  current tenant; if that read path does not exist, mark BLOCKED and leave
+  the chip out. Never ship invented data.
+- Anything that needs a field the database does not have (for example
+  persisted "Витрат немає" confirmations or legacy-review decisions):
+  mark BLOCKED_DATA_CONTRACT, show a disabled control with a short reason,
+  never hold hidden state that is lost on reload, never fake persistence.
+- Do not touch Telegram, auth, import, routing or other screens.
+
+ACCEPTANCE (all must hold; say which do not)
+1. Audit table has no DIFF or MISSING left, only MATCH, BLOCKED_DATA_CONTRACT
+   or NOT_FOR_PRODUCTION, each BLOCKED with the exact missing field.
+2. All 29 ported domain tests pass.
+3. Playwright screenshots of the live screen at 1280, 768, 390 in light and
+   dark, saved to docs/audit/screens/, next to the same shots of the
+   preview. List every visible difference; zero allowed except BLOCKED.
+4. No horizontal scroll at 390. Focus visible. Esc closes drawer and tour.
+5. typecheck, lint, build, full test suite pass.
+
+SCOPE: no commit, no push, no deploy.
+REPORT: /tmp/renovation_object_parity_01.txt
+STATUS, AUDIT_SUMMARY (counts per verdict), CHANGED, FILES_CHANGED, TESTS,
+SCREENSHOT_DIFFS, BLOCKED_LIST (field, why, what unblocks it), RISKS,
+NEXT_SINGLE_BLOCKER.
+STOP after OBJECT-PARITY-01.

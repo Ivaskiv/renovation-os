@@ -1,0 +1,39 @@
+RENOVATION OS — WORKERS-01A / DEV MIGRATION
+DATE: 2026-11-20
+MODULE: Workers / Specialization Approval
+STATUS: PARTIAL_PASS (DB migration verified; live UI/API session not tested)
+
+TARGET: Supabase project renovation-os-dev (wwchuxorsleofrofhnwi)
+AUTHORIZATION: Owner explicitly authorized WORKERS-01A migration to renovation-os-dev.
+CLOUD MIGRATION: 20261120175721_tenant_specialization_approval — APPLIED, confirmed in migration history.
+LOCAL REFERENCE MIGRATION: 20261120173457_tenant_specialization_approval.sql
+IMPORTANT: CLOUD VERSION DIFFERS FROM LOCAL FILENAME. Reconcile local migration filename with applied history before next db push; do not apply the same DDL twice.
+
+CONFIRMED:
+- public.tenant_specializations exists.
+- public.approve_tenant_specialization(uuid,text) exists.
+- RLS enabled, owner SELECT and draft INSERT policies present.
+- authenticated: SELECT, INSERT grants; no UPDATE grant.
+- anon cannot execute approval RPC; authenticated can.
+- approval RPC is SECURITY DEFINER with empty search_path and explicit OWNER membership check.
+- table currently contains 0 records; no 20-specialization import and no auto-approval.
+- Transactional test with simulated authenticated owner: insert DRAFT, approval, readback PASS.
+- Simulated unauthorized user: hidden row and approval denied PASS.
+- Test transaction rolled back: remaining test rows = 0.
+
+SECURITY ADVISOR:
+- WARN: authenticated users can invoke public SECURITY DEFINER RPC (intentional contract; guarded by owner membership; not a replacement for live JWT verification).
+- Other existing advisor warnings are outside this STEP.
+- Documentation: https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable
+
+NOT VERIFIED:
+- Live user-authenticated PostgREST calls.
+- Workbook upload / owner approval in Chrome against live auth.
+- Local repository file rename and git diff.
+- Worker registry, shifts, payroll, Telegram timesheet.
+
+FILES_CHANGED: No local repository files modified by assistant. Only remote DEV migration applied.
+TYPECHECK / BUILD: Not run in this operation; previous Codex audit reported PASS.
+LIVE_PROOF: Database schema and transactional role simulation PASS; browser UI UNVERIFIED.
+PRODUCTION_COMPLETION_PERCENT: Not 100%; authorization and UI workflows remain unverified.
+NEXT_SINGLE_BLOCKER: Reconcile local migration version (20261120173457) with cloud applied version (20261120175721), then validate one real owner browser import/readback flow.
