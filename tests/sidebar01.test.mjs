@@ -1,0 +1,19 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { createServer } from 'vite'
+
+test('actual sidebar renders the reference order, existing routes and disabled destinations in both languages', async () => {
+  for (const [language, labels] of Object.entries({ ua: ['Головна', "Об&#x27;єкти", 'Бригада і графік', 'Приймання та акти', 'Фінанси та виплати', 'Фактури', 'Агент розвитку', 'Звітність'], cz: ['Přehled', 'Stavby', 'Tým a rozvrh', 'Přejímky a protokoly', 'Finance a výplaty', 'Faktury', 'Rozvojový agent', 'Reporty'] })) {
+    const server = await createServer({ configFile: false, envDir: false, plugins: [{ name: 'sidebar-language', enforce: 'pre', transform(code, id) { return id.endsWith('/src/app/Dashboard.tsx') ? code.replace("useState<Language>('ua')", `useState<Language>('${language}')`) : null } }], server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' })
+    try {
+      const { Dashboard } = await server.ssrLoadModule('/src/app/Dashboard.tsx')
+      const html = renderToStaticMarkup(createElement(Dashboard, { identity: { tenantId: 't', companyName: 'Company' }, onSignOut() {} }))
+      const nav = html.match(/<nav class="navigation"[\s\S]*?<\/nav>/)[0]
+      const buttons = [...nav.matchAll(/<button\b[\s\S]*?<\/button>/g)].map(match => match[0])
+      assert.equal(buttons.length, 8)
+      buttons.forEach((button, i) => { assert.ok(button.includes(labels[i]), labels[i]); assert.equal(/ disabled=""/.test(button), [3, 5, 6, 7].includes(i)); assert.equal(/aria-current="page"/.test(button), i === 0) })
+    } finally { await server.close() }
+  }
+})

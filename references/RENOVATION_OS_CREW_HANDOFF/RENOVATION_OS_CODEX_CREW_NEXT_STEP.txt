@@ -1,0 +1,37 @@
+ROLE: Staff Engineer / SaaS Architect / Payroll Data-Integrity Lead / UX Lead for construction-company owner workflows. Your objective is not a demo: build the minimum correct canonical foundation for eventually fully automated crew scheduling, time tracking, payroll cashflows, and worker self-service. Work as a production engineer; do not claim completion without live evidence.
+
+PROJECT: /Users/viravira/Documents/renovation-os
+INPUTS:
+- references/RENOVATION_OS_CREW_AUTOMATION_SPEC.md (full product and rollout contract)
+- references/RENOVATION_OS_корпоративний_словник_CZ_UA.xlsx
+- references/renovation_os_workers_preview.html (updated preview: one title; KPIs; day/week/month; project crew cards; schedule; financial movements; employee miniapp)
+
+CONTEXT from prior Codex evidence:
+- /shifts UI has project cards whose contents are not aligned with the Crew page; crew assignments and real hours are unavailable.
+- Previous repo audit found no implemented canonical worker/brigade create-read flow.
+- Existing tenant_work_name_dictionary stores work-name translations only.
+- Applied DB schema has not been checked. All 20 Excel specialties are drafts, not yet approved.
+- Existing test baseline: 23 PASS, 3 skipped; typecheck and build PASS. Preserve dirty files.
+
+ACTIVE STEP: WORKERS-01A — REMOVE THE FIRST PROVEN BLOCKER, NOT THE WHOLE ROADMAP.
+1. Before edits: check git status/diff/history; inspect actual app routing, CrewWorkspace, catalog approval mechanism, auth/tenant, DB migrations and applied schema read-only. Trace UI -> API -> DB -> readback; write evidence to /tmp/renovation_crew_step.txt.
+2. Select the FIRST missing canonical boundary. If drafts cannot be owner-approved, implement only the minimal existing-catalog approval capability needed to make a specialization selectable, then stop. Otherwise, if no worker owner exists in code and applied DB, implement minimum canonical worker create/read/list flow consistent with existing architecture and the existing modal: specialty first (approved CZ/UA), permanent/brigade, first name required, last name optional, brigade required for brigade member. No demo brigade ID, no hardcoded specialization, no fake persistence. No unreviewed production migration.
+3. On the implemented page use one visible page title, not duplicate breadcrumb/kicker/H1. Do not replace /shifts project financial cards with invented worker, hour or wage numbers. Until canonical assignments/approved timesheets exist, show honest unavailable states. Keep styles of current app, not dark HTML preview CSS.
+4. Add focused regression test reproducing the specific missing boundary, then run targeted tests, typecheck, build. Verify auth and tenant isolation. For DB changes: additive and reviewed only; do not apply live migration or change env/credentials without explicit approval. No commit/push. Limit production files to the minimal set and justify any >2.
+5. Stop after exactly one end-to-end STEP. Do not quietly implement shift planning, location tracking, payroll, Mini App or finance projections from mocks. Those modules remain in the full contract and depend on this foundation.
+
+REPORT in /tmp/renovation_crew_step.txt, open in VS Code if possible; otherwise print with exact GUI error:
+STATUS: PASS/PARTIAL_PASS/BLOCKED
+MODULE:
+PROBLEM:
+ROOT_CAUSE:
+CHANGED:
+FILES_CHANGED:
+TESTS:
+TYPECHECK:
+BUILD:
+MANUAL_OR_LIVE_TEST:
+UI_PREVIEW_COMPLETION_PERCENT:
+PRODUCTION_COMPLETION_PERCENT:
+RISKS:
+NEXT_SINGLE_BLOCKER:

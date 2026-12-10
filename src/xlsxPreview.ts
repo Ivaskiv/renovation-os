@@ -1,6 +1,6 @@
 import type { Sheet, Row } from 'read-excel-file/universal'
 
-export type PreviewRow = { number: number; type: string; description: string; quantity: string; unit: string; price: string; total: string; payer: string; additional: string; issues: string[] }
+export type PreviewRow = { number: number; type: string; description: string; quantity: string; unit: string; price: string; total: string; payer: string; additional: string; groupKey?: string; issues: string[] }
 export type ImportPreview = { kind: 'canonical' | 'legacy' | 'unsupported'; name: string; estimate: string; customer: string; contract: string; rows: PreviewRow[]; issues: string[] }
 const text = (value: unknown) => value == null ? '' : String(value).trim()
 const decimal = (value: string) => /^(\d{1,9})(?:[.,]\d{1,2})?$/.test(value)
@@ -37,7 +37,7 @@ export function previewSheet(sheets: Sheet[], selected: string): ImportPreview {
         if (total && !decimal(total)) errors.push('invalidTotal')
         else if (total && decimal(quantity) && decimal(price) && minor(total) !== (minor(quantity) * minor(price) + 50n) / 100n) errors.push('mismatch')
       } else if (type === 'SUBTOTAL' && !get('group_key')) errors.push('ambiguousSubtotal')
-      rows.push({ number: i + 1, type: type || '?', description, quantity, unit, price, total, payer, additional, issues: errors })
+      rows.push({ number: i + 1, type: type || '?', description, quantity, unit, price, total, payer, additional, ...(get('group_key') ? { groupKey: get('group_key') } : {}), issues: errors })
     }
     if (!rows.some(row => row.type === 'ITEM')) issues.push('noItems')
     return { kind: 'canonical', name: metadata.project_name, estimate: metadata.estimate_amount || '', customer: metadata.customer || '', contract: metadata.contract_amount || '', rows, issues }

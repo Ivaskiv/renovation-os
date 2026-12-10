@@ -1,0 +1,721 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Кошторис kralupy2</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: sticky toolbar + KPI strip, Excel-like grid with calculator modals, side panel for AI analysis */
+:root{
+  --bg:#f6f7f9;--panel:#fff;--fg:#1b2430;--mut:#667085;--line:#dfe3ea;--head:#eef1f5;
+  --accent:#1f5fbf;--accent-fg:#fff;--input:#fff;
+  --g-bg:#dcf5e4;--g-fg:#15703a;--y-bg:#fff3c4;--y-fg:#8a6100;--r-bg:#fde0de;--r-fg:#b42318;--n-bg:#eceff3;--n-fg:#667085;
+  --o1:#3b6fd4;--o2:#1f9a7d;--o3:#cf7a1f;--lev:#c2610c;--cell-calc:#f3f7ff;--shadow:0 10px 40px rgba(16,24,40,.25);
+  --font:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#12161c;--panel:#1a2029;--fg:#e8ecf2;--mut:#98a2b3;--line:#2c3542;--head:#222a35;
+  --accent:#6ea2f0;--accent-fg:#0b1220;--input:#141a22;
+  --g-bg:#16382a;--g-fg:#6fdc9b;--y-bg:#40361a;--y-fg:#f2cf63;--r-bg:#47201e;--r-fg:#ff9189;--n-bg:#262e3a;--n-fg:#98a2b3;
+  --o1:#7aa2ff;--o2:#4cc4a8;--o3:#f0a352;--lev:#fbbf24;--cell-calc:#1c2636;--shadow:0 10px 40px rgba(0,0,0,.6);color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#12161c;--panel:#1a2029;--fg:#e8ecf2;--mut:#98a2b3;--line:#2c3542;--head:#222a35;
+  --accent:#6ea2f0;--accent-fg:#0b1220;--input:#141a22;
+  --g-bg:#16382a;--g-fg:#6fdc9b;--y-bg:#40361a;--y-fg:#f2cf63;--r-bg:#47201e;--r-fg:#ff9189;--n-bg:#262e3a;--n-fg:#98a2b3;
+  --o1:#7aa2ff;--o2:#4cc4a8;--o3:#f0a352;--lev:#fbbf24;--cell-calc:#1c2636;--shadow:0 10px 40px rgba(0,0,0,.6);color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px;
+  padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px));padding-block:16px 48px}
+.wrap{max-width:1500px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+h1{font-size:20px;margin:0;font-weight:700}
+.sub{color:var(--mut);font-size:13px;margin-top:2px}
+.top{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.btn{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--panel);color:var(--fg);padding:7px 12px;border-radius:6px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.pri{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.btn.sm{padding:3px 8px;font-size:12px}
+.btn:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line)}
+.tab{font:inherit;font-weight:600;background:none;border:0;border-bottom:2px solid transparent;padding:8px 14px;color:var(--mut);cursor:pointer}
+.tab[aria-selected=true]{color:var(--accent);border-color:var(--accent)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-width:0}
+.kpi b{display:block;font-size:18px;font-variant-numeric:tabular-nums;margin-top:2px}
+.kpi span{color:var(--mut);font-size:12px}
+.kpi.g b{color:var(--g-fg)}.kpi.y b{color:var(--y-fg)}.kpi.r b{color:var(--r-fg)}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;align-items:start}
+@media(max-width:1100px){.main{grid-template-columns:minmax(0,1fr)}}
+.gridbox{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:auto;max-height:72vh}
+table{border-collapse:separate;border-spacing:0;width:100%;font-variant-numeric:tabular-nums}
+th,td{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:0;white-space:nowrap}
+th{position:sticky;top:0;z-index:2;background:var(--head);font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);padding:7px 8px;text-align:left}
+th.calc{color:var(--accent)}
+td input{font:inherit;color:inherit;background:transparent;border:0;width:100%;padding:7px 8px;min-width:0}
+td input:focus{background:var(--input);outline:2px solid var(--accent);outline-offset:-2px}
+td input.num{text-align:right;width:92px}
+td input.txt{width:300px}
+td input.cat{width:62px}
+td input.unit{width:54px}
+td.rn{background:var(--head);color:var(--mut);text-align:center;width:34px;font-size:12px;padding:0 4px}
+td.calc{background:var(--cell-calc);text-align:right;padding:0}
+td.calc button{all:unset;display:block;box-sizing:border-box;width:100%;padding:7px 8px;cursor:pointer;text-align:right;color:var(--accent);font-weight:500}
+td.calc button:hover{background:var(--head)}
+td.calc button.empty{color:var(--mut);font-weight:400}
+td.out{text-align:right;padding:7px 8px}
+tr.sec td{background:var(--head);font-weight:700}
+tr.sec td.out{font-weight:700}
+tr.tot td{background:var(--head);font-weight:700;position:sticky;bottom:0}
+.pill{display:inline-block;min-width:64px;text-align:center;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700}
+.pill.g{background:var(--g-bg);color:var(--g-fg)}.pill.y{background:var(--y-bg);color:var(--y-fg)}.pill.r{background:var(--r-bg);color:var(--r-fg)}.pill.n{background:var(--n-bg);color:var(--n-fg)}
+tr.rg td.out.m{background:var(--g-bg)}tr.ry td.out.m{background:var(--y-bg)}tr.rr td.out.m{background:var(--r-bg)}
+.addrow{display:flex;padding:8px;gap:8px}
+.addcol{background:var(--head);border-left:1px solid var(--line)}
+.addcol button{all:unset;cursor:pointer;color:var(--accent);font-weight:700;padding:7px 12px}
+.side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;min-width:0}
+.card h3{margin:0 0 8px;font-size:14px}
+.sug{border-top:1px solid var(--line);padding:9px 0;display:flex;flex-direction:column;gap:6px}
+.sug:first-of-type{border-top:0}
+.sug p{margin:0;line-height:1.4}
+.sug .gain{color:var(--g-fg);font-weight:700}
+.note{color:var(--mut);font-size:12px;line-height:1.4}
+.warn{background:var(--y-bg);color:var(--y-fg);border-radius:6px;padding:8px 10px;font-size:13px;line-height:1.4}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mut);min-width:0}
+label.f input,label.f select{font:inherit;color:var(--fg);background:var(--input);border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-width:0;width:100%}
+.fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.ov{position:fixed;inset:0;background:rgba(10,14,20,.55);display:flex;align-items:flex-start;justify-content:center;padding:max(16px,env(safe-area-inset-top,0px)) 16px 16px;overflow:auto;z-index:50}
+.modal{background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);width:min(640px,100%);padding:16px;display:flex;flex-direction:column;gap:12px;margin-top:4vh}
+.modal h2{margin:0;font-size:16px}
+.mh{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.res{background:var(--head);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:4px}
+.res div{display:flex;justify-content:space-between;gap:10px}
+.res .big{font-size:18px;font-weight:700}
+.mf{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.tbl{width:100%;font-size:13px}
+.tbl th{position:static}
+.tbl td{padding:4px 6px}
+.tbl td input{border:1px solid var(--line);border-radius:5px;background:var(--input);width:100%;padding:5px 6px}
+.tbl td input.num{width:100%}
+.inv{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:14px}
+.scroll{overflow-x:auto}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:8px;z-index:80;font-weight:600}
+tr:focus-within td:not(.rn){background:color-mix(in srgb,var(--accent) 10%,var(--panel))}
+tr:focus-within td.rn{background:var(--accent);color:var(--accent-fg)}
+td input.chg{font-weight:700;box-shadow:inset 3px 0 0 var(--accent)}
+td.lev{box-shadow:inset 0 0 0 2px var(--lev)}
+.lv{margin-left:6px;font-size:11px;font-weight:700;color:var(--lev)}
+@keyframes fl{from{background:color-mix(in srgb,var(--accent) 35%,var(--panel))}to{background:var(--cell-calc)}}
+td.flash{animation:fl 1.8s ease-out}
+tr.off{opacity:.45}tr.off input[type=text],tr.off input.txt{text-decoration:line-through}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+table.gt th.stk,table.gt td.stk{position:sticky;left:0;background:var(--panel);z-index:3;white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+table.gt th.stk{background:var(--head);z-index:4}
+table.gt td{height:26px;padding:2px 6px;font-size:12px}
+table.gt th.dc{min-width:30px;text-align:center;padding:4px 2px;font-size:11px}
+table.gt th.dc small{font-size:9px;font-weight:400}
+table.gt td.gc{min-width:30px;padding:0;text-align:center}
+table.gt td.gc.bar{background:var(--c)}
+table.gt td.gc.blk{background:repeating-linear-gradient(45deg,var(--r-bg),var(--r-bg) 4px,var(--r-fg) 4px,var(--r-fg) 6px)}
+table.gt td.ld.ok{background:var(--g-bg);color:var(--g-fg)}table.gt td.ld.over{background:var(--r-bg);color:var(--r-fg);font-weight:700}
+table.gt input.num{width:54px}
+@media(max-width:600px){.btn{padding:6px 9px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap" id="app"></div>
+<div id="modalRoot"></div>
+
+<script>
+(function(){
+var KEY='kosht-kralupy2-v1';
+var $=function(s,r){return (r||document).querySelector(s)};
+var fmt=function(n){return Math.round(n||0).toLocaleString('cs-CZ')};
+var num=function(v){var x=parseFloat(String(v).replace(',','.').replace(/\s/g,''));return isFinite(x)?x:0};
+var esc=function(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+
+/* ---------- Дані з Excel (аркуш kralupy2, рядки 3-24) ---------- */
+function R(x){x.id=x.id||('r'+Math.random().toString(36).slice(2,8));x.mat=x.mat||0;x.deliv=x.deliv||0;x.other=x.other||0;x.lab={};x.cust={};x.inv=x.price||x.qty?true:false;x.p0=x.price;x.q0=x.qty;x.off=false;return x}
+function base(){return [
+ {sec:true,name:'Σ Роботи (prace)',id:'s1'},
+ R({xl:4,cat:'prace',name:'vyzdeni pricek vcetne materialu plus prezdivka kolo trubek',price:46000}),
+ R({xl:5,cat:'prace',name:'obbuchani zdi a uklid',price:8500}),
+ R({xl:6,cat:'prace',name:'jadrove vertani nebo burani diry pro kanalizace a elektryku a sondy',price:350,qty:10,unit:'hod.'}),
+ R({xl:7,cat:'prace',name:'zvetčet diry na okna',price:350,qty:5,unit:'hod.'}),
+ R({xl:8,cat:'prace',name:'obbuchani zdi a uklid',price:10000}),
+ R({xl:9,cat:'prace',name:'penitcace zdi z nakupem',price:3000}),
+ R({xl:10,name:'nahazani zdi jadrova omitka plus material',price:60000}),
+ R({xl:11,name:'perlinka a lepipidlo plus material',price:25000}),
+ R({xl:12,name:'štukovani zdi plus material',price:21000}),
+ R({xl:13,name:'lepeni polisterenu na strop plus material počitam 2 sm polysteren',price:30000}),
+ R({xl:14,name:'perlinka a lepidlo na strop plus material',price:23000}),
+ R({xl:15,name:'štukovani stropu plus material',price:15000}),
+ {sec:true,name:'Σ Додатково',id:'s2'},
+ R({xl:17,name:'drobne prace',price:10000}),
+ R({xl:18,name:'uklid stavby',price:8000,unit:'l'}),
+ R({xl:19,name:'dovoz materialu na stavbu a nafta',price:45000,unit:'l'}),
+ R({xl:20,name:'montaz zasuvni futra a predzdivka z materialem vcetne futr',price:28000,unit:'l'}),
+ R({xl:21,name:'montaz futer',unit:'l'}),
+ R({xl:22,name:'ventelace u zachoda',unit:'l'}),
+ R({xl:23,name:'malovani bila barva vċetne penitrace a barvy',price:26000,unit:'l'}),
+ R({xl:24,name:'dlazba a obklady',unit:'l'})
+]}
+var BYT=[{sec:true,name:"Σ práce",id:'s'+Math.random().toString(36).slice(2,7)},
+ R({"xl": 4, "name": "baleni podlahy", "unit": "hod."}),
+ R({"xl": 5, "name": "odvoz bordelu po elektrikaze a sadrokartonaze a  po burani dlazby a obkladu", "price": 2500.0}),
+ R({"xl": 6, "name": "burani dlazby a okladu", "price": 300.0, "qty": 8.0, "unit": "hod."}),
+ R({"xl": 7, "name": "dovoz materialu", "price": 1000.0}),
+ R({"xl": 8, "name": "uklid stavby", "price": 300.0, "qty": 8.0, "unit": "hod."}),
+ R({"xl": 9, "name": "zahazani šlicu po elektrikaze a sadrovani a brušeni", "price": 300.0, "qty": 20.0, "unit": "hod."}),
+ R({"xl": 10, "name": "malovani bytu komplet vcetne z bilou barvou", "price": 14000.0}),
+ {sec:true,name:"Σ PRACE NA VIC",id:'s'+Math.random().toString(36).slice(2,7)},
+ R({"xl": 12, "name": "sundani laminatu a venilu pod nim", "price": 300.0, "qty": 4.0, "unit": "hod."}),
+ R({"xl": 13, "name": "burani dlazby chodba a kuchin a itong na podlaze kuchin", "price": 300.0, "qty": 10.0, "unit": "hod."}),
+ R({"xl": 14, "name": "burani okna u koupelne a zazdivka", "price": 300.0, "qty": 2.0, "unit": "hod."}),
+ R({"xl": 15, "name": "predelani kanalizace a vody u kuchni a koupelny", "price": 300.0, "qty": 12.0, "unit": "hod."}),
+ R({"xl": 16, "name": "montaz geberitu a zadelani sdk", "price": 2500.0}),
+ R({"xl": 17, "name": "montaz sadrokartonu nad zachodem a revizni dvizka", "price": 1500.0}),
+ R({"xl": 18, "name": "rovnani zdi u koupelni z nalepeni sdk", "price": 300.0, "qty": 5.0, "unit": "hod."}),
+ R({"xl": 19, "name": "revizni dvizka na strope 2 kus", "price": 300.0, "qty": 2.0, "unit": "ks"}),
+ R({"xl": 20, "name": "montaz 2 futr do zachodu a koupelny a zazdivka mezi nima", "price": 300.0, "qty": 10.0, "unit": "hod."}),
+ R({"xl": 21, "name": "montaz sdk zet u koupelny tmeleni sadrovani z jedni strany", "price": 1500.0}),
+ R({"xl": 22, "name": "škrabani zdi", "price": 300.0, "qty": 4.0, "unit": "hod."}),
+ R({"xl": 23, "name": "perlinka a štuk", "price": 400.0, "qty": 8.5, "unit": "m²"}),
+ R({"xl": 24, "name": "sterkovani zdi", "price": 220.0, "qty": 83.0, "unit": "m²"}),
+ R({"xl": 25, "name": "nivelacka chodba", "price": 200.0, "qty": 5.6, "unit": "m²"}),
+ R({"xl": 26, "name": "prace vinil a lišty", "price": 200.0, "qty": 37.8, "unit": "m²"}),
+ R({"xl": 27, "name": "dovoz materialu na vic", "price": 1500.0}),
+ R({"xl": 28, "name": "odvoz bordelu na vic vcetne kuchini", "price": 2500.0}),
+ R({"xl": 29, "name": "penitrace zdi", "price": 20.0, "qty": 83.0, "unit": "m²"}),
+ R({"xl": 30, "name": "predelani vody a kanalizace kouchin na vic", "price": 300.0, "qty": 4.0, "unit": "hod."}),
+ {sec:true,name:"Σ prace z sadrokartonem",id:'s'+Math.random().toString(36).slice(2,7)},
+ R({"xl": 33, "name": "kompletni prace sadrokarton strop", "price": 470.0, "qty": 43.0, "unit": "m²"}),
+ {sec:true,name:"Σ prace elektrikazske",id:'s'+Math.random().toString(36).slice(2,7)},
+ R({"xl": 48, "name": "prace komplet z materialem", "price": 66500.0, "unit": "l"}),
+ R({"xl": 53, "name": "prace na vic a ventelator", "price": 1700.0}),
+ {sec:true,name:"Σ prace dlažby a obkladů",id:'s'+Math.random().toString(36).slice(2,7)},
+ R({"xl": 57, "name": "beru odhadem ne vim  kolik tam je metru", "unit": "m"}),
+ R({"xl": 58, "name": "kuchin a montaz", "unit": "m²"}),
+ {sec:true,name:"Σ práce montáž",id:'s'+Math.random().toString(36).slice(2,7)}];
+function BYTf(){return [{sec:true,name:"Σ práce",id:'s'+Math.random().toString(36).slice(2,7)},
+ R({"xl": 4, "name": "baleni podlahy", "unit": "hod."}),
+ R({"xl": 5, "name": "odvoz bordelu po elektrikaze a sadrokartonaze a  po burani dlazby a obkladu", "price": 2500.0}),
+ R({"xl": 6, "name": "burani dlazby a okladu", "price": 300.0, "qty": 8.0, "unit": "hod."}),
+ R({"xl": 7, "name": "dovoz materialu", "price": 1000.0}),
+ R({"xl": 8, "name": "uklid stavby", "price": 300.0, "qty": 8.0, "unit": "hod."}),
+ R({"xl": 9, "name": "zahazani šlicu po elektrikaze a sadrovani a brušeni", "price": 300.0, "qty": 20.0, "unit": "hod."}),
+ R({"xl": 10, "name": "malovani bytu komplet vcetne z bilou barvou", "price": 14000.0}),
+ {sec:true,name:"Σ PRACE NA VIC",id:'s'+Math.random().toString(36).slice(2,7)},
+ R({"xl": 12, "name": "sundani laminatu a venilu pod nim", "price": 300.0, "qty": 4.0, "unit": "hod."}),
+ R({"xl": 13, "name": "burani dlazby chodba a kuchin a itong na podlaze kuchin", "price": 300.0, "qty": 10.0, "unit": "hod."}),
+ R({"xl": 14, "name": "burani okna u koupelne a zazdivka", "price": 300.0, "qty": 2.0, "unit": "hod."}),
+ R({"xl": 15, "name": "predelani kanalizace a vody u kuchni a koupelny", "price": 300.0, "qty": 12.0, "unit": "hod."}),
+ R({"xl": 16, "name": "montaz geberitu a zadelani sdk", "price": 2500.0}),
+ R({"xl": 17, "name": "montaz sadrokartonu nad zachodem a revizni dvizka", "price": 1500.0}),
+ R({"xl": 18, "name": "rovnani zdi u koupelni z nalepeni sdk", "price": 300.0, "qty": 5.0, "unit": "hod."}),
+ R({"xl": 19, "name": "revizni dvizka na strope 2 kus", "price": 300.0, "qty": 2.0, "unit": "ks"}),
+ R({"xl": 20, "name": "montaz 2 futr do zachodu a koupelny a zazdivka mezi nima", "price": 300.0, "qty": 10.0, "unit": "hod."}),
+ R({"xl": 21, "name": "montaz sdk zet u koupelny tmeleni sadrovani z jedni strany", "price": 1500.0}),
+ R({"xl": 22, "name": "škrabani zdi", "price": 300.0, "qty": 4.0, "unit": "hod."}),
+ R({"xl": 23, "name": "perlinka a štuk", "price": 400.0, "qty": 8.5, "unit": "m²"}),
+ R({"xl": 24, "name": "sterkovani zdi", "price": 220.0, "qty": 83.0, "unit": "m²"}),
+ R({"xl": 25, "name": "nivelacka chodba", "price": 200.0, "qty": 5.6, "unit": "m²"}),
+ R({"xl": 26, "name": "prace vinil a lišty", "price": 200.0, "qty": 37.8, "unit": "m²"}),
+ R({"xl": 27, "name": "dovoz materialu na vic", "price": 1500.0}),
+ R({"xl": 28, "name": "odvoz bordelu na vic vcetne kuchini", "price": 2500.0}),
+ R({"xl": 29, "name": "penitrace zdi", "price": 20.0, "qty": 83.0, "unit": "m²"}),
+ R({"xl": 30, "name": "predelani vody a kanalizace kouchin na vic", "price": 300.0, "qty": 4.0, "unit": "hod."}),
+ {sec:true,name:"Σ prace z sadrokartonem",id:'s'+Math.random().toString(36).slice(2,7)},
+ R({"xl": 33, "name": "kompletni prace sadrokarton strop", "price": 470.0, "qty": 43.0, "unit": "m²"}),
+ {sec:true,name:"Σ prace elektrikazske",id:'s'+Math.random().toString(36).slice(2,7)},
+ R({"xl": 48, "name": "prace komplet z materialem", "price": 66500.0, "unit": "l"}),
+ R({"xl": 53, "name": "prace na vic a ventelator", "price": 1700.0}),
+ {sec:true,name:"Σ prace dlažby a obkladů",id:'s'+Math.random().toString(36).slice(2,7)},
+ R({"xl": 57, "name": "beru odhadem ne vim  kolik tam je metru", "unit": "m"}),
+ R({"xl": 58, "name": "kuchin a montaz", "unit": "m²"}),
+ {sec:true,name:"Σ práce montáž",id:'s'+Math.random().toString(36).slice(2,7)}]}
+function FASf(){return [{sec:true,name:"Σ fasada do hromady 200 m",id:'s'+Math.random().toString(36).slice(2,7)},
+ R({"xl": 9, "name": "(без назви в кошторисі)", "price": 74400.0}),
+ R({"xl": 16, "name": "3 etap prace", "price": 74400.0}),
+ R({"xl": 17, "name": "broušeni fasady pred peniprace"}),
+ R({"xl": 18, "name": "zalepeni parapet"}),
+ R({"xl": 19, "name": "penitrace fasady"}),
+ R({"xl": 20, "name": "natahnuti fasadni barvy"}),
+ {sec:true,name:"Σ prace na vic",id:'s'+Math.random().toString(36).slice(2,7)},
+ R({"xl": 23, "name": "parapety montaz", "price": 250.0, "qty": 3.0, "unit": "ks"}),
+ R({"xl": 24, "name": "uklid za sebou           v cene fasady"}),
+ R({"xl": 25, "name": "odvoz bordelu", "price": 1500.0}),
+ {sec:true,name:"Σ cokol prace",id:'s'+Math.random().toString(36).slice(2,7)},
+ R({"xl": 27, "name": "komplet", "price": 950.0, "qty": 34.0, "unit": "p.m."}),
+ R({"xl": 28, "name": "nalepeni extrudjaku"}),
+ R({"xl": 29, "name": "mozdinkovani"}),
+ R({"xl": 30, "name": "natahnuti lepidlem a perlinkou"}),
+ R({"xl": 31, "name": "sterkovani"}),
+ R({"xl": 32, "name": "penitrace"}),
+ R({"xl": 33, "name": "natahnuti marmolitu"}),
+ {sec:true,name:"Σ podbiti strechy",id:'s'+Math.random().toString(36).slice(2,7)},
+ R({"xl": 43, "name": "komplet", "price": 30000.0}),
+ R({"xl": 44, "name": "montaz desek"}),
+ R({"xl": 45, "name": "montaz polisterenu"}),
+ R({"xl": 46, "name": "montaz okapni lišty"}),
+ R({"xl": 47, "name": "natahnuti lepidla a perlinky"}),
+ R({"xl": 48, "name": "sterkovani"}),
+ R({"xl": 49, "name": "penitrace"}),
+ R({"xl": 50, "name": "natahnuti barvy"}),
+ R({"xl": 52, "name": "doprava a dovoz materialu", "price": 6000.0})]}
+var OBJ=[{k:'kral',n:'kralupy2'},{k:'byt',n:'byt Cakovice'},{k:'fas',n:'fasada Cakovice'}];
+function fresh(k){k=k||'kral';return {target:20,ver:'main',rows:k=='byt'?BYTf():k=='fas'?FASf():base(),cols:[],
+  workers:[{n:'Slavko',r:220},{n:'Narar',r:200},{n:'Volodymyr',r:350},{n:'Miša',r:300},{n:'Dima',r:200}],
+  fuel:{price:38,cons:12},dcalc:{},demo:false,
+  client:{name:'',addr:'',ico:'',vat:false,note:''}}}
+var ST={cur:'kral',objs:{kral:fresh('kral'),byt:fresh('byt'),fas:fresh('fas')}};
+try{var raw=localStorage.getItem('kosht-v2');if(raw){var p=JSON.parse(raw);if(p&&p.objs)ST=p}else{var o1=localStorage.getItem(KEY);if(o1){var p1=JSON.parse(o1);if(p1&&p1.rows)ST.objs.kral=p1}}}catch(e){}
+var S=ST.objs[ST.cur]||ST.objs.kral;
+function save(){try{localStorage.setItem('kosht-v2',JSON.stringify(ST))}catch(e){}}
+if(!ST.start)ST.start=(function(){var d=new Date();var n=(8-d.getDay())%7||7;d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)})();ST.cap=ST.cap||8;ST.share=ST.share||{};
+function shared(f){OBJ.forEach(function(o){f(ST.objs[o.k])})}
+
+/* ---------- Розрахунки ---------- */
+function income(r){if(r.off)return 0;return r.qty&&r.price?num(r.price)*num(r.qty):num(r.price)}
+function kf(r){return r.off?0:1-num(r.disc)/100}
+function labCost(r){var t=0;S.workers.forEach(function(w){t+=num((r.lab||{})[w.n])*num(w.r)});return t*kf(r)}
+function dv(r){return num(r.deliv)*kf(r)}
+function mtv(r){return r.off?0:num(r.mat)}
+function otv(r){return r.off?0:num(r.other)}
+function custCost(r){var t=0;S.cols.forEach(function(c){t+=num((r.cust||{})[c.id])});return r.off?0:t}
+function cost(r){return mtv(r)+dv(r)+labCost(r)+otv(r)+custCost(r)}
+function hasCost(r){return cost(r)>0}
+function status(r,t){var inc=income(r),c=cost(r);if(!inc||!c)return 'n';var m=(inc-c)/inc;return m<0?'r':(m*100>=t?'g':'y')}
+function dataRows(rows){return rows.filter(function(r){return !r.sec})}
+function totals(rows){var o={inc:0,cost:0,mat:0,deliv:0,lab:0,oth:0};
+  dataRows(rows).forEach(function(r){o.inc+=income(r);o.mat+=mtv(r);o.deliv+=dv(r);o.lab+=labCost(r);o.oth+=otv(r)+custCost(r)});
+  o.cost=o.mat+o.deliv+o.lab+o.oth;o.profit=o.inc-o.cost;o.margin=o.inc?o.profit/o.inc:0;return o}
+function secSum(i){var inc=0,c=0;for(var k=i+1;k<S.rows.length&&!S.rows[k].sec;k++){inc+=income(S.rows[k]);c+=cost(S.rows[k])}return {inc:inc,cost:c}}
+function stClass(s){return {g:'g',y:'y',r:'r',n:'n'}[s]}
+function stText(r){var s=status(r,S.target);if(s=='n')return 'немає витрат';var m=(income(r)-cost(r))/income(r)*100;return (m>=0?'':'−')+Math.abs(m).toFixed(0)+'%'}
+
+/* ---------- Версії кошторису ---------- */
+function applyVersion(v){
+  var r5=S.rows.filter(function(r){return r.xl==5})[0];if(!r5)return;
+  S.ver=v;
+  if(v=='copy'){r5.price=4500;r5.mat=4000}else{r5.price=8500;r5.mat=0}
+}
+
+/* ---------- Рендер ---------- */
+var tab='sheet',LEV={},FL=null,showLev=true;
+function objTabs(){var h='<div class="tabs" role="tablist" style="overflow-x:auto">';OBJ.forEach(function(o){h+='<button class="tab" data-o="'+o.k+'" aria-selected="'+(tab!='sum'&&tab!='plan'&&tab!='money'&&ST.cur==o.k)+'">'+o.n+'</button>'});return h+'<button class="tab" data-o="sum" aria-selected="'+(tab=='sum')+'">Зведення</button><button class=\"tab\" data-o=\"plan\" aria-selected=\"'+(tab=='plan')+'\">Графік</button><button class=\"tab\" data-o=\"money\" aria-selected=\"'+(tab=='money')+'\">Гроші та ризики</button></div>'}
+function sumHTML(){var h='<div class="gridbox"><table><thead><tr><th>Об\'єкт</th><th>Дохід</th><th>Матеріали</th><th>Доставка</th><th>Праця</th><th>Інше</th><th>Прибуток</th><th>Маржа</th></tr></thead><tbody>';var A={inc:0,mat:0,deliv:0,lab:0,oth:0,cost:0};OBJ.forEach(function(o){var s=S;S=ST.objs[o.k];var T=totals(S.rows),tg=S.target;S=s;for(var q in A)A[q]+=T[q];var k=!T.cost?'n':(T.profit<0?'r':(T.margin*100>=tg?'g':'y'));h+='<tr><td class="out" style="text-align:left"><b>'+o.n+'</b></td><td class="out">'+fmt(T.inc)+'</td><td class="out">'+fmt(T.mat)+'</td><td class="out">'+fmt(T.deliv)+'</td><td class="out">'+fmt(T.lab)+'</td><td class="out">'+fmt(T.oth)+'</td><td class="out">'+(T.cost?fmt(T.profit):'—')+'</td><td class="out"><span class="pill '+k+'">'+(T.cost?(T.margin*100).toFixed(1)+'%':'—')+'</span></td></tr>'});var pr=A.inc-A.cost,k2=!A.cost?'n':(pr<0?'r':(pr/A.inc*100>=S.target?'g':'y'));h+='<tr class="tot"><td class="out" style="text-align:left">Разом</td><td class="out">'+fmt(A.inc)+'</td><td class="out">'+fmt(A.mat)+'</td><td class="out">'+fmt(A.deliv)+'</td><td class="out">'+fmt(A.lab)+'</td><td class="out">'+fmt(A.oth)+'</td><td class="out">'+(A.cost?fmt(pr):'—')+'</td><td class="out"><span class="pill '+k2+'">'+(A.cost?(pr/A.inc*100).toFixed(1)+'%':'—')+'</span></td></tr></tbody></table></div><div class="note">Зведення рахує лише ті об\'єкти, де введені витрати. Дохід береться з кошторисів Excel.</div>';return h}
+function render(){
+  save();
+  var T=totals(S.rows),mg=T.margin*100,k=(T.cost==0)?'':(T.profit<0?'r':(mg>=S.target?'g':'y'));
+  var h='';
+  h+='<div class="top"><div><h1>Кошторис: '+(tab=='sum'?'всі об\'єкти':tab=='plan'?'графік робіт':tab=='money'?'гроші та ризики':OBJ.filter(function(o){return o.k==ST.cur})[0].n)+'</h1><div class="sub">Таблиця як в Excel: ті самі колонки Kategorie / Druh práce / Cena / Mn. плюс блакитні розрахункові колонки. Клік по блакитній клітинці відкриває калькулятор.</div></div>'
+   +'<div class="tools"><label class="f" style="flex-direction:row;align-items:center;gap:6px">Цільова маржа, %<input id="tg" type="number" value="'+S.target+'" style="width:64px"></label>'
+   +'<label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="checkbox" id="tlev"'+(showLev?' checked':'')+'> Важелі маржі</label><button class="btn" id="bRates">Ставки</button><button class="btn" id="bDemo">'+(S.demo?'Очистити приклад':'Підставити приклад витрат')+'</button><button class="btn" id="bReset">Скинути</button></div></div>';
+  h+=''+objTabs()+(tab=='sum'||tab=='plan'||tab=='money'?'':'<div class="tabs" role="tablist"><button class="tab" role="tab" data-t="sheet" aria-selected="'+(tab=='sheet')+'">Кошторис</button><button class="tab" role="tab" data-t="inv" aria-selected="'+(tab=='inv')+'">Фактура клієнту</button></div>');
+  if(tab=='sum'){h+=sumHTML()}
+  else if(tab=='plan'){h+=planHTML()}
+  else if(tab=='money'){h+=moneyHTML()}
+  else if(tab=='sheet'){
+    h+='<div class="kpis"><div class="kpi"><span>Дохід (ціна клієнту)</span><b>'+fmt(T.inc)+' Kč</b></div>'
+     +'<div class="kpi"><span>Матеріали</span><b>'+fmt(T.mat)+'</b></div><div class="kpi"><span>Доставка</span><b>'+fmt(T.deliv)+'</b></div>'
+     +'<div class="kpi"><span>Праця</span><b>'+fmt(T.lab)+'</b></div><div class="kpi"><span>Інше</span><b>'+fmt(T.oth)+'</b></div>'
+     +'<div class="kpi '+k+'"><span>Прибуток</span><b>'+(T.cost?fmt(T.profit)+' Kč':'—')+'</b></div>'
+     +'<div class="kpi '+k+'"><span>Маржа (ціль '+S.target+'%)</span><b>'+(T.cost?mg.toFixed(1)+'%':'—')+'</b></div></div>';
+    if(ST.cur=='byt')h+='<div class="warn"><b>Перевірте.</b> У кошторисі є рядки без ціни (baleni podlahy, dlažba, kuchin) та позиція «beru odhadem»: у Excel вони не входять у суму.</div>';
+    if(ST.cur=='fas')h+='<div class="warn"><b>Можливе подвоєння.</b> Сума 74 400 Kč є двічі: рядок 9 (без назви) і рядок 16 «3 etap prace». Excel рахує обидва (підсумок 219 350). Якщо це одна й та сама робота, дохід завищений на 74 400.</div>';
+    if(ST.cur=='kral')h+='<div class="warn"><b>Розбіжність версій у Excel.</b> Рядок 5: у «kralupy2» 8 500 Kč (підсумок 363 750), у «Копія аркуша kralupy2» мат. 4 000 + робота 4 500 (підсумок 359 750). Оберіть, яку версію рахувати: <select id="ver" style="font:inherit;background:var(--input);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:3px 6px"><option value="main"'+(S.ver=='main'?' selected':'')+'>kralupy2 · 8 500</option><option value="copy"'+(S.ver=='copy'?' selected':'')+'>Копія · 4 500 + мат. 4 000</option></select></div>';
+    h+='<div class="main"><div style="min-width:0"><div class="gridbox"><table><thead><tr><th>#</th><th>Kategorie</th><th>Druh práce</th><th>Cena za jedn.</th><th>Mn.</th><th>Jedn.</th><th class="calc">Cena (дохід)</th><th class="calc">Матеріали</th><th class="calc">Доставка</th><th class="calc">Праця</th><th class="calc">Інше</th>';
+    S.cols.forEach(function(c){h+='<th class="calc">'+esc(c.name)+'</th>'});
+    h+='<th>Собівартість</th><th>Прибуток</th><th>Маржа</th><th class="addcol"><button id="addCol" title="Додати стовпець">+ стовпець</button></th></tr></thead><tbody>';
+    LEV={};suggestions().forEach(function(x){if(x.i==null||!x.lk)return;var k2=x.i+'|'+x.lk;if(!LEV[k2]||LEV[k2].g<x.gain)LEV[k2]={g:x.gain,t:x.text}});
+    S.rows.forEach(function(r,i){
+      if(r.sec){var s=secSum(i);var st=s.cost?(s.inc-s.cost<0?'r':((s.inc-s.cost)/s.inc*100>=S.target?'g':'y')):'n';
+        h+='<tr class="sec"><td class="rn"></td><td colspan="5">'+esc(r.name)+'</td><td class="out">'+fmt(s.inc)+'</td><td colspan="'+(4+S.cols.length)+'"></td><td class="out">'+fmt(s.cost)+'</td><td class="out">'+(s.cost?fmt(s.inc-s.cost):'—')+'</td><td class="out"><span class="pill '+st+'">'+(s.cost?((s.inc-s.cost)/s.inc*100).toFixed(0)+'%':'—')+'</span></td><td></td></tr>';return}
+      var st2=status(r,S.target),c=cost(r),inc=income(r);
+      h+='<tr class="r'+st2+(r.off?' off':'')+'" data-i="'+i+'"><td class="rn">'+(r.xl||'+')+'</td>'
+       +'<td><input class="cat" data-f="cat" value="'+esc(r.cat||'')+'"></td>'
+       +'<td><input class="txt" data-f="name" value="'+esc(r.name||'')+'"></td>'
+       +'<td><input class="num'+(r.p0!=null&&num(r.price)!=r.p0?' chg':'')+'" data-f="price" inputmode="decimal" value="'+(r.price||'')+'"></td>'
+       +'<td><input class="num'+(num(r.qty)!=num(r.q0)?' chg':'')+'" data-f="qty" inputmode="decimal" value="'+(r.qty||'')+'" style="width:60px"></td>'
+       +'<td><input class="unit" data-f="unit" value="'+esc(r.unit||'')+'"></td>'
+       +calcCell(i,'price',inc)+calcCell(i,'mat',mtv(r))+calcCell(i,'deliv',dv(r))+calcCell(i,'lab',labCost(r))+calcCell(i,'other',otv(r));
+      S.cols.forEach(function(cc){h+='<td><input class="num" data-c="'+cc.id+'" inputmode="decimal" value="'+((r.cust||{})[cc.id]||'')+'"></td>'});
+      h+='<td class="out">'+(c?fmt(c):'—')+'</td><td class="out m">'+(c&&inc?fmt(inc-c):'—')+'</td><td class="out m"><span class="pill '+stClass(st2)+'">'+stText(r)+'</span></td><td></td></tr>';
+    });
+    h+='<tr class="tot"><td class="rn">Σ</td><td colspan="5">Разом</td><td class="out">'+fmt(T.inc)+'</td><td class="out">'+fmt(T.mat)+'</td><td class="out">'+fmt(T.deliv)+'</td><td class="out">'+fmt(T.lab)+'</td><td class="out">'+fmt(T.oth-S.cols.reduce(function(a,c){return a+dataRows(S.rows).reduce(function(b,r){return b+num((r.cust||{})[c.id])},0)},0))+'</td>';
+    S.cols.forEach(function(c){h+='<td class="out">'+fmt(dataRows(S.rows).reduce(function(b,r){return b+num((r.cust||{})[c.id])},0))+'</td>'});
+    h+='<td class="out">'+fmt(T.cost)+'</td><td class="out">'+(T.cost?fmt(T.profit):'—')+'</td><td class="out"><span class="pill '+(k||'n')+'">'+(T.cost?mg.toFixed(1)+'%':'—')+'</span></td><td></td></tr>';
+    h+='</tbody></table></div><div class="addrow"><button class="btn" id="addRow">+ рядок</button><button class="btn" id="addSec">+ розділ</button><span class="note" style="align-self:center">Колонки «Cena (дохід)» і «Матеріали / Доставка / Праця / Інше» рахуються в калькуляторах.</span></div></div>';
+    h+='<aside class="side" id="ai"></aside></div>';
+  } else h+=invoiceHTML();
+  $('#app').innerHTML=h;
+  if(tab==='plan'){var frame=$('#reno-monthly');if(frame)frame.srcdoc=decodeURIComponent(escape(atob('PCFkb2N0eXBlIGh0bWw+PGh0bWwgbGFuZz0idWsiPjxoZWFkPjxtZXRhIGNoYXJzZXQ9InV0Zi04Ij48bWV0YSBuYW1lPSJ2aWV3cG9ydCIgY29udGVudD0id2lkdGg9ZGV2aWNlLXdpZHRoLGluaXRpYWwtc2NhbGU9MSI+PHRpdGxlPlJFTk9WQVRJT04gT1Mg4oCUINCc0ZbRgdGP0YfQvdC40Lkg0LPRgNCw0YTRltC6IMK3IDMgU1RBVkJZPC90aXRsZT48c3R5bGU+Cjpyb290e2ZvbnQtZmFtaWx5OkludGVyLHN5c3RlbS11aSwtYXBwbGUtc3lzdGVtLHNhbnMtc2VyaWY7Y29sb3I6IzIwMmQzMjtiYWNrZ3JvdW5kOiNmNGY2ZjU7Zm9udC1zaXplOjEzcHh9Kntib3gtc2l6aW5nOmJvcmRlci1ib3h9Ym9keXttYXJnaW46MDtwYWRkaW5nOjIycHh9LndyYXB7bWF4LXdpZHRoOjE2MDBweDttYXJnaW46YXV0b30udG9we2Rpc3BsYXk6ZmxleDtqdXN0aWZ5LWNvbnRlbnQ6c3BhY2UtYmV0d2VlbjthbGlnbi1pdGVtczpjZW50ZXI7Z2FwOjEycHg7ZmxleC13cmFwOndyYXA7bWFyZ2luLWJvdHRvbToxNHB4fWgxe2ZvbnQtc2l6ZToyNXB4O21hcmdpbjowIDAgNXB4fWgye2ZvbnQtc2l6ZToxN3B4O21hcmdpbjowIDAgMTJweH0ubXV0ZWR7Y29sb3I6IzY5Nzk4Mn0uZXllYnJvd3tjb2xvcjojNTI3NDY2O2xldHRlci1zcGFjaW5nOi4wOGVtO2ZvbnQtd2VpZ2h0OjcwMDtmb250LXNpemU6MTFweH0ucGlsbHtkaXNwbGF5OmlubGluZS1ibG9jaztiYWNrZ3JvdW5kOiNlNGVlZTY7Y29sb3I6IzMwNTc0MTtib3JkZXItcmFkaXVzOjMwcHg7cGFkZGluZzo1cHggMTBweDtmb250LXdlaWdodDo3MDB9LmxheW91dHtkaXNwbGF5OmdyaWQ7Z3JpZC10ZW1wbGF0ZS1jb2x1bW5zOjFmciAzMjBweDtnYXA6MTRweDthbGlnbi1pdGVtczpzdGFydH0uYm94e2JhY2tncm91bmQ6d2hpdGU7Ym9yZGVyOjFweCBzb2xpZCAjZGFlMmRlO2JvcmRlci1yYWRpdXM6MTNweDtwYWRkaW5nOjE1cHg7bWFyZ2luLWJvdHRvbToxNHB4O2JveC1zaGFkb3c6MCAycHggMTBweCAjMjg0MDMyMDh9LmJ0bntib3JkZXI6MXB4IHNvbGlkICNjOWQ0Y2U7Ym9yZGVyLXJhZGl1czo4cHg7cGFkZGluZzo5cHggMTJweDtiYWNrZ3JvdW5kOiNmZmY7Y29sb3I6IzI2NDMzMztmb250OmluaGVyaXQ7Zm9udC13ZWlnaHQ6NzAwO2N1cnNvcjpwb2ludGVyfS5idG46aG92ZXJ7YmFja2dyb3VuZDojZWJmNGVmfS5idG4ucHJpbWFyeXtjb2xvcjp3aGl0ZTtiYWNrZ3JvdW5kOiMyNDU1M2Q7Ym9yZGVyLWNvbG9yOiMyNDU1M2R9LmJ0bi5zbXtwYWRkaW5nOjVweCA5cHh9LnRvb2xiYXJ7ZGlzcGxheTpmbGV4O2FsaWduLWl0ZW1zOmNlbnRlcjtnYXA6OHB4O2ZsZXgtd3JhcDp3cmFwfS50b29sYmFyIC5yaWdodHttYXJnaW4tbGVmdDphdXRvfS5jYXJkc3tkaXNwbGF5OmdyaWQ7Z3JpZC10ZW1wbGF0ZS1jb2x1bW5zOnJlcGVhdCg0LDFmcik7Z2FwOjEwcHg7bWFyZ2luOjEycHggMH0ua3Bpe2JvcmRlcjoxcHggc29saWQgI2RjZTVlMDtib3JkZXItcmFkaXVzOjlweDtwYWRkaW5nOjExcHg7YmFja2dyb3VuZDojZmJmY2ZifS5rcGkgc3Ryb25ne2ZvbnQtc2l6ZToxOXB4O2Rpc3BsYXk6YmxvY2s7bWFyZ2luLXRvcDo0cHh9LmxlZ2VuZHtkaXNwbGF5OmZsZXg7Z2FwOjE0cHg7ZmxleC13cmFwOndyYXA7bWFyZ2luOjEwcHggMCAxNHB4fS5kb3R7d2lkdGg6MTBweDtoZWlnaHQ6MTBweDtkaXNwbGF5OmlubGluZS1ibG9jaztib3JkZXItcmFkaXVzOjNweDttYXJnaW4tcmlnaHQ6NXB4fS5zY3JvbGx7b3ZlcmZsb3c6YXV0bztib3JkZXI6MXB4IHNvbGlkICNkOWUyZGQ7Ym9yZGVyLXJhZGl1czoxMHB4O21heC13aWR0aDoxMDAlO2JhY2tncm91bmQ6d2hpdGV9LmNhbGVuZGFye2JvcmRlci1jb2xsYXBzZTpzZXBhcmF0ZTtib3JkZXItc3BhY2luZzowO21pbi13aWR0aDoxMjQwcHg7d2lkdGg6MTAwJTt0YWJsZS1sYXlvdXQ6Zml4ZWR9LmNhbGVuZGFyIHRoLC5jYWxlbmRhciB0ZHtib3JkZXItcmlnaHQ6MXB4IHNvbGlkICNlM2U5ZTU7Ym9yZGVyLWJvdHRvbToxcHggc29saWQgI2UzZTllNTt0ZXh0LWFsaWduOmNlbnRlcjtwYWRkaW5nOjNweDt2ZXJ0aWNhbC1hbGlnbjp0b3B9LmNhbGVuZGFyIHRoZWFkIHRoe2JhY2tncm91bmQ6I2U5ZjBlYTtwb3NpdGlvbjpzdGlja3k7dG9wOjA7ei1pbmRleDozO2hlaWdodDo0NnB4O2ZvbnQtc2l6ZToxMXB4fS5jYWxlbmRhciB0aC5wZXJzb257d2lkdGg6MTM1cHg7bWluLXdpZHRoOjEzNXB4O3Bvc2l0aW9uOnN0aWNreTtsZWZ0OjA7ei1pbmRleDo0O2JhY2tncm91bmQ6I2VlZjNlZjt0ZXh0LWFsaWduOmxlZnQ7cGFkZGluZzo5cHh9LmNhbGVuZGFyIHRoZWFkIHRoLnBlcnNvbnt6LWluZGV4OjV9LmNhbGVuZGFyIHRoLnRvdGFse3dpZHRoOjc1cHg7YmFja2dyb3VuZDojZWVmM2VmfS5jYWxlbmRhciAuZGF5e3dpZHRoOjQ0cHg7bWluLXdpZHRoOjQ0cHh9LmNhbGVuZGFyIC53ZWVrZW5ke2JhY2tncm91bmQ6I2YyZjRmMn0uY2FsZW5kYXIgdGR7aGVpZ2h0OjYzcHg7Y3Vyc29yOnBvaW50ZXI7cG9zaXRpb246cmVsYXRpdmV9LmNhbGVuZGFyIHRkOmhvdmVye291dGxpbmU6MnB4IHNvbGlkICM3NWE5OGI7b3V0bGluZS1vZmZzZXQ6LTJweH0uc2hpZnR7ZGlzcGxheTpibG9jaztib3JkZXItcmFkaXVzOjRweDtjb2xvcjp3aGl0ZTtmb250LXNpemU6MTAuNXB4O2ZvbnQtd2VpZ2h0Ojc1MDtsaW5lLWhlaWdodDoxLjE7cGFkZGluZzo1cHggMXB4O21hcmdpbi1ib3R0b206MnB4O3doaXRlLXNwYWNlOm5vd3JhcH0uc2hpZnQgc21hbGx7Zm9udC1zaXplOjlweDtvcGFjaXR5Oi44NX0uY2FsZW5kYXIgdGQgLnRyYXZlbHtmb250LXNpemU6OXB4O2NvbG9yOiM3YjY3MzR9LmNhbGVuZGFyIHRkLm92ZXJ7Ym94LXNoYWRvdzppbnNldCAwIDAgMCAycHggI2M3MzgzYX0uY2FsZW5kYXIgdGQuYmFkcm91dGV7Ym94LXNoYWRvdzppbnNldCAwIDAgMCAycHggI2RjOTkyY30uZW1wdHl7Y29sb3I6I2IwYmFiMjtsaW5lLWhlaWdodDo1MnB4fS5kZXRhaWx7Zm9udC1zaXplOjEycHh9LmZpZWxke2Rpc3BsYXk6YmxvY2s7bWFyZ2luLWJvdHRvbToxMXB4O2ZvbnQtc2l6ZToxMnB4O2NvbG9yOiM1MDYzNWI7Zm9udC13ZWlnaHQ6NzAwfS5maWVsZCBpbnB1dCwuZmllbGQgc2VsZWN0e2Rpc3BsYXk6YmxvY2s7bWFyZ2luLXRvcDo1cHg7d2lkdGg6MTAwJTtwYWRkaW5nOjlweDtib3JkZXI6MXB4IHNvbGlkICNjYmQ3ZDA7Ym9yZGVyLXJhZGl1czo4cHg7YmFja2dyb3VuZDp3aGl0ZTtjb2xvcjojMjAzODJiO2ZvbnQ6aW5oZXJpdH0uZmllbGQgc21hbGx7Zm9udC1zaXplOjEwcHg7Zm9udC13ZWlnaHQ6NDAwfS5wYWlye2Rpc3BsYXk6Z3JpZDtncmlkLXRlbXBsYXRlLWNvbHVtbnM6MWZyIDFmcjtnYXA6OHB4fS5ub3RpY2V7cGFkZGluZzoxMHB4O2JhY2tncm91bmQ6I2ZmZjVkOTtib3JkZXI6MXB4IHNvbGlkICNmMmRmYWE7Ym9yZGVyLXJhZGl1czo4cHg7Y29sb3I6Izc5NWQyMDtmb250LXNpemU6MTJweH0ub2t7cGFkZGluZzo5cHg7YmFja2dyb3VuZDojZTlmOGVkO2JvcmRlci1yYWRpdXM6OHB4O2NvbG9yOiMzMTY5NDd9LmVycm9ye2NvbG9yOiNhNTI5MmJ9LmZvb3Rlcntmb250LXNpemU6MTFweDtjb2xvcjojN2I4ODgxO21hcmdpbi10b3A6OXB4fS5tb2RhbC1vdmVybGF5e3Bvc2l0aW9uOmZpeGVkO2luc2V0OjA7YmFja2dyb3VuZDojMTExZDE4YTg7ei1pbmRleDoyMDtkaXNwbGF5OmZsZXg7YWxpZ24taXRlbXM6Y2VudGVyO2p1c3RpZnktY29udGVudDpjZW50ZXI7cGFkZGluZzoxMnB4fS5tb2RhbHttYXgtd2lkdGg6NTUwcHg7d2lkdGg6MTAwJTtiYWNrZ3JvdW5kOndoaXRlO2JvcmRlci1yYWRpdXM6MTRweDtwYWRkaW5nOjIwcHg7bWF4LWhlaWdodDo5MHZoO292ZXJmbG93OmF1dG87Ym94LXNoYWRvdzowIDE4cHggODBweCAjMDAwNH0ubW9kYWwtaGVhZHtkaXNwbGF5OmZsZXg7anVzdGlmeS1jb250ZW50OnNwYWNlLWJldHdlZW47Z2FwOjEwcHh9LmVudHJ5e2Rpc3BsYXk6Z3JpZDtncmlkLXRlbXBsYXRlLWNvbHVtbnM6MWZyIDExMHB4IDM2cHg7Z2FwOjdweDttYXJnaW46OHB4IDA7YWxpZ24taXRlbXM6Y2VudGVyfS5lbnRyeSBzZWxlY3QsLmVudHJ5IGlucHV0e21pbi13aWR0aDowO3BhZGRpbmc6OHB4O2JvcmRlcjoxcHggc29saWQgI2NjZDhkMDtib3JkZXItcmFkaXVzOjdweDt3aWR0aDoxMDAlO2ZvbnQ6aW5oZXJpdH0udG90YWxze3BhZGRpbmc6MTBweDtib3JkZXItcmFkaXVzOjhweDtiYWNrZ3JvdW5kOiNmMmY2ZjM7bWFyZ2luOjEwcHggMH0uYWxlcnRsaXN0e3BhZGRpbmctbGVmdDoyMHB4O21hcmdpbjowfS5hbGVydGxpc3QgbGl7bWFyZ2luLWJvdHRvbToxMHB4fS50YXNrdGFne2ZvbnQtc2l6ZToxMHB4O2NvbG9yOiM2NjdjNzB9LnRhc2tsaXN0e21heC1oZWlnaHQ6MzAwcHg7b3ZlcmZsb3c6YXV0b30udGFza3Jvd3tib3JkZXItYm90dG9tOjFweCBzb2xpZCAjZTRlYmU2O3BhZGRpbmc6OHB4IDB9LnRhc2tyb3cgc3Ryb25ne2ZvbnQtc2l6ZToxMXB4fS5yb3d7ZGlzcGxheTpmbGV4O2p1c3RpZnktY29udGVudDpzcGFjZS1iZXR3ZWVuO2dhcDo4cHh9LmNsaWNrYWJsZXtjdXJzb3I6cG9pbnRlcn0uZm9vdG5vdGV7Zm9udC1zaXplOjExcHg7Y29sb3I6IzVjNmY2M30uYmFye2hlaWdodDo3cHg7Ym9yZGVyLXJhZGl1czo4cHg7YmFja2dyb3VuZDojZTBlN2UyO292ZXJmbG93OmhpZGRlbn0uZmlsbHtoZWlnaHQ6MTAwJTtiYWNrZ3JvdW5kOiM1MzkzNmJ9LnBpbGwtd2FybmluZ3tjb2xvcjojYTA2YjE5O2JhY2tncm91bmQ6I2ZmZjBjY30ucGlsbC1kYW5nZXJ7Y29sb3I6I2EzMmQyZDtiYWNrZ3JvdW5kOiNmY2UwZTB9QG1lZGlhKG1heC13aWR0aDoxMDYwcHgpey5sYXlvdXR7Z3JpZC10ZW1wbGF0ZS1jb2x1bW5zOjFmcn0uY2FyZHN7Z3JpZC10ZW1wbGF0ZS1jb2x1bW5zOnJlcGVhdCgyLDFmcil9fUBtZWRpYShtYXgtd2lkdGg6NTgwcHgpe2JvZHl7cGFkZGluZzoxMHB4fS5jYXJkc3tncmlkLXRlbXBsYXRlLWNvbHVtbnM6cmVwZWF0KDIsMWZyKX0uYm94e3BhZGRpbmc6MTBweH0uY2FsZW5kYXIgdGgucGVyc29ue3dpZHRoOjEwNXB4O21pbi13aWR0aDoxMDVweH0uY2FsZW5kYXIgLmRheXttaW4td2lkdGg6NDNweDt3aWR0aDo0M3B4fS5wYWlye2dyaWQtdGVtcGxhdGUtY29sdW1uczoxZnJ9fQoKLmxvbmdzaGlmdHtib3gtc2hhZG93Omluc2V0IDAgMCAwIDJweCAjZDM5MDE4fS5sb25nLWxhYmVse2ZvbnQtc2l6ZTo5cHg7Zm9udC13ZWlnaHQ6NzUwO2NvbG9yOiNhNDY2MGY7d2hpdGUtc3BhY2U6bm93cmFwfQoubW9kZS10YWJze2Rpc3BsYXk6ZmxleDtmbGV4LXdyYXA6d3JhcDtnYXA6N3B4O21hcmdpbjowIDAgMTRweH0ubW9kZS10YWJzIGJ1dHRvbntiYWNrZ3JvdW5kOiNmZmY7Ym9yZGVyOjFweCBzb2xpZCAjYzlkNGNlO2JvcmRlci1yYWRpdXM6OXB4O3BhZGRpbmc6MTBweCAxNXB4O2ZvbnQtd2VpZ2h0Ojc1MDtjb2xvcjojMzA1NzQxO2N1cnNvcjpwb2ludGVyfS5tb2RlLXRhYnMgYnV0dG9uW2FyaWEtc2VsZWN0ZWQ9dHJ1ZV17YmFja2dyb3VuZDojMjQ1NTNkO2NvbG9yOiNmZmY7Ym9yZGVyLWNvbG9yOiMyNDU1M2R9Ci5zdGF0dXMtYmFkZ2V7ZGlzcGxheTppbmxpbmUtYmxvY2s7cGFkZGluZzo1cHggOXB4O2JvcmRlci1yYWRpdXM6MjBweDtmb250LXdlaWdodDo3NTA7Zm9udC1zaXplOjExcHh9LnMtcGxhbntiYWNrZ3JvdW5kOiNlZWYyZjY7Y29sb3I6IzUwNjI3N30ucy1saXZle2JhY2tncm91bmQ6I2Q4ZWZlMztjb2xvcjojMjI2MzQ1fS5zLWRvbmV7YmFja2dyb3VuZDojZDlmMWRkO2NvbG9yOiMyNjYzM2R9LnMtbWlzc3tiYWNrZ3JvdW5kOiNmZWUzZTA7Y29sb3I6I2E0MmEyYX0ucy1sYXRle2JhY2tncm91bmQ6I2ZmZjFjODtjb2xvcjojOTg2MDEwfQouYXR0LXRhYmxle2JvcmRlci1jb2xsYXBzZTpjb2xsYXBzZTt3aWR0aDoxMDAlO2ZvbnQtc2l6ZToxMnB4fS5hdHQtdGFibGUgdGgsLmF0dC10YWJsZSB0ZHtwYWRkaW5nOjEwcHg7Ym9yZGVyLWJvdHRvbToxcHggc29saWQgI2U2ZWVlYTt0ZXh0LWFsaWduOmxlZnR9LmF0dC10YWJsZSB0aHtiYWNrZ3JvdW5kOiNlZWY0ZjB9LmF0dC10YWJsZSB0ZCBidXR0b257d2hpdGUtc3BhY2U6bm93cmFwfS5hdHQtdG9vbGJhcntkaXNwbGF5OmZsZXg7Z2FwOjhweDtmbGV4LXdyYXA6d3JhcDthbGlnbi1pdGVtczplbmQ7bWFyZ2luLWJvdHRvbToxNHB4fS5hdHQtdG9vbGJhciBsYWJlbHtmb250LXNpemU6MTJweDtmb250LXdlaWdodDo2NTB9LmF0dC10b29sYmFyIHNlbGVjdCwuYXR0LXRvb2xiYXIgaW5wdXR7ZGlzcGxheTpibG9jazttYXJnaW4tdG9wOjRweDtwYWRkaW5nOjhweDtib3JkZXI6MXB4IHNvbGlkICNjYmQ3ZDA7Ym9yZGVyLXJhZGl1czo3cHg7bWF4LXdpZHRoOjE5MHB4fQoucGhvbmV7bWF4LXdpZHRoOjM5MHB4O21hcmdpbjowIGF1dG87YmFja2dyb3VuZDojZmZmO2JvcmRlcjo4cHggc29saWQgIzFkMmQyYTtib3JkZXItcmFkaXVzOjM2cHg7bWluLWhlaWdodDo2MzBweDtvdmVyZmxvdzpoaWRkZW47Ym94LXNoYWRvdzowIDE2cHggNjBweCAjMWUzMzJjMjR9LnBob25lLWhlYWR7YmFja2dyb3VuZDojMjQ0YjNkO2NvbG9yOiNmZmY7cGFkZGluZzoxOHB4fS5waG9uZS1tYWlue3BhZGRpbmc6MTdweH0ucGhvbmUgLndvcmtlci1jYXJke2JvcmRlcjoxcHggc29saWQgI2UxZThlNDtib3JkZXItcmFkaXVzOjEycHg7cGFkZGluZzoxM3B4O21hcmdpbjoxMnB4IDB9LnBob25lIC53b3JrZXItc2hpZnR7cGFkZGluZzo5cHg7Ym9yZGVyLXJhZGl1czo3cHg7Y29sb3I6d2hpdGU7Zm9udC13ZWlnaHQ6NzUwO21hcmdpbjo1cHggMH0ucGhvbmUgLnByaW1hcnktYWN0aW9ue3dpZHRoOjEwMCU7YmFja2dyb3VuZDojMjQ1NTNkO2NvbG9yOiNmZmY7Ym9yZGVyOm5vbmU7cGFkZGluZzoxNXB4O2ZvbnQtd2VpZ2h0Ojg1MDtib3JkZXItcmFkaXVzOjEwcHg7Y3Vyc29yOnBvaW50ZXI7Zm9udC1zaXplOjE1cHh9LnBob25lIC5wcmltYXJ5LWFjdGlvbi5lbmR7YmFja2dyb3VuZDojYTM0YzMxfS5waG9uZSAucHJpbWFyeS1hY3Rpb246ZGlzYWJsZWR7b3BhY2l0eTouNTtjdXJzb3I6bm90LWFsbG93ZWR9LnBob25lIC53b3JrZXItbWV0YXtjb2xvcjojNjk3OTgyO2ZvbnQtc2l6ZToxMnB4fS5waG9uZSBzbWFsbHtjb2xvcjojNjk3OTgyfS5waG9uZSAudG9kYXktaG91cnN7ZGlzcGxheTpmbGV4O2dhcDo4cHg7ZmxleC13cmFwOndyYXB9LnBob25lIC50b2RheS1ob3VycyBzcGFue2ZvbnQtc2l6ZToxMXB4O2JvcmRlci1yYWRpdXM6OHB4O2JhY2tncm91bmQ6I2VhZjJlYztwYWRkaW5nOjZweH0ubW9iaWxlLXRhYmxle3dpZHRoOjEwMCU7Ym9yZGVyLWNvbGxhcHNlOmNvbGxhcHNlO2ZvbnQtc2l6ZToxMnB4fS5tb2JpbGUtdGFibGUgdGR7cGFkZGluZzo4cHggM3B4O2JvcmRlci1ib3R0b206MXB4IHNvbGlkICNlMWU4ZTR9LmRlbW8tbm90aWNle2ZvbnQtc2l6ZToxMnB4O2JhY2tncm91bmQ6I2ZmZjNkNTtib3JkZXItcmFkaXVzOjhweDtwYWRkaW5nOjEwcHg7bGluZS1oZWlnaHQ6MS40O21hcmdpbjo4cHggMH0KQG1lZGlhKG1heC13aWR0aDo2MDBweCl7LmF0dC10YWJsZXtmb250LXNpemU6MTFweH0uYXR0LXRhYmxlIHRoLC5hdHQtdGFibGUgdGR7cGFkZGluZzo2cHh9fQo8L3N0eWxlPjwvaGVhZD48Ym9keT48ZGl2IGNsYXNzPSJ3cmFwIj48aGVhZGVyIGNsYXNzPSJ0b3AiPjxkaXY+PGRpdiBjbGFzcz0iZXllYnJvdyI+UkVOT1ZBVElPTiBPUyAvINCf0JvQkNCdINCg0JXQodCj0KDQodCG0JI8L2Rpdj48aDE+0JzRltGB0Y/Rh9C90LjQuSDQs9GA0LDRhNGW0Log0L/RgNCw0YbRltCy0L3QuNC60ZbQsjwvaDE+PGRpdiBjbGFzcz0ibXV0ZWQiPjYg0L/RgNCw0YbRltCy0L3QuNC60ZbQsiDCtyAzIFNUQVZCWSDCtyDQs9C+0LTQuNC90Lgg0LfQsCDQvtCxJ9GU0LrRgtCw0LzQuCDCtyDQv9C10YDQtdGX0LfQtNC4IMK3INC00LXQtNC70LDQudC90Lg8L2Rpdj48L2Rpdj48c3BhbiBjbGFzcz0icGlsbCI+0IbQvdGC0LXRgNCw0LrRgtC40LLQvdC1INC/0YDQtdCyJ9GOIMK3INCx0LXQtyDQt9Cw0L/QuNGB0YMg0LIg0JHQlDwvc3Bhbj48L2hlYWRlcj48ZGl2IGlkPSJhcHAiPjwvZGl2PjwvZGl2PjxzY3JpcHQ+Y29uc3QgSU5JVElBTF9QUk9KRUNUUz1beyJpZCI6ImsiLCJuYW1lIjoiS3JhbHVweSIsImNvbG9yIjoiIzQxNjlkMyIsImFkZHIiOiIiLCJkZWFkbGluZSI6IjIwMjYtMTItMTgiLCJ0YXNrcyI6W1sidnl6ZGVuaSBwcmljZWsgdmNldG5lIG1hdGVyaWFsdSBwbHVzIHByZXpkaXZrYSBrb2xvIHRydWJlayIsODBdLFsib2JidWNoYW5pIHpkaSBhIHVrbGlkIiw0NF0sWyJqYWRyb3ZlIHZlcnRhbmkgbmVibyBidXJhbmkgZGlyeSBwcm8ga2FuYWxpemFjZSBhIGVsZWt0cnlrdSBhIHNvbmR5IiwxMF0sWyJ6dmV0xI1ldCBkaXJ5IG5hIG9rbmEiLDVdLFsibmFoYXphbmkgemRpIGphZHJvdmEgb21pdGthIHBsdXMgbWF0ZXJpYWwiLDcyXSxbInBlcmxpbmthIGEgbGVwaXBpZGxvIHBsdXMgbWF0ZXJpYWwiLDQ4XSxbIsWhdHVrb3ZhbmkgemRpIHBsdXMgbWF0ZXJpYWwiLDQ4XSxbIm1hbG92YW5pIGJpbGEgYmFydmEgdsSLZXRuZSBwZW5pdHJhY2UgYSBiYXJ2eSIsNDBdLFsidWtsaWQgc3RhdmJ5IiwxNl1dfSx7ImlkIjoiYiIsIm5hbWUiOiLEjGFrb3ZpY2Ugwrcg0LrQstCw0YDRgtC40YDQsCIsImNvbG9yIjoiIzE1OWM4MyIsImFkZHIiOiIiLCJkZWFkbGluZSI6IjIwMjYtMTItMTEiLCJ0YXNrcyI6W1siYnVyYW5pIGRsYXpieSBhIG9rbGFkdSIsOF0sWyJ1a2xpZCBzdGF2YnkiLDhdLFsiemFoYXphbmkgxaFsaWN1IHBvIGVsZWt0cmlrYXplIGEgc2Fkcm92YW5pIGEgYnJ1xaFlbmkiLDIwXSxbIm1hbG92YW5pIGJ5dHUga29tcGxldCB2Y2V0bmUgeiBiaWxvdSBiYXJ2b3UiLDQ4XSxbInBlcmxpbmthIGEgxaF0dWsiLDMyXSxbInN0ZXJrb3ZhbmkgemRpIiw5Nl0sWyJuaXZlbGFja2EgY2hvZGJhIiwxMl0sWyJwcmFjZSB2aW5pbCBhIGxpxaF0eSIsNDhdXX0seyJpZCI6ImYiLCJuYW1lIjoixIxha292aWNlIMK3INGE0LDRgdCw0LQiLCJjb2xvciI6IiNkNDg1MjUiLCJhZGRyIjoiIiwiZGVhZGxpbmUiOiIyMDI2LTEyLTA0IiwidGFza3MiOltbImJyb3XFoWVuaSBmYXNhZHkgcHJlZCBwZW5pcHJhY2UiLDM2XSxbInphbGVwZW5pIHBhcmFwZXQiLDEyXSxbInBlbml0cmFjZSBmYXNhZHkiLDI0XSxbIm5hdGFobnV0aSBmYXNhZG5pIGJhcnZ5Iiw2NF0sWyJwYXJhcGV0eSBtb250YXoiLDE2XSxbIm5hbGVwZW5pIGV4dHJ1ZGpha3UiLDMyXSxbIm5hdGFobnV0aSBsZXBpZGxlbSBhIHBlcmxpbmtvdSIsODBdLFsic3RlcmtvdmFuaSIsNDhdLFsicGVuaXRyYWNlIiwxNl0sWyJuYXRhaG51dGkgYmFydnkiLDQwXV19XTs8L3NjcmlwdD48c2NyaXB0PgooKCk9PnsKY29uc3QgJD0ocyk9PmRvY3VtZW50LnF1ZXJ5U2VsZWN0b3IocyksZm10PW49Pk51bWJlcihufHwwKS50b0xvY2FsZVN0cmluZygndWstVUEnLHttYXhpbXVtRnJhY3Rpb25EaWdpdHM6MX0pLGVzYz12PT5TdHJpbmcodj8/JycpLnJlcGxhY2UoL1smPD4iJ10vZyxjPT4oeycmJzonJmFtcDsnLCc8JzonJmx0OycsJz4nOicmZ3Q7JywnIic6JyZxdW90OycsIiciOicmIzM5Oyd9W2NdKSk7CmNvbnN0IGlzbz0oZCk9PmAke2QuZ2V0RnVsbFllYXIoKX0tJHtTdHJpbmcoZC5nZXRNb250aCgpKzEpLnBhZFN0YXJ0KDIsJzAnKX0tJHtTdHJpbmcoZC5nZXREYXRlKCkpLnBhZFN0YXJ0KDIsJzAnKX1gOwpjb25zdCBkYXRlPShzKT0+bmV3IERhdGUocysnVDEyOjAwOjAwJyk7Y29uc3QgYWRkPShzLG4pPT57bGV0IGQ9ZGF0ZShzKTtkLnNldERhdGUoZC5nZXREYXRlKCkrbik7cmV0dXJuIGlzbyhkKX07CmNvbnN0IHdvcmtlcnM9WyfQn9GA0LDRhtGW0LLQvdC40LogMScsJ9Cf0YDQsNGG0ZbQstC90LjQuiAyJywn0J/RgNCw0YbRltCy0L3QuNC6IDMnLCfQn9GA0LDRhtGW0LLQvdC40LogNCcsJ9Cf0YDQsNGG0ZbQstC90LjQuiA1Jywn0J/RgNCw0YbRltCy0L3QuNC6IDYnXTsKY29uc3QgUD1zdHJ1Y3R1cmVkQ2xvbmUoSU5JVElBTF9QUk9KRUNUUyk7bGV0IG1vbnRoPScyMDI2LTExJywgY2FwPTExLCBzdGFydD0nMjAyNi0xMS0xNicsIHNlbGVjdGVkPW51bGw7CmNvbnN0IHJvdXRlcz17J2stYic6bnVsbCwnay1mJzpudWxsLCdiLWYnOjIwfTsKY29uc3Qgc2hpZnRzPXt9O2NvbnN0IGtleT0odyxkKT0+YCR7d318JHtkfWA7Y29uc3QgdGFza0luZGV4PU9iamVjdC5mcm9tRW50cmllcyhQLm1hcChwPT5bcC5pZCxwLnRhc2tzXSkpOwpjb25zdCB3b3JrZGF5cz1bXTtmb3IobGV0IGQ9c3RhcnQsaT0wO2k8NjU7ZD1hZGQoZCwxKSl7bGV0IHdkPWRhdGUoZCkuZ2V0RGF5KCk7aWYod2QhPT0wJiZ3ZCE9PTYpe3dvcmtkYXlzLnB1c2goZCk7aSsrfX07CmNvbnN0IHNldD0odyxkLGVudHJpZXMpPT57aWYoZW50cmllcz8ubGVuZ3RoKXNoaWZ0c1trZXkodyxkKV09ZW50cmllcztlbHNlIGRlbGV0ZSBzaGlmdHNba2V5KHcsZCldfTsKY29uc3QgdGFza3NEb25lPXt9O2Z1bmN0aW9uIG5leHRKb2IocGlkKXtsZXQgam9icz10YXNrSW5kZXhbcGlkXSxpZHg9dGFza3NEb25lW3BpZF18fDA7aWYoaWR4Pj1qb2JzLmxlbmd0aClpZHg9am9icy5sZW5ndGgtMTtyZXR1cm4gam9ic1tpZHhdWzBdfTsKY29uc3Qgd29ya2VySG9tZT1bJ2snLCdrJywnYicsJ2InLCdmJywnZiddOwpmb3IobGV0IG49MDtuPHdvcmtkYXlzLmxlbmd0aDtuKyspewogY29uc3QgZGF5PXdvcmtkYXlzW25dO2ZvcihsZXQgdz0wO3c8d29ya2Vycy5sZW5ndGg7dysrKXsKICBjb25zdCBwPXdvcmtlckhvbWVbd107bGV0IHRhc2s9dGFza0luZGV4W3BdW01hdGgubWluKE1hdGguZmxvb3Iobi80KSx0YXNrSW5kZXhbcF0ubGVuZ3RoLTEpXVswXTsKICBzZXQodyxkYXksW3twLGg6OCx0YXNrfV0pOwogfQp9Ci8vIExvbmctZGF5IGV4YW1wbGVzOiAxMGggYW5kIDExaCwgaGlnaGxpZ2h0ZWQgYW1iZXI7IG5vdCBhdXRvbWF0aWNhbGx5IGxhd2Z1bC4Kc2V0KDAsJzIwMjYtMTEtMTgnLFt7cDonaycsaDoxMCx0YXNrOid2eXpkZW5pIHByaWNlayB2Y2V0bmUgbWF0ZXJpYWx1IHBsdXMgcHJlemRpdmthIGtvbG8gdHJ1YmVrJ31dKTsKc2V0KDIsJzIwMjYtMTEtMjAnLFt7cDonYicsaDoxMSx0YXNrOidzdGVya292YW5pIHpkaSd9XSk7Ci8vIERlbW8gc2hhcmVkLWRheTogM2ggYXBhcnRtZW50ICsgNGggZmFjYWRlOyB0aGUgcmVtYWluaW5nIHRpbWUgaXMgYXZhaWxhYmxlIGZvciBhbiBpbGx1c3RyYXRpdmUgMjAtbWludXRlIHRyYW5zZmVyLgpbJzIwMjYtMTEtMTknLCcyMDI2LTExLTI0JywnMjAyNi0xMi0wMiddLmZvckVhY2goZD0+ewogc2V0KDMsZCxbe3A6J2InLGg6Myx0YXNrOidzdGVya292YW5pIHpkaSd9LHtwOidmJyxoOjQsdGFzazoncGVuaXRyYWNlIGZhc2FkeSd9XSk7Cn0pOwovLyBBY3R1YWwgc291cmNlIHZhbHVlcyBhcmUgZGVzY3JpcHRpb25zOyB3b3JrLWhvdXIgZXN0aW1hdGVzIGFyZSBzY2VuYXJpbyBhc3N1bXB0aW9ucywgbm90IGV4dHJhY3RlZCBub3Jtcy4KY29uc3QgZ2V0UD1pZD0+UC5maW5kKHA9PnAuaWQ9PT1pZCk7Y29uc3QgcmtleT0oYSxiKT0+W2EsYl0uc29ydCgpLmpvaW4oJy0nKTsKZnVuY3Rpb24gY29tbXV0ZShlcyl7bGV0IHVuaXF1ZT1bLi4ubmV3IFNldChlcy5tYXAoZT0+ZS5wKSldO2xldCBtaW51dGVzPTAsdW5rbm93bj1bXTtmb3IobGV0IGk9MTtpPHVuaXF1ZS5sZW5ndGg7aSsrKXtsZXQgYT11bmlxdWVbaS0xXSxiPXVuaXF1ZVtpXSx2PXJvdXRlc1tya2V5KGEsYildO2lmKHY9PT1udWxsfHx2PT09dW5kZWZpbmVkfHx2PT09JycpdW5rbm93bi5wdXNoKGAke2dldFAoYSkubmFtZX0g4oaUICR7Z2V0UChiKS5uYW1lfWApO2Vsc2UgbWludXRlcys9TnVtYmVyKHYpfXJldHVybiB7bWludXRlcyx1bmtub3dufTt9CmZ1bmN0aW9uIGNoZWNrKGVzKXtsZXQgaG91cnM9ZXMucmVkdWNlKChhLGUpPT5hK051bWJlcihlLmh8fDApLDApLHJvdXRlPWNvbW11dGUoZXMpLHRvdGFsPWhvdXJzK3JvdXRlLm1pbnV0ZXMvNjA7cmV0dXJuIHtob3Vycyxyb3V0ZSx0b3RhbCxvdmVyOnRvdGFsPmNhcCsxZS04LGJhZDpyb3V0ZS51bmtub3duLmxlbmd0aD4wfTt9CmZ1bmN0aW9uIGFsbFN0YXRzKCl7bGV0IGJsb2Nrcz0wLG11bHQ9MCxvdmVyPTAsYmFkPTA7Zm9yKGNvbnN0IGVudHJpZXMgb2YgT2JqZWN0LnZhbHVlcyhzaGlmdHMpKXtpZihlbnRyaWVzLmxlbmd0aD4xKW11bHQrKztsZXQgYz1jaGVjayhlbnRyaWVzKTtpZihjLm92ZXIpb3ZlcisrO2lmKGMuYmFkKWJhZCsrO2Jsb2Nrcys9ZW50cmllcy5yZWR1Y2UoKHMseCk9PnMrTnVtYmVyKHguaCksMCl9cmV0dXJuIHtibG9ja3MsbXVsdCxvdmVyLGJhZH07fQpjb25zdCByZWxhdGl2ZT0oaWQpPT57bGV0IHA9Z2V0UChpZCk7cmV0dXJuIHAubmFtZX07CmZ1bmN0aW9uIGxlZ2VuZCgpe3JldHVybiBQLm1hcChwPT5gPHNwYW4+PGkgY2xhc3M9ImRvdCIgc3R5bGU9ImJhY2tncm91bmQ6JHtwLmNvbG9yfSI+PC9pPiR7ZXNjKHAubmFtZSl9PC9zcGFuPmApLmpvaW4oJycpfQpmdW5jdGlvbiBjYWxlbmRhcigpe2xldCB5cj1OdW1iZXIobW9udGguc2xpY2UoMCw0KSksbW89TnVtYmVyKG1vbnRoLnNsaWNlKDUpKS0xLGxhc3Q9bmV3IERhdGUoeXIsbW8rMSwwKS5nZXREYXRlKCk7bGV0IGg9YDxkaXYgY2xhc3M9InRvb2xiYXIiIHN0eWxlPSJqdXN0aWZ5LWNvbnRlbnQ6c3BhY2UtYmV0d2VlbjttYXJnaW4tYm90dG9tOjEycHgiPjxkaXY+PGgyPtCa0LDQu9C10L3QtNCw0YAgwrcgJHtuZXcgSW50bC5EYXRlVGltZUZvcm1hdCgndWstVUEnLHttb250aDonbG9uZycseWVhcjonbnVtZXJpYyd9KS5mb3JtYXQobmV3IERhdGUoeXIsbW8sMSkpfTwvaDI+PGRpdiBjbGFzcz0ibXV0ZWQiPtCd0LDRgtC40YHQvdC4INC90LAg0LrQu9GW0YLQuNC90LrRgywg0YnQvtCxINC/0YDQuNC30L3QsNGH0LjRgtC4INC00LLRliBTVEFWQlkg0LIg0L7QtNC40L0g0LTQtdC90Yw8L2Rpdj48L2Rpdj48ZGl2IGNsYXNzPSJ0b29sYmFyIj48YnV0dG9uIGNsYXNzPSJidG4gc20iIGRhdGEtbmF2PSItMSI+4oaQPC9idXR0b24+PGJ1dHRvbiBjbGFzcz0iYnRuIHNtIiBkYXRhLW5hdj0iMCI+0JvQuNGB0YLQvtC/0LDQtCAyMDI2PC9idXR0b24+PGJ1dHRvbiBjbGFzcz0iYnRuIHNtIiBkYXRhLW5hdj0iMSI+4oaSPC9idXR0b24+PC9kaXY+PC9kaXY+PGRpdiBjbGFzcz0ibGVnZW5kIj4ke2xlZ2VuZCgpfTwvZGl2PjxkaXYgY2xhc3M9InNjcm9sbCI+PHRhYmxlIGNsYXNzPSJjYWxlbmRhciI+PHRoZWFkPjx0cj48dGggY2xhc3M9InBlcnNvbiI+0J/RgNCw0YbRltCy0L3QuNC6PC90aD5gOwpjb25zdCB3ZHM9WyfQndC0Jywn0J/QvScsJ9CS0YInLCfQodGAJywn0KfRgicsJ9Cf0YInLCfQodCxJ107Zm9yKGxldCBkPTE7ZDw9bGFzdDtkKyspe2xldCBkdD1uZXcgRGF0ZSh5cixtbyxkKSx3ZWVrZW5kPVswLDZdLmluY2x1ZGVzKGR0LmdldERheSgpKTtoKz1gPHRoIGNsYXNzPSJkYXkgJHt3ZWVrZW5kPyd3ZWVrZW5kJzonJ30iPiR7ZH08YnI+PHNtYWxsPiR7d2RzW2R0LmdldERheSgpXX08L3NtYWxsPjwvdGg+YH1oKz0nPHRoIGNsYXNzPSJ0b3RhbCI+zqMg0LPQvtC0PC90aD48L3RyPjwvdGhlYWQ+PHRib2R5Pic7CndvcmtlcnMuZm9yRWFjaCgodyx3aSk9PntoKz1gPHRyPjx0aCBjbGFzcz0icGVyc29uIj4ke2VzYyh3KX08YnI+PHNtYWxsIGNsYXNzPSJtdXRlZCI+JHtlc2MoZ2V0UCh3b3JrZXJIb21lW3dpXSkubmFtZSl9PC9zbWFsbD48L3RoPmA7bGV0IHRvdGFsPTA7CmZvcihsZXQgZD0xO2Q8PWxhc3Q7ZCsrKXtsZXQgZGF5PWlzbyhuZXcgRGF0ZSh5cixtbyxkKSksZXM9c2hpZnRzW2tleSh3aSxkYXkpXXx8W10sYz1jaGVjayhlcyksd2Vla2VuZD1bMCw2XS5pbmNsdWRlcyhkYXRlKGRheSkuZ2V0RGF5KCkpO3RvdGFsKz1jLmhvdXJzO2grPWA8dGQgdGFiaW5kZXg9IjAiIHJvbGU9ImJ1dHRvbiIgYXJpYS1sYWJlbD0iJHtlc2Modyl9ICR7ZGF5fTogJHtlcy5tYXAoZT0+Z2V0UChlLnApLm5hbWUrJyAnK2UuaCsnINCz0L7QtCcpLmpvaW4oJywgJyl8fCfQvdC1INC/0YDQuNC30L3QsNGH0LXQvdC+J30iIGRhdGEtY2VsbD0iJHt3aX18JHtkYXl9IiBjbGFzcz0iJHt3ZWVrZW5kPyd3ZWVrZW5kJzonJ30gJHtjLm92ZXI/J292ZXInOicnfSAke2MuaG91cnM+OD8nbG9uZ3NoaWZ0JzonJ30gJHtjLmJhZD8nYmFkcm91dGUnOicnfSIgdGl0bGU9IiR7ZXNjKGVzLm1hcChlPT5nZXRQKGUucCkubmFtZSsnOiAnK2UuaCsnINCz0L7QtCDCtyAnK2UudGFzaykuam9pbignXG4nKSl9Ij5gO2lmKGVzLmxlbmd0aCl7aCs9ZXMubWFwKGU9PmA8c3BhbiBjbGFzcz0ic2hpZnQiIHN0eWxlPSJiYWNrZ3JvdW5kOiR7Z2V0UChlLnApLmNvbG9yfSIgdGl0bGU9IiR7ZXNjKGdldFAoZS5wKS5uYW1lKyc6ICcrZS50YXNrKX0iPiR7Zm10KGUuaCl9PHNtYWxsPtCzPC9zbWFsbD48L3NwYW4+YCkuam9pbignJyk7aWYoZXMubGVuZ3RoPjEpaCs9YDxkaXYgY2xhc3M9InRyYXZlbCI+JHtjLmJhZD8nPyDRhdCyINC/0LXRgNC10ZfQt9C0JzpjLnJvdXRlLm1pbnV0ZXMrJyDRhdCyINC/0LXRgNC10ZfQt9C0J308L2Rpdj5gO2lmKGMuaG91cnM+OCloKz1gPGRpdiBjbGFzcz0ibG9uZy1sYWJlbCI+JHtmbXQoYy5ob3Vycyl90LMgwrcg0L/QvtC90LDQtCA40LM8L2Rpdj5gfWVsc2UgaCs9JzxzcGFuIGNsYXNzPSJlbXB0eSI+wrc8L3NwYW4+JztoKz0nPC90ZD4nfWgrPWA8dGQgc3R5bGU9ImJhY2tncm91bmQ6I2VkZjNlZDtmb250LXdlaWdodDo3NTAiPiR7Zm10KHRvdGFsKX08L3RkPjwvdHI+YH0pO3JldHVybiBoKyc8L3Rib2R5PjwvdGFibGU+PC9kaXY+PGRpdiBjbGFzcz0iZm9vdGVyIj7QodGD0LHQvtGC0LAg0Lkg0L3QtdC00ZbQu9GPINC90LUg0LfQsNC/0L7QstC90Y7RjtGC0YzRgdGPINCw0LLRgtC+0LzQsNGC0LjRh9C90L4uINCg0L7Qt9Cx0LjQstC60LAg0LPQvtC00LjQvSDQvNGW0LYg0L7QseKAmdGU0LrRgtCw0LzQuCDigJQg0LTQtdC80L7QvdGB0YLRgNCw0YbRltC50L3QsDsg0L3QsNGC0LjRgdC60LDQvdC90Y8g0L3QsCDQutC70ZbRgtC40L3QutGDINC00L7Qt9Cy0L7Qu9GP0ZQg0LfQvNGW0L3QuNGC0Lgg0ZfRly48L2Rpdj4nfQpmdW5jdGlvbiBhZGRyZXNzZXMoKXtyZXR1cm4gYDxoMj7QkNC00YDQtdGB0Lgg0YLQsCDQtNC+0YbRltC70YzQvdGW0YHRgtGMINC/0LXRgNC10ZfQt9C00YM8L2gyPjxkaXYgY2xhc3M9Im5vdGljZSI+0KLQvtGH0L3RliDQsNC00YDQtdGB0Lgg0LLRltC00YHRg9GC0L3RliDQsiDQutC+0YjRgtC+0YDQuNGB0LDRhS4g0JLQstC10LTRltGC0Ywg0LDQtNGA0LXRgdC4INGC0LAg0L/QtdGA0LXQstGW0YDQtdC90LjQuSDRh9Cw0YEg0L/QtdGA0LXRl9C30LTRgy4g0J/RgNC10LIn0Y4g0L3QtSDQstC40LrQu9C40LrQsNGUINC60LDRgNGC0Lgg0Lkg0L3QtSDQstC40LPQsNC00YPRlCDQstGW0LTRgdGC0LDQvdGWLjwvZGl2PjxkaXYgc3R5bGU9Im1hcmdpbi10b3A6MTNweCI+JHtQLm1hcChwPT5gPGxhYmVsIGNsYXNzPSJmaWVsZCI+PGkgY2xhc3M9ImRvdCIgc3R5bGU9ImJhY2tncm91bmQ6JHtwLmNvbG9yfSI+PC9pPiR7ZXNjKHAubmFtZSl9IMK3INCw0LTRgNC10YHQsDxpbnB1dCBkYXRhLWFkZHJlc3M9IiR7cC5pZH0iIHR5cGU9InRleHQiIHBsYWNlaG9sZGVyPSLQktGD0LvQuNGG0Y8sIOKEliwg0LzRltGB0YLQviwgQ1oiIHZhbHVlPSIke2VzYyhwLmFkZHIpfSI+PC9sYWJlbD48bGFiZWwgY2xhc3M9ImZpZWxkIj7QlNC10LTQu9Cw0LnQvSDCtyAke2VzYyhwLm5hbWUpfTxpbnB1dCB0eXBlPSJkYXRlIiBkYXRhLWRlYWRsaW5lPSIke3AuaWR9IiB2YWx1ZT0iJHtwLmRlYWRsaW5lfSI+PC9sYWJlbD5gKS5qb2luKCcnKX08L2Rpdj48aDI+0KfQsNGBINC/0LXRgNC10ZfQt9C00YMg0LzRltC2IFNUQVZCWTwvaDI+PGRpdiBjbGFzcz0icGFpciI+JHtbWydrJywnYiddLFsnaycsJ2YnXSxbJ2InLCdmJ11dLm1hcCgoW2EsYl0pPT57bGV0IGs9cmtleShhLGIpLHY9cm91dGVzW2tdO3JldHVybiBgPGxhYmVsIGNsYXNzPSJmaWVsZCI+JHtlc2MoZ2V0UChhKS5uYW1lKX0g4oaUICR7ZXNjKGdldFAoYikubmFtZSl9PGlucHV0IHR5cGU9Im51bWJlciIgbWluPSIwIiBtYXg9IjUwMCIgc3RlcD0iMSIgZGF0YS1yb3V0ZT0iJHtrfSIgdmFsdWU9IiR7dj8/Jyd9IiBwbGFjZWhvbGRlcj0i0J3QtdCy0ZbQtNC+0LzQviI+PHNtYWxsPtCl0LLQuNC70LjQvdC4OyDQt9Cw0LvQuNGI0YLQtSDQv9C+0YDQvtC20L3RltC8LCDRj9C60YnQviDQvNCw0YDRiNGA0YPRgiDQvdC1INC/0LXRgNC10LLRltGA0LXQvdC+PC9zbWFsbD48L2xhYmVsPmB9KS5qb2luKCcnKX08L2Rpdj48cCBjbGFzcz0iZm9vdG5vdGUiPjIwINGF0LIg0LzRltC2INC00LLQvtC80LAgxIxha292aWNlIOKAlCDQu9C40YjQtSDQtNC10LzQvtC90YHRgtGA0LDRhtGW0LnQvdC1INC/0YDQuNC/0YPRidC10L3QvdGPOyDRhtC1INC90LUg0YDQtdCw0LvRjNC90LjQuSDQvNCw0YDRiNGA0YPRgi4g0J/QvtC60Lgg0YfQsNGBINC90LXQstGW0LTQvtC80LjQuSwg0L/QvtGU0LTQvdCw0L3QvdGPINC00LLQvtGFINC+0LEn0ZTQutGC0ZbQsiDQv9C+0LfQvdCw0YfQsNGU0YLRjNGB0Y8g0YDQuNC30LjQutC+0LwuPC9wPjxsYWJlbCBjbGFzcz0iZmllbGQiPtCf0LvQsNC90L7QstC40Lkg0LzQsNC60YHQuNC80YPQvCDQt9Cw0LnQvdGP0YLQvtGB0YLRliwg0LPQvtC0L9C00LXQvdGMPGlucHV0IGlkPSJjYXAiIHR5cGU9Im51bWJlciIgbWluPSIxIiBtYXg9IjEyIiBzdGVwPSIwLjUiIHZhbHVlPSIke2NhcH0iPjwvbGFiZWw+PGJ1dHRvbiBjbGFzcz0iYnRuIiBpZD0icmVwbGFuIj7QktCG0JTQndCe0JLQmNCi0Jgg0J/QoNCY0JrQm9CQ0JQgMyArIDQg0JPQntCUPC9idXR0b24+YH0KZnVuY3Rpb24gcmlza3MoKXtsZXQgd2FybmluZ3M9W107Zm9yKGxldCBbayxlc10gb2YgT2JqZWN0LmVudHJpZXMoc2hpZnRzKSl7aWYoIWsuaW5jbHVkZXMobW9udGgpKWNvbnRpbnVlO2xldCBbdyxkXT1rLnNwbGl0KCd8JyksYz1jaGVjayhlcyk7aWYoYy5iYWR8fGMub3Zlcil3YXJuaW5ncy5wdXNoKHt3LGQsZXMsY30pfQpyZXR1cm4gYDxoMj7QmtC+0L3RhNC70ZbQutGC0Lgg0Lkg0LTQtdC00LvQsNC50L3QuDwvaDI+PGRpdiBjbGFzcz0iZm9vdG5vdGUiPtCjINC80ZbRgdGP0YfQvdC+0LzRgyDQs9GA0LDRhNGW0LrRgzogJHt3YXJuaW5ncy5sZW5ndGh9INC00L3RltCyINGW0Lcg0L/QtdGA0LXQstCw0L3RgtCw0LbQtdC90L3Rj9C8INCw0LHQviDQvdC10LLRltC00L7QvNC+0Y4g0LTQvtGA0L7Qs9C+0Y4uPC9kaXY+PHVsIGNsYXNzPSJhbGVydGxpc3QiPiR7d2FybmluZ3Muc2xpY2UoMCwxMCkubWFwKHg9PmA8bGk+PGI+JHtlc2Mod29ya2Vyc1tOdW1iZXIoeC53KV0pfSDCtyAke3guZH08L2I+PGJyPiR7eC5jLmJhZD8n0J3QtdCy0ZbQtNC+0LzQuNC5INGH0LDRgSDQv9C10YDQtdGX0LfQtNGDLiAnOicnfSR7eC5jLm92ZXI/YNCX0LDQudC90Y/RgtGW0YHRgtGMICR7Zm10KHguYy50b3RhbCl9INCz0L7QtCDQv9C10YDQtdCy0LjRidGD0ZQg0LvRltC80ZbRgiAke2NhcH0g0LPQvtC0LiBgOicnfTxidXR0b24gY2xhc3M9ImJ0biBzbSIgZGF0YS1jZWxsPSIke3gud318JHt4LmR9Ij7QktCY0J/QoNCQ0JLQmNCi0Jg8L2J1dHRvbj48L2xpPmApLmpvaW4oJycpfHwnPGxpIGNsYXNzPSJvayI+0JrQvtC90YTQu9GW0LrRgtGW0LIg0LfQsCDQstC90LXRgdC10L3QuNC80Lgg0LTQsNC90LjQvNC4INC90LUg0LfQvdCw0LnQtNC10L3Qvi48L2xpPid9PC91bD5gfQpmdW5jdGlvbiB3b3JrbG9hZCgpe3JldHVybiBgPGgyPtCg0L7QsdC+0YLQuCDQuSDQvtGG0ZbQvdC+0YfQvdCwINGC0YDRg9C00L7QvNGW0YHRgtC60ZbRgdGC0Yw8L2gyPjxkaXYgY2xhc3M9ImZvb3Rub3RlIj7QndCw0LfQstC4INC3IEV4Y2VsOyDQu9GO0LTQuNC90L4t0LPQvtC00LjQvdC4IOKAlCDRgdGG0LXQvdCw0YDQvdCwINC+0YbRltC90LrQsCDQtNC70Y8g0LTQtdC80L7QvdGB0YLRgNCw0YbRltGXLCDQvdC1INCx0YPQtNGW0LLQtdC70YzQvdCwINC90L7RgNC80LAuINCg0ZbQt9C90ZYg0YHQv9C10YbRltCw0LvRjNC90L7RgdGC0ZYg0YLQsCDQt9Cw0LvQtdC20L3QvtGB0YLRliDRidC1INC90LUg0L/RltC00YLQstC10YDQtNC20LXQvdGWLjwvZGl2PjxkaXYgY2xhc3M9InRhc2tsaXN0Ij4ke1AubWFwKHA9PmA8ZGl2IGNsYXNzPSJ0YXNrcm93Ij48ZGl2IGNsYXNzPSJyb3ciPjxzdHJvbmcgc3R5bGU9ImNvbG9yOiR7cC5jb2xvcn0iPiR7ZXNjKHAubmFtZSl9PC9zdHJvbmc+PGI+JHtwLnRhc2tzLnJlZHVjZSgoYSx0KT0+YSt0WzFdLDApfSDQu9GO0LQuLdCz0L7QtCo8L2I+PC9kaXY+PGRpdiBjbGFzcz0iZm9vdG5vdGUiPiR7cC50YXNrcy5sZW5ndGh9INGA0L7QsdGW0YIgwrcg0LTQtdC00LvQsNC50L0gJHtwLmRlYWRsaW5lfTwvZGl2PjxkaXYgY2xhc3M9ImJhciI+PGRpdiBjbGFzcz0iZmlsbCIgc3R5bGU9IndpZHRoOiR7TWF0aC5taW4oMTAwLHAudGFza3MucmVkdWNlKChhLHQpPT5hK3RbMV0sMCkvNTUwKjEwMCl9JSI+PC9kaXY+PC9kaXY+PC9kaXY+YCkuam9pbignJyl9PC9kaXY+PHAgY2xhc3M9ImZvb3Rub3RlIj7QptGPINGB0YPQvNCwINC+0L/QuNGB0YPRlCDQv9C+0YLRgNC10LHRgyDQsiDQu9GO0LQuLdCz0L7QtNC40L3QsNGFLCDQsCDQvdC1INCw0LLRgtC+0LzQsNGC0LjRh9C90L4g0L/RltC00YLQstC10YDQtNC20YPRlCwg0YnQviDQstGB0ZYg0YDQvtCx0L7RgtC4INC30LDQstC10YDRiNCw0YLRjNGB0Y8g0LTQviDQtNC10LTQu9Cw0LnQvdGDLjwvcD5gfQpmdW5jdGlvbiB2aWV3KCl7bGV0IHM9YWxsU3RhdHMoKTskKCcjYXBwJykuaW5uZXJIVE1MPWA8ZGl2IGNsYXNzPSJjYXJkcyI+PGRpdiBjbGFzcz0ia3BpIj48c3BhbiBjbGFzcz0ibXV0ZWQiPlNUQVZCWTwvc3Bhbj48c3Ryb25nPjM8L3N0cm9uZz48L2Rpdj48ZGl2IGNsYXNzPSJrcGkiPjxzcGFuIGNsYXNzPSJtdXRlZCI+0J/RgNCw0YbRltCy0L3QuNC60Lg8L3NwYW4+PHN0cm9uZz42PC9zdHJvbmc+PC9kaXY+PGRpdiBjbGFzcz0ia3BpIj48c3BhbiBjbGFzcz0ibXV0ZWQiPtCU0L3RltCyINGW0Lcg0LTQstC+0LzQsCBTVEFWQlk8L3NwYW4+PHN0cm9uZz4ke3MubXVsdH08L3N0cm9uZz48L2Rpdj48ZGl2IGNsYXNzPSJrcGkiPjxzcGFuIGNsYXNzPSJtdXRlZCI+0J/QtdGA0LXQstC40YnQtdC90L3RjyAvINC90LXQstGW0LTQvtC80LjQuSDQv9C10YDQtdGX0LfQtCo8L3NwYW4+PHN0cm9uZz4ke3Mub3ZlcitzLmJhZH08L3N0cm9uZz48L2Rpdj48L2Rpdj48ZGl2IGNsYXNzPSJsYXlvdXQiPjxkaXY+PHNlY3Rpb24gY2xhc3M9ImJveCI+JHtjYWxlbmRhcigpfTwvc2VjdGlvbj48c2VjdGlvbiBjbGFzcz0iYm94Ij4ke3dvcmtsb2FkKCl9PC9zZWN0aW9uPjwvZGl2Pjxhc2lkZT48c2VjdGlvbiBjbGFzcz0iYm94Ij4ke2FkZHJlc3NlcygpfTwvc2VjdGlvbj48c2VjdGlvbiBjbGFzcz0iYm94Ij4ke3Jpc2tzKCl9PC9zZWN0aW9uPjwvYXNpZGU+PC9kaXY+PGRpdiBjbGFzcz0iZm9vdG5vdGUiPiog0JrRltC70YzQutGW0YHRgtGMINGW0L3RhtC40LTQtdC90YLRltCyINC80L7QttC1INCy0YDQsNGF0L7QstGD0LLQsNGC0Lgg0L7QtNC40L0g0LTQtdC90Ywg0LTQstGW0YfRliwg0Y/QutGJ0L4g0L7QtNC90L7Rh9Cw0YHQvdC+INGUINC/0LXRgNC10LLQsNC90YLQsNC20LXQvdC90Y8g0Lkg0L3QtdCy0ZbQtNC+0LzQuNC5INC80LDRgNGI0YDRg9GCLiDQlNC10LzQvtC90YHRgtGA0LDRhtGW0LnQvdC40Lkg0L/Qu9Cw0L0g4oCUINC90LUg0LPQvtGC0L7QstC40Lkg0L3QsNGA0Y/QtCDQsNCx0L4g0L/RltC00YLQstC10YDQtNC20LXQvdC40Lkg0YLQsNCx0LXQu9GMLiDQl9C80ZbQvdC4INGW0YHQvdGD0Y7RgtGMINC70LjRiNC1INC90LAg0YbRltC5INGB0YLQvtGA0ZbQvdGG0ZYuPC9kaXY+PGRpdiBpZD0ibW9kYWxyb290Ij48L2Rpdj5gO2JpbmQoKTt9CmZ1bmN0aW9uIGJpbmQoKXtkb2N1bWVudC5xdWVyeVNlbGVjdG9yQWxsKCdbZGF0YS1uYXZdJykuZm9yRWFjaChiPT5iLm9uY2xpY2s9KCk9PntsZXQgbj1OdW1iZXIoYi5kYXRhc2V0Lm5hdik7aWYoIW4pbW9udGg9JzIwMjYtMTEnO2Vsc2V7bGV0IFt5LG1dPW1vbnRoLnNwbGl0KCctJykubWFwKE51bWJlcik7bGV0IGQ9bmV3IERhdGUoeSxtLTErbiwxKTttb250aD1gJHtkLmdldEZ1bGxZZWFyKCl9LSR7U3RyaW5nKGQuZ2V0TW9udGgoKSsxKS5wYWRTdGFydCgyLCcwJyl9YH12aWV3KCl9KTtkb2N1bWVudC5xdWVyeVNlbGVjdG9yQWxsKCdbZGF0YS1jZWxsXScpLmZvckVhY2goZT0+e2Uub25jbGljaz0oKT0+bW9kYWwoZS5kYXRhc2V0LmNlbGwpO2Uub25rZXlkb3duPWV2PT57aWYoZXYua2V5PT09J0VudGVyJ3x8ZXYua2V5PT09JyAnKXtldi5wcmV2ZW50RGVmYXVsdCgpO21vZGFsKGUuZGF0YXNldC5jZWxsKX19fSk7ZG9jdW1lbnQucXVlcnlTZWxlY3RvckFsbCgnW2RhdGEtYWRkcmVzc10nKS5mb3JFYWNoKGU9PmUub25jaGFuZ2U9KCk9PntnZXRQKGUuZGF0YXNldC5hZGRyZXNzKS5hZGRyPWUudmFsdWU7dmlldygpfSk7ZG9jdW1lbnQucXVlcnlTZWxlY3RvckFsbCgnW2RhdGEtZGVhZGxpbmVdJykuZm9yRWFjaChlPT5lLm9uY2hhbmdlPSgpPT57Z2V0UChlLmRhdGFzZXQuZGVhZGxpbmUpLmRlYWRsaW5lPWUudmFsdWU7dmlldygpfSk7ZG9jdW1lbnQucXVlcnlTZWxlY3RvckFsbCgnW2RhdGEtcm91dGVdJykuZm9yRWFjaChlPT5lLm9uY2hhbmdlPSgpPT57cm91dGVzW2UuZGF0YXNldC5yb3V0ZV09ZS52YWx1ZT09PScnP251bGw6TWF0aC5tYXgoMCxOdW1iZXIoZS52YWx1ZSkpO3ZpZXcoKX0pOyQoJyNjYXAnKS5vbmNoYW5nZT1lPT57Y2FwPU1hdGgubWF4KDEsTWF0aC5taW4oMTIsTnVtYmVyKGUudGFyZ2V0LnZhbHVlKXx8OCkpO3ZpZXcoKX07JCgnI3JlcGxhbicpLm9uY2xpY2s9KCk9PntbJzIwMjYtMTEtMTknLCcyMDI2LTExLTI0JywnMjAyNi0xMi0wMiddLmZvckVhY2goZD0+c2V0KDMsZCxbe3A6J2InLGg6Myx0YXNrOidzdGVya292YW5pIHpkaSd9LHtwOidmJyxoOjQsdGFzazoncGVuaXRyYWNlIGZhc2FkeSd9XSkpO21vbnRoPScyMDI2LTExJzt2aWV3KCl9fQpmdW5jdGlvbiBtb2RhbChpbmZvKXtsZXQgW3dpLGRheV09aW5mby5zcGxpdCgnfCcpLGVzPShzaGlmdHNbaW5mb118fFtdKS5tYXAoeD0+KHsuLi54fSkpO2xldCBjPWNoZWNrKGVzKTskKCcjbW9kYWxyb290JykuaW5uZXJIVE1MPWA8ZGl2IGNsYXNzPSJtb2RhbC1vdmVybGF5Ij48ZGl2IGNsYXNzPSJtb2RhbCI+PGRpdiBjbGFzcz0ibW9kYWwtaGVhZCI+PGRpdj48ZGl2IGNsYXNzPSJleWVicm93Ij7QlNCV0J3QndCQINCX0JzQhtCd0JAgwrcgJHtkYXl9PC9kaXY+PGgyPiR7ZXNjKHdvcmtlcnNbTnVtYmVyKHdpKV0pfTwvaDI+PC9kaXY+PGJ1dHRvbiBjbGFzcz0iYnRuIHNtIiBpZD0iY2xvc2UiPuKclTwvYnV0dG9uPjwvZGl2PjxkaXYgY2xhc3M9ImZvb3Rub3RlIj7QlNC+0LTQsNC50YLQtSDQtNC10LrRltC70YzQutCwIFNUQVZCWSDQt9CwINC+0LTQuNC9INC00LXQvdGMINGWINCz0L7QtNC40L3QuCDQvdCwINC60L7QttC90ZbQuS4g0J/QtdGA0LXRl9C30LQg0LLRgNCw0YXQvtCy0YPRlNGC0YzRgdGPINC+0LrRgNC10LzQvi48L2Rpdj48ZGl2IGlkPSJtb2RhbGVudHJpZXMiPjwvZGl2PjxidXR0b24gY2xhc3M9ImJ0biBzbSIgaWQ9InBsdXMiPisg0KnQlSDQntCU0J3QkCBTVEFWQkE8L2J1dHRvbj48ZGl2IGlkPSJtb2RhbHN0YXR1cyIgY2xhc3M9InRvdGFscyI+PC9kaXY+PGRpdiBjbGFzcz0idG9vbGJhciIgc3R5bGU9Imp1c3RpZnktY29udGVudDpmbGV4LWVuZCI+PGJ1dHRvbiBjbGFzcz0iYnRuIiBpZD0iY2FuY2VsIj7QodCa0JDQodCj0JLQkNCi0Jg8L2J1dHRvbj48YnV0dG9uIGNsYXNzPSJidG4gcHJpbWFyeSIgaWQ9InNhdmUiPtCX0JHQldCg0JXQk9Ci0Jgg0JfQnNCG0J3QozwvYnV0dG9uPjwvZGl2PjwvZGl2PjwvZGl2PmA7CmNvbnN0IGV3cmFwPSQoJyNtb2RhbGVudHJpZXMnKTtmdW5jdGlvbiBkcmF3KCl7ZXdyYXAuaW5uZXJIVE1MPWVzLm1hcCgoeCxpKT0+YDxkaXYgY2xhc3M9ImVudHJ5Ij48ZGl2PjxsYWJlbCBjbGFzcz0iZmllbGQiPlNUQVZCQTxzZWxlY3QgZGF0YS1wPSIke2l9Ij4ke1AubWFwKHA9PmA8b3B0aW9uIHZhbHVlPSIke3AuaWR9IiAke3AuaWQ9PT14LnA/J3NlbGVjdGVkJzonJ30+JHtlc2MocC5uYW1lKX08L29wdGlvbj5gKS5qb2luKCcnKX08L3NlbGVjdD48L2xhYmVsPjxsYWJlbCBjbGFzcz0iZmllbGQiPtCg0L7QsdC+0YLQsDxzZWxlY3QgZGF0YS10YXNrPSIke2l9Ij4ke2dldFAoeC5wKS50YXNrcy5tYXAodD0+YDxvcHRpb24gJHt0WzBdPT09eC50YXNrPydzZWxlY3RlZCc6Jyd9PiR7ZXNjKHRbMF0pfTwvb3B0aW9uPmApLmpvaW4oJycpfTwvc2VsZWN0PjwvbGFiZWw+PC9kaXY+PGxhYmVsIGNsYXNzPSJmaWVsZCI+0JPQvtC00LjQvdC4PGlucHV0IHR5cGU9Im51bWJlciIgbWluPSIwLjUiIG1heD0iMTIiIHN0ZXA9IjAuNSIgZGF0YS1oPSIke2l9IiB2YWx1ZT0iJHt4Lmh9Ij48L2xhYmVsPjxidXR0b24gdHlwZT0iYnV0dG9uIiBjbGFzcz0iYnRuIHNtIiBkYXRhLXJlbW92ZT0iJHtpfSI+w5c8L2J1dHRvbj48L2Rpdj5gKS5qb2luKCcnKTtld3JhcC5xdWVyeVNlbGVjdG9yQWxsKCdbZGF0YS1wXScpLmZvckVhY2goZWw9PmVsLm9uY2hhbmdlPSgpPT57ZXNbTnVtYmVyKGVsLmRhdGFzZXQucCldLnA9ZWwudmFsdWU7ZXNbTnVtYmVyKGVsLmRhdGFzZXQucCldLnRhc2s9bmV4dEpvYihlbC52YWx1ZSk7ZHJhdygpfSk7ZXdyYXAucXVlcnlTZWxlY3RvckFsbCgnW2RhdGEtdGFza10nKS5mb3JFYWNoKGVsPT5lbC5vbmNoYW5nZT0oKT0+e2VzW051bWJlcihlbC5kYXRhc2V0LnRhc2spXS50YXNrPWVsLnZhbHVlO2NhbGMoKX0pO2V3cmFwLnF1ZXJ5U2VsZWN0b3JBbGwoJ1tkYXRhLWhdJykuZm9yRWFjaChlbD0+ZWwub25pbnB1dD0oKT0+e2VzW051bWJlcihlbC5kYXRhc2V0LmgpXS5oPU1hdGgubWF4KDAsTnVtYmVyKGVsLnZhbHVlKXx8MCk7Y2FsYygpfSk7ZXdyYXAucXVlcnlTZWxlY3RvckFsbCgnW2RhdGEtcmVtb3ZlXScpLmZvckVhY2goZWw9PmVsLm9uY2xpY2s9KCk9Pntlcy5zcGxpY2UoTnVtYmVyKGVsLmRhdGFzZXQucmVtb3ZlKSwxKTtkcmF3KCl9KTtjYWxjKCl9CmZ1bmN0aW9uIGNhbGMoKXtjPWNoZWNrKGVzKTtsZXQgbm90ZT1jLmJhZD9gPGRpdiBjbGFzcz0iZXJyb3IiPtCc0LDRgNGI0YDRg9GCINC90LUg0LfQsNC00LDQvdC+OiAke2VzYyhjLnJvdXRlLnVua25vd24uam9pbignOyAnKSl9LiDQlNC70Y8g0LTQstC+0YUg0L7QsSfRlNC60YLRltCyINC/0L7RgtGA0ZbQsdC10L0g0L/QtdGA0LXQstGW0YDQtdC90LjQuSDRh9Cw0YEg0L/QtdGA0LXRl9C30LTRgy48L2Rpdj5gOmMucm91dGUubWludXRlcz40NT8nPGRpdiBjbGFzcz0iZXJyb3IiPtCf0LXRgNC10ZfQt9C0INC/0L7QvdCw0LQgNDUg0YXQsjog0L/Qu9Cw0L0g0L/QvtC30L3QsNGH0LXQvdC+INGP0Log0L3QtdC00L7RhtGW0LvRjNC90LjQuSDQtNC70Y8g0LDQstGC0L7QvNCw0YLQuNGH0L3QvtCz0L4g0L/RgNC40LfQvdCw0YfQtdC90L3Rjy48L2Rpdj4nOicnOyQoJyNtb2RhbHN0YXR1cycpLmlubmVySFRNTD1g0KDQvtCx0L7RgtCwOiA8Yj4ke2ZtdChjLmhvdXJzKX0g0LPQvtC0PC9iPiDCtyDQtNC+0YDQvtCz0LA6IDxiPiR7Yy5iYWQ/J9C90LXQstGW0LTQvtC80L4nOmZtdChjLnJvdXRlLm1pbnV0ZXMpKycg0YXQsid9PC9iPiDCtyDQt9Cw0LnQvdGP0YLRltGB0YLRjDogPGI+JHtjLmJhZD8n0L3QtSDQstC40LfQvdCw0YfQtdC90LAnOmZtdChjLnRvdGFsKSsnINCz0L7QtCd9PC9iPiAvICR7Y2FwfSDQs9C+0LQgJHtjLm92ZXI/JzxkaXYgY2xhc3M9ImVycm9yIj7Qn9C10YDQtdCy0LjRidC10L3QvdGPINC00LXQvdC90L7Qs9C+INC70ZbQvNGW0YLRgzwvZGl2Pic6Jyd9JHtub3RlfWA7JCgnI3NhdmUnKS5kaXNhYmxlZD1jLmJhZHx8Yy5vdmVyfHxjLnJvdXRlLm1pbnV0ZXM+NDU7JCgnI3NhdmUnKS5zdHlsZS5vcGFjaXR5PSQoJyNzYXZlJykuZGlzYWJsZWQ/Jy40NSc6JzEnfQokKCcjY2xvc2UnKS5vbmNsaWNrPSQoJyNjYW5jZWwnKS5vbmNsaWNrPSgpPT4kKCcjbW9kYWxyb290JykuaW5uZXJIVE1MPScnOyQoJyNwbHVzJykub25jbGljaz0oKT0+e2VzLnB1c2goe3A6J2InLGg6Mix0YXNrOm5leHRKb2IoJ2InKX0pO2RyYXcoKX07JCgnI3NhdmUnKS5vbmNsaWNrPSgpPT57aWYoYy5iYWR8fGMub3Zlcnx8Yy5yb3V0ZS5taW51dGVzPjQ1KXJldHVybjtzZXQod2ksZGF5LGVzLmZpbHRlcih4PT54Lmg+MCkpO3ZpZXcoKX07ZHJhdygpO30KCi8vIFNpbXVsYXRpb24gc3RhdGUgYmVsb25ncyB0byB0aGlzIHNpbmdsZSBwcmV2aWV3LCBub3QgdG8gcmVhbCBUZWxlZ3JhbSBvciBTdXBhYmFzZS4KbGV0IG1vZGU9J2NhbGVuZGFyJywgc2ltRGF0ZT0nMjAyNi0xMS0xOScsIHNpbVRpbWU9JzA5OjIwJywgc2ltV29ya2VyPTM7CmNvbnN0IGF0dGVuZGFuY2U9e307CmZ1bmN0aW9uIHN0YXR1c09mKHcsZCl7CiBjb25zdCBlbnRyaWVzPXNoaWZ0c1trZXkodyxkKV18fFtdOwogaWYoIWVudHJpZXMubGVuZ3RoKXJldHVybiB7a2luZDonbm9uZScsbGFiZWw6J9Cd0LUg0L/RgNC40LfQvdCw0YfQtdC90L4nfTsKIGNvbnN0IGE9YXR0ZW5kYW5jZVtrZXkodyxkKV07CiBpZihhPy5lbmQpcmV0dXJuIHtraW5kOidkb25lJyxsYWJlbDon0JfQsNCy0LXRgNGI0LXQvdC+J307CiBpZihhPy5zdGFydClyZXR1cm4ge2tpbmQ6J2xpdmUnLGxhYmVsOifQoNC+0LfQv9C+0YfQsNGC0L4nfTsKIGlmKGQ8c2ltRGF0ZXx8KGQ9PT1zaW1EYXRlJiZzaW1UaW1lPj0nMTA6MDAnKSlyZXR1cm4ge2tpbmQ6J21pc3MnLGxhYmVsOifQndC1INCy0LjQudGI0L7Qsid9OwogaWYoZD09PXNpbURhdGUmJnNpbVRpbWU+JzA4OjE1JylyZXR1cm4ge2tpbmQ6J2xhdGUnLGxhYmVsOifQl9Cw0L/RltC30L3RjtGU0YLRjNGB0Y8nfTsKIHJldHVybiB7a2luZDoncGxhbicsbGFiZWw6J9CX0LDQv9C70LDQvdC+0LLQsNC90L4nfTsKfQpmdW5jdGlvbiBwbGFuSG91cnModyxkKXtyZXR1cm4gKHNoaWZ0c1trZXkodyxkKV18fFtdKS5yZWR1Y2UoKHMsZSk9PnMrTnVtYmVyKGUuaCksMCl9CmZ1bmN0aW9uIHN0YXR1c1BpbGwoc3Qpe3JldHVybiAnPHNwYW4gY2xhc3M9InN0YXR1cy1iYWRnZSBzLScrc3Qua2luZCsnIj4nK2VzYyhzdC5sYWJlbCkrJzwvc3Bhbj4nfQpmdW5jdGlvbiBtb2RlTmF2KCl7cmV0dXJuICc8bmF2IGNsYXNzPSJtb2RlLXRhYnMiIGFyaWEtbGFiZWw9ItCg0LXQttC40Lwg0LPRgNCw0YTRltC60LAiPicrW1snY2FsZW5kYXInLCfQnNCG0KHQr9Cn0J3QmNCZINCT0KDQkNCk0IbQmiddLFsnYXR0ZW5kYW5jZScsJ9Ca0J7QndCi0KDQntCb0Kwg0JLQmNCl0J7QlNCG0JInXSxbJ3dvcmtlcicsJ1RFTEVHUkFNIE1JTkkgQVBQJ11dLm1hcCgoW2ssbF0pPT4nPGJ1dHRvbiB0eXBlPSJidXR0b24iIGRhdGEtbW9kZT0iJytrKyciIGFyaWEtc2VsZWN0ZWQ9IicrKG1vZGU9PT1rKSsnIj4nK2wrJzwvYnV0dG9uPicpLmpvaW4oJycpKyc8L25hdj4nfQpmdW5jdGlvbiBzdGF0dXNLcGlzKCl7CiBsZXQgY291bnRzPXtwbGFuOjAsbGl2ZTowLGRvbmU6MCxtaXNzOjAsbGF0ZTowfTsKIGZvcihsZXQgdz0wO3c8d29ya2Vycy5sZW5ndGg7dysrKWZvcihsZXQgZD0xO2Q8PTMxO2QrKyl7Y29uc3QgZGF0ZT1gMjAyNi0xMS0ke1N0cmluZyhkKS5wYWRTdGFydCgyLCcwJyl9YDtjb25zdCBzdD1zdGF0dXNPZih3LGRhdGUpO2lmKGNvdW50c1tzdC5raW5kXSE9PXVuZGVmaW5lZCljb3VudHNbc3Qua2luZF0rK30KIHJldHVybiAnPGRpdiBjbGFzcz0iY2FyZHMiPicrW1sn0JfQsNC/0LvQsNC90L7QstCw0L3QvicsY291bnRzLnBsYW4sJ3MtcGxhbiddLFsn0KDQvtC30L/QvtGH0LDRgtC+Jyxjb3VudHMubGl2ZSwncy1saXZlJ10sWyfQl9Cw0LLQtdGA0YjQtdC90L4nLGNvdW50cy5kb25lLCdzLWRvbmUnXSxbJ9Cd0LUg0LLQuNC50YjQu9C4IC8g0LfQsNC/0ZbQt9C90Y7RjtGC0YzRgdGPJyxjb3VudHMubWlzcytjb3VudHMubGF0ZSwncy1taXNzJ11dLm1hcCgoW2wsbixjbF0pPT4nPGRpdiBjbGFzcz0ia3BpIj48c3BhbiBjbGFzcz0ibXV0ZWQiPicrbCsnPC9zcGFuPjxzdHJvbmc+JytuKyc8L3N0cm9uZz48c3BhbiBjbGFzcz0ic3RhdHVzLWJhZGdlICcrY2wrJyI+0JfQvNGW0L3QuDwvc3Bhbj48L2Rpdj4nKS5qb2luKCcnKSsnPC9kaXY+JzsKfQpmdW5jdGlvbiBhdHRlbmRhbmNlSFRNTCgpewogbGV0IGxpc3Q9W107CiBmb3IobGV0IHc9MDt3PHdvcmtlcnMubGVuZ3RoO3crKylmb3IobGV0IGQ9MDtkPDMxO2QrKyl7CiAgIGNvbnN0IGRheT1hZGQoJzIwMjYtMTEtMDEnLGQpLGVzPXNoaWZ0c1trZXkodyxkYXkpXXx8W107CiAgIGlmKGVzLmxlbmd0aCYmZGF5Pj1hZGQoc2ltRGF0ZSwtMykmJmRheTw9YWRkKHNpbURhdGUsMykpbGlzdC5wdXNoKHt3LGRheSxlcyxzdDpzdGF0dXNPZih3LGRheSl9KTsKIH0KIGxpc3Quc29ydCgoYSxiKT0+YS5kYXkubG9jYWxlQ29tcGFyZShiLmRheSl8fGEudy1iLncpOwogcmV0dXJuICc8c2VjdGlvbiBjbGFzcz0iYm94Ij48aDI+0JrQvtC90YLRgNC+0LvRjCDQt9C80ZbQvSDQstC70LDRgdC90LjQutC+0Lw8L2gyPjxwIGNsYXNzPSJkZW1vLW5vdGljZSI+0JTQtdC80L7QvdGB0YLRgNCw0YbRltC50L3QuNC5INGH0LDRgTogJytzaW1EYXRlKycgwrcgJytzaW1UaW1lKycuINCh0YLQsNGC0YPRgdC4INC90LjQttGH0LUg0LvQuNGI0LUg0YHQuNC80YPQu9GP0YbRltGPLCDQsCDQvdC1INGE0LDQutGC0LjRh9C90ZYgVGVsZWdyYW0t0LLRltC00LzRltGC0LrQuC4g0KHRhtC10L3QsNGA0ZbQuSDCq9Cd0LUg0LLQuNC50YjQvtCywrsg0LLQuNC90LjQutCw0ZQsINGP0LrRidC+INC/0LvQsNC90L7QstCwINC00LDRgtCwINCy0LbQtSDQvNC40L3Rg9C70LAg0Lkg0L3QtdC80LDRlCDQvdCw0YLQuNGB0LrQsNC90L3RjyDCq9Cf0J7Qp9CQ0KLQmMK7LjwvcD48ZGl2IGNsYXNzPSJhdHQtdG9vbGJhciI+PGxhYmVsPtCU0LDRgtCwINGB0LjQvNGD0LvRj9GG0ZbRlzxpbnB1dCBpZD0ic2ltZGF5IiB0eXBlPSJkYXRlIiB2YWx1ZT0iJytzaW1EYXRlKyciPjwvbGFiZWw+PGxhYmVsPtCn0LDRgSDRgdC40LzRg9C70Y/RhtGW0Zc8aW5wdXQgaWQ9InNpbXRpbWUiIHR5cGU9InRpbWUiIHZhbHVlPSInK3NpbVRpbWUrJyI+PC9sYWJlbD48bGFiZWw+0J/RgNCw0YbRltCy0L3QuNC6PHNlbGVjdCBpZD0ib3duZXJ3b3JrZXIiPjxvcHRpb24gdmFsdWU9ImFsbCI+0KPRgdGWINC/0YDQsNGG0ZbQstC90LjQutC4PC9vcHRpb24+Jyt3b3JrZXJzLm1hcCgodyxpKT0+JzxvcHRpb24gdmFsdWU9IicraSsnIj4nK2VzYyh3KSsnPC9vcHRpb24+Jykuam9pbignJykrJzwvc2VsZWN0PjwvbGFiZWw+PGJ1dHRvbiBjbGFzcz0iYnRuIiBpZD0icmVzZXRBdHRlbmRhbmNlIj7QodCa0JjQndCj0KLQmCDQodCY0JzQo9Cb0K/QptCG0K48L2J1dHRvbj48L2Rpdj4nK3N0YXR1c0twaXMoKSsnPGRpdiBjbGFzcz0ic2Nyb2xsIj48dGFibGUgY2xhc3M9ImF0dC10YWJsZSI+PHRoZWFkPjx0cj48dGg+0JTQsNGC0LA8L3RoPjx0aD7Qn9GA0LDRhtGW0LLQvdC40Lo8L3RoPjx0aD5TVEFWQkEgLyDQs9C+0LTQuNC90Lg8L3RoPjx0aD7Qn9C70LDQvTwvdGg+PHRoPtCk0LDQutGCPC90aD48dGg+0KHRgtCw0L08L3RoPjx0aD48L3RoPjwvdHI+PC90aGVhZD48dGJvZHk+JytsaXN0Lm1hcCh4PT57CiBjb25zdCBhPWF0dGVuZGFuY2Vba2V5KHgudyx4LmRheSldfHx7fTsKIHJldHVybiAnPHRyIGRhdGEtb3duZXI9IicreC53KyciPjx0ZD4nK3guZGF5LnNsaWNlKDUpKyc8L3RkPjx0ZD4nK2VzYyh3b3JrZXJzW3gud10pKyc8L3RkPjx0ZD4nK3guZXMubWFwKGU9Pic8c3BhbiBjbGFzcz0iZG90IiBzdHlsZT0iYmFja2dyb3VuZDonK2dldFAoZS5wKS5jb2xvcisnIj48L3NwYW4+Jytlc2MoZ2V0UChlLnApLm5hbWUpKycgJytmbXQoZS5oKSsn0LMnKS5qb2luKCc8YnI+JykrJzwvdGQ+PHRkPjxiPicrZm10KHBsYW5Ib3Vycyh4LncseC5kYXkpKSsn0LM8L2I+JysocGxhbkhvdXJzKHgudyx4LmRheSk+OD8nPGJyPjxzcGFuIGNsYXNzPSJzdGF0dXMtYmFkZ2Ugcy1sYXRlIj4xMOKAkzExINCz0L7QtDwvc3Bhbj4nOicnKSsnPC90ZD48dGQ+JysoYS5zdGFydD8n0KHRgtCw0YDRgiAnK2Euc3RhcnQ6J+KAlCcpKyhhLmVuZD8nPGJyPtCa0ZbQvdC10YbRjCAnK2EuZW5kOicnKSsnPC90ZD48dGQ+JytzdGF0dXNQaWxsKHguc3QpKyc8L3RkPjx0ZD48YnV0dG9uIGNsYXNzPSJidG4gc20iIGRhdGEtc2hvd3dvcmtlcj0iJyt4LncrJ3wnK3guZGF5KyciPtCU0JXQotCQ0JvQhjwvYnV0dG9uPjwvdGQ+PC90cj4nO30pLmpvaW4oJycpKyc8L3Rib2R5PjwvdGFibGU+PC9kaXY+PHAgY2xhc3M9ImZvb3RlciI+0JTQu9GPIExJVkUg0L3QtdC+0LHRhdGW0LTQvdGWINGB0LXRgNCy0LXRgNC90LjQuSDRh9Cw0YEsINC/0LXRgNC10LLRltGA0LXQvdCwIFRlbGVncmFtLdC+0YHQvtCx0LAg0YLQsCDQsNCy0YLQvtC80LDRgtC40YfQvdCwINC/0LXRgNC10LLRltGA0LrQsCDQt9Cw0L/RltC30L3QtdC90L3RjyDQstGW0LTQvdC+0YHQvdC+INC/0L7Rh9Cw0YLQutGDINC30LzRltC90LguINCU0L7QstCz0ZYg0LfQvNGW0L3QuCDQv9C+0YLRgNC10LHRg9GO0YLRjCDQvtC60YDQtdC80L7Qs9C+INC60L7QvdGC0YDQvtC70Y4g0L/QtdGA0LXRgNCyINGWINC30LDQutC+0L3QvdC40YUg0LvRltC80ZbRgtGW0LIuPC9wPjwvc2VjdGlvbj4nOwp9CmZ1bmN0aW9uIHdvcmtlckhUTUwoKXsKIGNvbnN0IHc9c2ltV29ya2VyLGQ9c2ltRGF0ZSxlcz1zaGlmdHNba2V5KHcsZCldfHxbXSxhPWF0dGVuZGFuY2Vba2V5KHcsZCldfHx7fSxzdD1zdGF0dXNPZih3LGQpLGlzU3RhcnQ9Qm9vbGVhbihhLnN0YXJ0KSxpc0RvbmU9Qm9vbGVhbihhLmVuZCk7CiBjb25zdCBkYXlzPVtdO2ZvcihsZXQgaT0wO2k8MzE7aSsrKXtsZXQgZHQ9YWRkKCcyMDI2LTExLTAxJyxpKSxlbnRyeT1zaGlmdHNba2V5KHcsZHQpXXx8W107aWYoZW50cnkubGVuZ3RoKWRheXMucHVzaCh7ZHQsZW50cnksc3Q6c3RhdHVzT2YodyxkdCl9KX0KIHJldHVybiAnPGRpdiBzdHlsZT0ibWF4LXdpZHRoOjgwMHB4O21hcmdpbjowIGF1dG8iPjxzZWN0aW9uIGNsYXNzPSJib3giPjxkaXYgY2xhc3M9ImF0dC10b29sYmFyIj48bGFiZWw+0J/RgNCw0YbRltCy0L3QuNC6PHNlbGVjdCBpZD0ibWluaXciPicrd29ya2Vycy5tYXAoKG5hbWUsaSk9Pic8b3B0aW9uIHZhbHVlPSInK2krJyIgJysoaT09PXc/J3NlbGVjdGVkJzonJykrJz4nK2VzYyhuYW1lKSsnPC9vcHRpb24+Jykuam9pbignJykrJzwvc2VsZWN0PjwvbGFiZWw+PGxhYmVsPtCU0LXQvdGMINC00LvRjyDQv9C10YDQtdCy0ZbRgNC60Lg8aW5wdXQgdHlwZT0iZGF0ZSIgaWQ9Im1pbmlkIiB2YWx1ZT0iJytkKyciPjwvbGFiZWw+PC9kaXY+PHAgY2xhc3M9ImRlbW8tbm90aWNlIj7QptC1INC10LrRgNCw0L0gVGVsZWdyYW0gTWluaSBBcHAg0LTQu9GPINC/0L7Qs9C+0LTQttC10L3QvdGPINC00LjQt9Cw0LnQvdGDLiDQndCw0YLQuNGB0LrQsNC90L3RjyBTVEFSVC9FTkQg0LfQvNGW0L3RjtGUINC70LjRiNC1INC70L7QutCw0LvRjNC90YMg0YHQuNC80YPQu9GP0YbRltGOLCDQsdC10LcgVGVsZWdyYW0t0LHQvtGC0LAsINGA0LXQsNC70YzQvdC+0LPQviDRgtCw0LnQvNC10YDQsCDRh9C4INC30LDQv9C40YHRgyDRgyDQsdCw0LfRgy48L3A+PC9zZWN0aW9uPjxkaXYgY2xhc3M9InBob25lIj48ZGl2IGNsYXNzPSJwaG9uZS1oZWFkIj48ZGl2IHN0eWxlPSJmb250LXNpemU6MTFweDtvcGFjaXR5Oi44Ij5URUxFR1JBTSDCtyBSRU5PVkFUSU9OIE9TPC9kaXY+PGgyIHN0eWxlPSJtYXJnaW46NXB4IDA7Y29sb3I6d2hpdGUiPtCc0L7RjyDQt9C80ZbQvdCwPC9oMj48ZGl2IHN0eWxlPSJmb250LXNpemU6MTJweCI+Jytlc2Mod29ya2Vyc1t3XSkrJyDCtyAnK2QrJzwvZGl2PjwvZGl2PjxkaXYgY2xhc3M9InBob25lLW1haW4iPjxkaXYgY2xhc3M9Indvcmtlci1jYXJkIj48ZGl2IGNsYXNzPSJyb3ciPjxiPtCh0YLQsNC9INC30LzRltC90Lg8L2I+JytzdGF0dXNQaWxsKHN0KSsnPC9kaXY+PHAgY2xhc3M9Indvcmtlci1tZXRhIj7Ql9Cw0L/Qu9Cw0L3QvtCy0LDQvdC+OiAnK2ZtdChwbGFuSG91cnModyxkKSkrJyDQs9C+0LQnKyhwbGFuSG91cnModyxkKT44Pycgwrcg0YLRgNC40LLQsNC70LAg0LfQvNGW0L3QsCc6JycpKyc8L3A+JysgKGVzLmxlbmd0aD9lcy5tYXAoZT0+JzxkaXYgY2xhc3M9Indvcmtlci1zaGlmdCIgc3R5bGU9ImJhY2tncm91bmQ6JytnZXRQKGUucCkuY29sb3IrJyI+Jytlc2MoZ2V0UChlLnApLm5hbWUpKycgwrcgJytmbXQoZS5oKSsnINCz0L7QtDwvZGl2PjxkaXYgY2xhc3M9Indvcmtlci1tZXRhIj4nK2VzYyhlLnRhc2spKyc8L2Rpdj4nKS5qb2luKCcnKTonPHAgY2xhc3M9Im11dGVkIj7Ql9C80ZbQvdC4INC90LAg0YbQtdC5INC00LXQvdGMINC90LXQvNCw0ZQ8L3A+JykrJzwvZGl2PjxkaXYgY2xhc3M9Indvcmtlci1jYXJkIj48ZGl2IGNsYXNzPSJyb3ciPjxiPtCk0LDQutGC0LjRh9C90LjQuSDQvtCx0LvRltC6PC9iPjxzcGFuIGNsYXNzPSJtdXRlZCI+JysoYS5zdGFydD8n0J/QvtGH0LDRgtC+0LogJythLnN0YXJ0OifQqdC1INC90LUg0YDQvtC30L/QvtGH0LDRgtC+JykrJzwvc3Bhbj48L2Rpdj4nKyhhLmVuZD8nPHAgY2xhc3M9Im11dGVkIj7Ql9Cw0LLQtdGA0YjQtdC90L4g0L4gJythLmVuZCsnPC9wPic6JycpKyc8cCBjbGFzcz0iZm9vdG5vdGUiPtCn0LDRgSDQv9C10YDQtdGX0LfQtNGDINCy0YDQsNGF0L7QstGD0ZTRgtGM0YHRjyDQvtC60YDQtdC80L4g0LLRltC0INGH0LDRgdGDINC90LAgU1RBVkJBLjwvcD48L2Rpdj48YnV0dG9uIGNsYXNzPSJwcmltYXJ5LWFjdGlvbiAnKyhpc1N0YXJ0PydlbmQnOicnKSsnIiBpZD0ic2hpZnRBY3Rpb24iICcrKCFlcy5sZW5ndGh8fGlzRG9uZT8nZGlzYWJsZWQnOicnKSsnPicrKGlzRG9uZT8n0JfQnNCG0J3QoyDQl9CQ0JLQldCg0KjQldCd0J4nOmlzU3RhcnQ/J9CX0JDQktCV0KDQqNCY0KLQmCDQl9Cc0IbQndCjJzon0J/QntCn0JDQotCYINCX0JzQhtCd0KMnKSsnPC9idXR0b24+PGgyIHN0eWxlPSJtYXJnaW46MjNweCAwIDdweCI+0JzRltC5INGC0LDQsdC10LvRjCDCtyDQu9C40YHRgtC+0L/QsNC0PC9oMj48dGFibGUgY2xhc3M9Im1vYmlsZS10YWJsZSI+PHRib2R5PicrZGF5cy5tYXAoeD0+Jzx0cj48dGQ+Jyt4LmR0LnNsaWNlKDUpKyc8L3RkPjx0ZD4nK3guZW50cnkubWFwKGU9Pic8c3BhbiBzdHlsZT0iZGlzcGxheTppbmxpbmUtYmxvY2s7d2lkdGg6OHB4O2hlaWdodDo4cHg7YmFja2dyb3VuZDonK2dldFAoZS5wKS5jb2xvcisnO2JvcmRlci1yYWRpdXM6MnB4O21hcmdpbi1yaWdodDo0cHgiPjwvc3Bhbj4nK2ZtdChlLmgpKyfQsycpLmpvaW4oJyAnKSsnPC90ZD48dGQ+JytzdGF0dXNQaWxsKHguc3QpKyc8L3RkPjwvdHI+Jykuam9pbignJykrJzwvdGJvZHk+PC90YWJsZT48cCBjbGFzcz0id29ya2VyLW1ldGEiPtCf0LvQsNC90L7QstGWINCz0L7QtNC40L3QuCDQuSDQstGW0LTQvNGW0YLQutC4INC/0L7Rh9Cw0YLQutGDL9C30LDQstC10YDRiNC10L3QvdGPINC/0L7QutCw0LfQsNC90ZYg0L7QutGA0LXQvNC+LiDQn9GW0LTRgtCy0LXRgNC00LbQtdC90LjQuSDRgtCw0LHQtdC70Ywg0YTQvtGA0LzRg9GUINCy0LvQsNGB0L3QuNC6LjwvcD48L2Rpdj48L2Rpdj48L2Rpdj4nOwp9CmZ1bmN0aW9uIHZpZXdNb2RlKCl7CiBpZihtb2RlPT09J2NhbGVuZGFyJylyZXR1cm47CiBjb25zdCBob3N0PSQoJyNhcHAnKTtob3N0LmlubmVySFRNTD1tb2RlTmF2KCkrKG1vZGU9PT0nYXR0ZW5kYW5jZSc/YXR0ZW5kYW5jZUhUTUwoKTp3b3JrZXJIVE1MKCkpOwogZG9jdW1lbnQucXVlcnlTZWxlY3RvckFsbCgnW2RhdGEtbW9kZV0nKS5mb3JFYWNoKGI9PmIub25jbGljaz0oKT0+e21vZGU9Yi5kYXRhc2V0Lm1vZGU7dmlldygpfSk7CiBpZihtb2RlPT09J2F0dGVuZGFuY2UnKXsKICAgJCgnI3NpbWRheScpLm9uY2hhbmdlPWU9PntzaW1EYXRlPWUudGFyZ2V0LnZhbHVlO3ZpZXcoKX07CiAgICQoJyNzaW10aW1lJykub25jaGFuZ2U9ZT0+e3NpbVRpbWU9ZS50YXJnZXQudmFsdWU7dmlldygpfTsKICAgJCgnI3Jlc2V0QXR0ZW5kYW5jZScpLm9uY2xpY2s9KCk9PntPYmplY3Qua2V5cyhhdHRlbmRhbmNlKS5mb3JFYWNoKGs9PmRlbGV0ZSBhdHRlbmRhbmNlW2tdKTt2aWV3KCl9OwogICAkKCcjb3duZXJ3b3JrZXInKS5vbmNoYW5nZT1lPT57ZG9jdW1lbnQucXVlcnlTZWxlY3RvckFsbCgnW2RhdGEtb3duZXJdJykuZm9yRWFjaCh0cj0+dHIuaGlkZGVuPWUudGFyZ2V0LnZhbHVlIT09J2FsbCcmJnRyLmRhdGFzZXQub3duZXIhPT1lLnRhcmdldC52YWx1ZSl9OwogICBkb2N1bWVudC5xdWVyeVNlbGVjdG9yQWxsKCdbZGF0YS1zaG93d29ya2VyXScpLmZvckVhY2goYj0+Yi5vbmNsaWNrPSgpPT57W3NpbVdvcmtlcixzaW1EYXRlXT1iLmRhdGFzZXQuc2hvd3dvcmtlci5zcGxpdCgnfCcpO3NpbVdvcmtlcj1OdW1iZXIoc2ltV29ya2VyKTttb2RlPSd3b3JrZXInO3ZpZXcoKX0pOwogfWVsc2V7CiAgICQoJyNtaW5pdycpLm9uY2hhbmdlPWU9PntzaW1Xb3JrZXI9TnVtYmVyKGUudGFyZ2V0LnZhbHVlKTt2aWV3KCl9OwogICAkKCcjbWluaWQnKS5vbmNoYW5nZT1lPT57c2ltRGF0ZT1lLnRhcmdldC52YWx1ZTt2aWV3KCl9OwogICAkKCcjc2hpZnRBY3Rpb24nKS5vbmNsaWNrPSgpPT57CiAgICAgY29uc3Qgaz1rZXkoc2ltV29ya2VyLHNpbURhdGUpLGE9YXR0ZW5kYW5jZVtrXXx8e307CiAgICAgaWYoIWEuc3RhcnQpYS5zdGFydD1zaW1UaW1lO2Vsc2UgaWYoIWEuZW5kKWEuZW5kPXNpbVRpbWU7CiAgICAgYXR0ZW5kYW5jZVtrXT1hO3ZpZXcoKTsKICAgfTsKIH0KfQpjb25zdCBiYXNlVmlldz12aWV3Owp2aWV3PWZ1bmN0aW9uKCl7YmFzZVZpZXcoKTtpZihtb2RlPT09J2NhbGVuZGFyJyl7CiBjb25zdCBob3N0PSQoJyNhcHAnKTtob3N0Lmluc2VydEFkamFjZW50SFRNTCgnYWZ0ZXJiZWdpbicsbW9kZU5hdigpKTsKIGRvY3VtZW50LnF1ZXJ5U2VsZWN0b3JBbGwoJ1tkYXRhLW1vZGVdJykuZm9yRWFjaChiPT5iLm9uY2xpY2s9KCk9Pnttb2RlPWIuZGF0YXNldC5tb2RlO3ZpZXcoKX0pOwogY29uc3Qga3Bpcz1ob3N0LnF1ZXJ5U2VsZWN0b3IoJy5jYXJkcycpO2lmKGtwaXMpe2xldCBjYXV0aW9uPWRvY3VtZW50LmNyZWF0ZUVsZW1lbnQoJ2RpdicpO2NhdXRpb24uY2xhc3NOYW1lPSdub3RpY2UnO2NhdXRpb24uc3R5bGUubWFyZ2luQm90dG9tPScxMnB4JztjYXV0aW9uLnRleHRDb250ZW50PSfQn9C70LDQvSA4INCz0L7QtCDigJQg0LfQstC40YfQsNC50L3QuNC5INC+0YDRltGU0L3RgtC40YAsIDEw4oCTMTEg0LPQvtC0INC/0L7Qt9C90LDRh9Cw0Y7RgtGM0YHRjyDQv9C+0LzQsNGA0LDQvdGH0LXQstC40Lwg0ZYg0L/QvtGC0YDQtdCx0YPRjtGC0Ywg0L/QtdGA0LXQstGW0YDQutC4INC/0LXRgNC10YDQsiwg0L/QvtC90LDQtNC90L7RgNC80L7QstC40YUg0YLQsCDQtNC+0LPQvtCy0L7RgNGDLiDQl9Cw0LnQvdGP0YLRltGB0YLRjCDQv9C+0L3QsNC0INC90LDQu9Cw0YjRgtC+0LLQsNC90LjQuSDQvNCw0LrRgdC40LzRg9C8ICcrY2FwKycg0LPQvtC0INCx0LvQvtC60YPRlNGC0YzRgdGPINCyINGG0YzQvtC80YMg0L/RgNC10LLigJnRji4nO2twaXMuaW5zZXJ0QWRqYWNlbnRFbGVtZW50KCdhZnRlcmVuZCcsY2F1dGlvbil9CiB9ZWxzZSB2aWV3TW9kZSgpfTsKCnZpZXcoKTsKfSkoKTs8L3NjcmlwdD48L2JvZHk+PC9odG1sPg==')))}
+  bind();FL=null;
+  if(tab=='sheet')renderAI();
+}
+function calcCell(i,kind,val){
+  var lv=showLev?LEV[i+'|'+kind]:null,fl=FL&&FL.i==i&&FL.kind==kind&&val!=FL.before;
+  return '<td class="calc'+(lv?' lev':'')+(fl?' flash':'')+'"'+(lv?' title="'+esc(lv.t)+'"':'')+'><button data-calc="'+kind+'" data-i="'+i+'" class="'+(val?'':'empty')+'">'+(val?fmt(val):'калькулятор')+(lv&&lv.g>0?'<small class="lv">▲ '+fmt(lv.g)+'</small>':'')+'</button></td>'}
+function valOf(kind,r){return kind=='price'?income(r):kind=='mat'?num(r.mat):kind=='deliv'?num(r.deliv):kind=='lab'?labCost(r):num(r.other)}
+
+function bind(){
+  var q=function(s,f){var els=document.querySelectorAll(s);for(var i=0;i<els.length;i++)f(els[i])};
+  q('.tab[data-t]',function(b){b.onclick=function(){tab=b.dataset.t;render()}});
+  q('.tab[data-o]',function(b){b.onclick=function(){if(['sum','plan','money'].indexOf(b.dataset.o)>=0)tab=b.dataset.o;else{ST.cur=b.dataset.o;S=ST.objs[ST.cur];tab=(tab=='inv')?'inv':'sheet'}render()}});
+  var tg=$('#tg');if(tg)tg.onchange=function(){var t=num(tg.value)||0;shared(function(o){o.target=t});render()};
+  var v=$('#ver');if(v)v.onchange=function(){applyVersion(v.value);render()};
+  var tl=$('#tlev');if(tl)tl.onchange=function(){showLev=tl.checked;render()};
+  var br=$('#bRates');if(br)br.onclick=ratesModal;
+  var bd=$('#bDemo');if(bd)bd.onclick=function(){var on=!S.demo,s0=S;OBJ.forEach(function(o){S=ST.objs[o.k];on?loadDemo():clearDemo()});S=s0;autoPlan('par');render()};
+  var bs=$('#bReset');if(bs)bs.onclick=function(){confirmModal('Скинути зміни цього об\'єкта до початкових даних Excel?',function(){var s0=S.target,w=S.workers,fu=S.fuel;S=ST.objs[ST.cur]=fresh(ST.cur);S.target=s0;S.workers=w;S.fuel=fu;render()})};
+  q('td input[data-f]',function(inp){inp.onchange=function(){var r=S.rows[+inp.closest('tr').dataset.i];var f=inp.dataset.f;r[f]=(f=='price'||f=='qty')?num(inp.value):inp.value;r.inv=r.inv||income(r)>0;render()}});
+  q('td input[data-c]',function(inp){inp.onchange=function(){var r=S.rows[+inp.closest('tr').dataset.i];r.cust[inp.dataset.c]=num(inp.value);render()}});
+  q('[data-calc]',function(b){b.onclick=function(){openCalc(b.dataset.calc,+b.dataset.i)}});
+  var ac=$('#addCol');if(ac)ac.onclick=function(){colModal()};
+  var ar=$('#addRow');if(ar)ar.onclick=function(){S.rows.push(R({name:'',cat:''}));render()};
+  var as=$('#addSec');if(as)as.onclick=function(){S.rows.push({sec:true,name:'Σ Новий розділ',id:'s'+Date.now()});render()};
+  bindInvoice();bindPlan();bindMoney();
+}
+
+/* ---------- Модалки ---------- */
+function toast(t){var d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(function(){d.remove()},1800)}
+function openModal(html,onMount){var root=$('#modalRoot');root.innerHTML='<div class="ov" id="ov"><div class="modal" role="dialog" aria-modal="true">'+html+'</div></div>';
+  $('#ov').onclick=function(e){if(e.target.id=='ov')closeModal()};
+  var x=$('#mx');if(x)x.onclick=closeModal;onMount&&onMount();var f=$('#modalRoot input,#modalRoot select');}
+function closeModal(){$('#modalRoot').innerHTML='';render()}
+function confirmModal(msg,ok){openModal('<h2>Підтвердження</h2><p style="margin:0">'+esc(msg)+'</p><div class="mf"><button class="btn" id="mx">Скасувати</button><button class="btn pri" id="mok">Так</button></div>',function(){$('#mok').onclick=function(){$('#modalRoot').innerHTML='';ok()}})}
+function head(t,sub){return '<div class="mh"><div><h2>'+t+'</h2><div class="note">'+(sub||'')+'</div></div><button class="btn sm" id="mx" aria-label="Закрити">Закрити</button></div>'}
+function fld(id,label,val,step){return '<label class="f">'+label+'<input id="'+id+'" type="number" inputmode="decimal" step="'+(step||'any')+'" value="'+(val==null?'':val)+'"></label>'}
+function g(id){return num($('#'+id).value)}
+
+function openCalc(kind,i){var r=S.rows[i];FL={i:i,kind:kind,before:valOf(kind,r)};
+  if(kind=='price')priceModal(r);else if(kind=='mat')matModal(r);else if(kind=='deliv')delivModal(r);else if(kind=='lab')labModal(r);else otherModal(r)}
+
+/* Ціна */
+function priceModal(r){
+  openModal(head('Ціна клієнту',esc(r.name))+'<div class="fg">'+fld('p1','Ціна за одиницю, Kč',r.price)+fld('p2','Кількість (порожньо = паушал)',r.qty||'')+'</div>'
+   +'<div class="res" id="pres"></div><div class="mf"><button class="btn" id="mx2">Скасувати</button><button class="btn pri" id="mok">Застосувати</button></div>',function(){
+   function upd(){var c=cost(r),p=g('p1'),q=g('p2'),inc=q&&p?p*q:p,t=S.target/100,min=c/(1-t);
+     $('#pres').innerHTML='<div><span>Дохід</span><span class="big">'+fmt(inc)+' Kč</span></div><div><span>Собівартість рядка</span><span>'+fmt(c)+' Kč</span></div><div><span>Прибуток</span><span>'+fmt(inc-c)+' Kč'+(inc?' ('+((inc-c)/inc*100).toFixed(0)+'%)':'')+'</span></div><div><span>Мінімальна ціна для маржі '+S.target+'%</span><span>'+(c?fmt(min)+' Kč':'—')+'</span></div>'+(c&&q?'<div><span>… це за одиницю</span><span>'+fmt(min/q)+' Kč</span></div>':'')+'<div class="note">Якщо рядок змінює клієнтську ціну, узгодьте це з клієнтом.</div>'}
+   ['p1','p2'].forEach(function(id){$('#'+id).oninput=upd});upd();$('#mx2').onclick=closeModal;
+   $('#mok').onclick=function(){r.price=g('p1');r.qty=g('p2');r.inv=true;closeModal()}})}
+
+/* Матеріали */
+function matModal(r){
+  r.matItems=r.matItems||[];var items=JSON.parse(JSON.stringify(r.matItems));
+  var hintDeliv=/dovoz|doprava/i.test(r.name||'')?'':'' ;
+  function draw(){
+    var h=head('Матеріали',esc(r.name))+'<div class="scroll"><table class="tbl"><thead><tr><th>Позиція</th><th>К-сть</th><th>Ціна/од.</th><th>Σ</th><th></th></tr></thead><tbody>';
+    items.forEach(function(it,k){h+='<tr><td><input data-k="'+k+'" data-f="n" value="'+esc(it.n)+'"></td><td><input class="num" data-k="'+k+'" data-f="q" inputmode="decimal" value="'+(it.q||'')+'"></td><td><input class="num" data-k="'+k+'" data-f="p" inputmode="decimal" value="'+(it.p||'')+'"></td><td class="out">'+fmt(num(it.q)*num(it.p))+'</td><td><button class="btn sm" data-del="'+k+'">×</button></td></tr>'});
+    h+='</tbody></table></div><button class="btn sm" id="addIt" style="align-self:flex-start">+ позиція</button><div class="fg">'+fld('mw','Запас / відходи, %',r.waste==null?5:r.waste)+fld('mf','Або вписати суму вручну, Kč',items.length?'':num(r.mat)||'')+'</div><div class="res" id="mres"></div><div class="mf"><button class="btn" id="mx2">Скасувати</button><button class="btn pri" id="mok">Застосувати</button></div>';
+    openModal(h,function(){
+      document.querySelectorAll('#modalRoot [data-f]').forEach(function(inp){inp.oninput=function(){items[+inp.dataset.k][inp.dataset.f]=inp.dataset.f=='n'?inp.value:num(inp.value);tot()}});
+      document.querySelectorAll('#modalRoot [data-del]').forEach(function(b){b.onclick=function(){items.splice(+b.dataset.del,1);draw()}});
+      $('#addIt').onclick=function(){items.push({n:'',q:1,p:0});draw()};
+      $('#mw').oninput=tot;$('#mf').oninput=tot;$('#mx2').onclick=closeModal;
+      $('#mok').onclick=function(){r.matItems=items;r.waste=g('mw');r.mat=sum();closeModal()};tot()})}
+  function sum(){var s=items.reduce(function(a,it){return a+num(it.q)*num(it.p)},0);return items.length?s*(1+g('mw')/100):g('mf')}
+  function tot(){$('#mres').innerHTML='<div><span>Матеріали в собівартості</span><span class="big">'+fmt(sum())+' Kč</span></div><div class="note">У ціні клієнту багато рядків уже включають матеріал (plus material). Тут вписується ваша закупівельна ціна.</div>'}
+  draw()}
+
+/* Доставка */
+function delivModal(r){
+  var d=Object.assign({dist:0,trips:0,vol:0,cap:1.5,cons:S.fuel.cons,fuel:S.fuel.price,driverH:0,loadH:1,drv:0,toll:0,amort:4,extra:0,auto:true},r.dcalc||{});
+  var f=function(id,l,k,s){return fld(id,l,d[k],s)};
+  var h=head('Доставка матеріалів','Ваш власний завіз: відстань, рейси, пальне, водій, амортизація')
+   +'<div class="fg">'+f('d1','Відстань в один бік, км','dist')+f('d2','Обсяг матеріалу, т (або м³)','vol')+f('d3','Вантажопідйомність авто, т','cap')+f('d4','Рейсів (0 = авто з обсягу)','trips')+'</div>'
+   +'<div class="fg">'+f('d5','Витрата, л/100 км','cons')+f('d6','Ціна пального, Kč/л','fuel')+f('d7','Амортизація авто, Kč/км','amort')+f('d8','Паркування / дорожній збір за рейс, Kč','toll')+'</div>'
+   +'<div class="fg">'+f('d9','Час завантаження + розвантаження за рейс, год','loadH')+f('d10','Оплата водія, Kč/год (0 = власник)','drv')+f('d11','Додатково разово, Kč','extra')+'</div>'
+   +'<div class="res" id="dres"></div><div class="mf"><button class="btn" id="mx2">Скасувати</button><button class="btn pri" id="mok">Застосувати до рядка</button></div>';
+  openModal(h,function(){
+    function calc(){var dist=g('d1'),vol=g('d2'),cap=g('d3'),tr=g('d4'),cons=g('d5'),fp=g('d6'),am=g('d7'),toll=g('d8'),lh=g('d9'),drv=g('d10'),ex=g('d11');
+      var trips=tr||(cap>0&&vol>0?Math.ceil(vol/cap):(dist>0?1:0));var km=dist*2*trips;
+      var fuel=km*cons/100*fp,amort=km*am,tl=toll*trips,hrs=trips*(lh+(dist*2/50)),wage=hrs*drv;
+      return {trips:trips,km:km,fuel:fuel,amort:amort,tl:tl,wage:wage,hrs:hrs,ex:ex,total:fuel+amort+tl+wage+ex}}
+    function upd(){var c=calc();$('#dres').innerHTML='<div><span>Рейсів / км загалом</span><span>'+c.trips+' / '+fmt(c.km)+' км</span></div><div><span>Пальне</span><span>'+fmt(c.fuel)+'</span></div><div><span>Амортизація</span><span>'+fmt(c.amort)+'</span></div><div><span>Паркування, збори</span><span>'+fmt(c.tl)+'</span></div><div><span>Оплата водія ('+c.hrs.toFixed(1)+' год, дорога при 50 км/год)</span><span>'+fmt(c.wage)+'</span></div><div><span>Додатково</span><span>'+fmt(c.ex)+'</span></div><div><span class="big">Разом доставка</span><span class="big">'+fmt(c.total)+' Kč</span></div>'
+      +(/dovoz|doprava/i.test(r.name||'')?'':'<div class="note">Перевірте: у ціні цього рядка доставки немає. Загальна доставка зазвичай в рядку «dovoz materialu».</div>')}
+    for(var k=1;k<=11;k++)$('#d'+k).oninput=upd;upd();$('#mx2').onclick=closeModal;
+    $('#mok').onclick=function(){var c=calc();r.dcalc={dist:g('d1'),vol:g('d2'),cap:g('d3'),trips:g('d4'),cons:g('d5'),fuel:g('d6'),amort:g('d7'),toll:g('d8'),loadH:g('d9'),drv:g('d10'),extra:g('d11'),_trips:c.trips};
+      S.fuel={price:g('d6'),cons:g('d5')};r.deliv=Math.round(c.total);closeModal()}})}
+
+/* Праця */
+function labModal(r){
+  var lab=Object.assign({},r.lab||{});
+  var h=head('Оплата праці','Години × ставки з таблиці «Ставки». Ставки змінюються кнопкою «Ставки».')+'<table class="tbl"><thead><tr><th>Працівник</th><th>Ставка, Kč/год</th><th>Години</th><th>Σ</th></tr></thead><tbody>';
+  S.workers.forEach(function(w,k){h+='<tr><td>'+esc(w.n)+'</td><td>'+fmt(w.r)+'</td><td><input class="num" data-w="'+k+'" inputmode="decimal" value="'+(lab[w.n]||'')+'"></td><td class="out" id="ws'+k+'">'+fmt(num(lab[w.n])*num(w.r))+'</td></tr>'});
+  h+='</tbody></table><div class="res" id="lres"></div><div class="mf"><button class="btn" id="mx2">Скасувати</button><button class="btn pri" id="mok">Застосувати</button></div>';
+  openModal(h,function(){
+    function upd(){var t=0;S.workers.forEach(function(w,k){t+=num(lab[w.n])*num(w.r);$('#ws'+k).textContent=fmt(num(lab[w.n])*num(w.r))});
+      var inc=income(r),hrs=Object.keys(lab).reduce(function(a,n){return a+num(lab[n])},0);
+      $('#lres').innerHTML='<div><span>Праця в собівартості</span><span class="big">'+fmt(t)+' Kč</span></div><div><span>Годин всього</span><span>'+hrs+'</span></div>'+(inc?'<div><span>Частка від ціни клієнту</span><span>'+(t/inc*100).toFixed(0)+'%</span></div>':'')}
+    document.querySelectorAll('#modalRoot [data-w]').forEach(function(inp){inp.oninput=function(){lab[S.workers[+inp.dataset.w].n]=num(inp.value);upd()}});
+    upd();$('#mx2').onclick=closeModal;$('#mok').onclick=function(){r.lab=lab;closeModal()}})}
+
+/* Інше */
+function otherModal(r){
+  var items=JSON.parse(JSON.stringify(r.otherItems||[]));
+  function draw(){var h=head('Інші витрати','Оренда техніки, утилізація сміття, субпідряд, ПДВ-резерв')+'<table class="tbl"><tbody>';
+    items.forEach(function(it,k){h+='<tr><td><input data-k="'+k+'" data-f="n" value="'+esc(it.n)+'"></td><td style="width:130px"><input class="num" data-k="'+k+'" data-f="a" inputmode="decimal" value="'+(it.a||'')+'"></td><td style="width:40px"><button class="btn sm" data-del="'+k+'">×</button></td></tr>'});
+    h+='</tbody></table><button class="btn sm" id="addIt" style="align-self:flex-start">+ витрата</button>'+fld('oo','Або вписати суму, Kč',items.length?'':num(r.other)||'')+'<div class="res" id="ores"></div><div class="mf"><button class="btn" id="mx2">Скасувати</button><button class="btn pri" id="mok">Застосувати</button></div>';
+    openModal(h,function(){
+      document.querySelectorAll('#modalRoot [data-f]').forEach(function(inp){inp.oninput=function(){items[+inp.dataset.k][inp.dataset.f]=inp.dataset.f=='n'?inp.value:num(inp.value);tot()}});
+      document.querySelectorAll('#modalRoot [data-del]').forEach(function(b){b.onclick=function(){items.splice(+b.dataset.del,1);draw()}});
+      $('#addIt').onclick=function(){items.push({n:'',a:0});draw()};$('#oo').oninput=tot;$('#mx2').onclick=closeModal;
+      $('#mok').onclick=function(){r.otherItems=items;r.other=sum();closeModal()};tot()})}
+  function sum(){return items.length?items.reduce(function(a,it){return a+num(it.a)},0):g('oo')}
+  function tot(){$('#ores').innerHTML='<div><span>Разом</span><span class="big">'+fmt(sum())+' Kč</span></div>'}
+  draw()}
+
+/* Ставки */
+function ratesModal(){
+  var w=JSON.parse(JSON.stringify(S.workers));
+  function draw(){var h=head('Ставки працівників','Таблиця зі аркуша «вересень» (A2:B6). Можна додати працівників.')+'<table class="tbl"><thead><tr><th>Ім’я</th><th>Kč/год</th><th></th></tr></thead><tbody>';
+    w.forEach(function(x,k){h+='<tr><td><input data-k="'+k+'" data-f="n" value="'+esc(x.n)+'"></td><td><input class="num" data-k="'+k+'" data-f="r" inputmode="decimal" value="'+x.r+'"></td><td><button class="btn sm" data-del="'+k+'">×</button></td></tr>'});
+    h+='</tbody></table><button class="btn sm" id="addIt" style="align-self:flex-start">+ працівник</button><div class="fg">'+fld('fp','Ціна пального, Kč/л',S.fuel.price)+fld('fc','Витрата авто, л/100 км',S.fuel.cons)+'</div><div class="mf"><button class="btn" id="mx2">Скасувати</button><button class="btn pri" id="mok">Зберегти</button></div>';
+    openModal(h,function(){
+      document.querySelectorAll('#modalRoot [data-f]').forEach(function(inp){inp.oninput=function(){w[+inp.dataset.k][inp.dataset.f]=inp.dataset.f=='n'?inp.value:num(inp.value)}});
+      document.querySelectorAll('#modalRoot [data-del]').forEach(function(b){b.onclick=function(){w.splice(+b.dataset.del,1);draw()}});
+      $('#addIt').onclick=function(){w.push({n:'Новий',r:0});draw()};$('#mx2').onclick=closeModal;
+      $('#mok').onclick=function(){var old=S.workers.map(function(x){return x.n});
+        S.rows.forEach(function(r){if(r.sec)return;var nl={};w.forEach(function(x,k){var on=S.workers[k]&&S.workers[k].n;if(on&&r.lab&&r.lab[on]!=null)nl[x.n]=r.lab[on]});r.lab=nl});
+        var fu={price:g('fp'),cons:g('fc')};shared(function(o){if(o===S)return;o.workers=JSON.parse(JSON.stringify(w));o.fuel=fu;o.rows.forEach(function(r){if(r.sec)return;var nl={};w.forEach(function(x,k){var on=o.workers[k]&&o.workers[k].n;})})});S.workers=w;S.fuel=fu;closeModal()}})}
+  draw()}
+
+function colModal(){openModal(head('Новий стовпець','Числовий стовпець витрат. Його значення додаються до собівартості.')+'<label class="f">Назва<input id="cn" placeholder="наприклад: Оренда риштування"></label><div class="mf"><button class="btn" id="mx2">Скасувати</button><button class="btn pri" id="mok">Додати</button></div>',function(){
+  $('#mx2').onclick=closeModal;$('#mok').onclick=function(){var n=$('#cn').value.trim();if(!n)return;S.cols.push({id:'c'+Date.now(),name:n});closeModal()}})}
+
+/* ---------- Приклад витрат (позначений як приклад) ---------- */
+function loadDemo(){
+  var sl=220;
+  dataRows(S.rows).forEach(function(r){
+    if(!r.price||/dovoz|doprava/i.test(r.name||''))return;
+    var inc=income(r);
+    if(/material/i.test(r.name||'')){r.mat=Math.round(inc*0.35);r.lab=Object.assign({},r.lab,{Slavko:Math.round(inc*0.35/sl)})}
+    else if(r.unit=='hod.'){r.lab=Object.assign({},r.lab,{Volodymyr:r.qty})}
+    else{r.lab=Object.assign({},r.lab,{Slavko:Math.round(inc*0.5/sl)})}
+  });
+  var d=S.rows.filter(function(r){return /dovoz|doprava/i.test(r.name||'')})[0];
+  if(d){d.dcalc={dist:40,vol:9,cap:1.5,trips:0,cons:12,fuel:38,amort:4,toll:0,loadH:1,drv:200,extra:0};
+    var trips=6,km=40*2*trips;d.deliv=Math.round(km*12/100*38+km*4+trips*(1+80/50)*200)}
+  S.demo=true}
+function clearDemo(){dataRows(S.rows).forEach(function(r){r.mat=0;r.deliv=0;r.other=0;r.lab={};r.dcalc=null;r.matItems=[];r.otherItems=[]});if(S.ver=='copy')applyVersion('copy');S.demo=false}
+
+/* ---------- AI-аналіз (правила, без LLM) ---------- */
+function suggestions(){
+  var out=[],t=S.target/100,rows=S.rows,cheap=S.workers.slice().sort(function(a,b){return a.r-b.r})[0];
+  rows.forEach(function(r,i){if(r.sec||!income(r)||!hasCost(r))return;
+    var inc=income(r),c=cost(r),m=(inc-c)/inc;
+    if(m<t){var min=Math.ceil(c/(1-t)/100)*100;
+      out.push({type:'price',lk:'price',i:i,gain:min-inc,sev:m<0?0:1,text:'«'+short(r.name)+'»: маржа '+(m*100).toFixed(0)+'% при цілі '+S.target+'%. Мінімальна ціна '+fmt(min)+' Kč (+'+fmt(min-inc)+').',apply:function(){var q=num(r.qty);r.price=q?Math.ceil(min/q):min},warn:'Змінює ціну для клієнта: потрібна згода клієнта.'})}
+    if(cheap)S.workers.forEach(function(w){var h=num((r.lab||{})[w.n]);if(h>0&&w.r>cheap.r){var sv=h*(w.r-cheap.r);
+      out.push({type:'worker',lk:'lab',i:i,gain:sv,sev:2,text:'«'+short(r.name)+'»: '+h+' год. '+w.n+' ('+w.r+') можна передати '+cheap.n+' ('+cheap.r+'). Економія '+fmt(sv)+' Kč.',apply:function(){r.lab[cheap.n]=num(r.lab[cheap.n])+h;r.lab[w.n]=0},warn:'Перевірте, чи має '+cheap.n+' потрібну кваліфікацію.'})}});
+    if(dv(r)>0&&dv(r)>0.6*inc)out.push({type:'info',lk:'deliv',i:i,gain:0,sev:3,text:'«'+short(r.name)+'»: доставка забирає '+(r.deliv/inc*100).toFixed(0)+'% ціни рядка. Перевірте кількість рейсів або вантажопідйомність авто.'})});
+  var no=dataRows(rows).filter(function(r){return income(r)&&!hasCost(r)}).length;
+  if(no)out.push({type:'info',sev:4,gain:0,text:'У '+no+' рядках не введено витрат. Для них прибуток не рахується (сірий колір).'});
+  var dl=dataRows(rows).filter(function(r){return /dovoz|doprava/i.test(r.name||'')}).length;
+  if(!dl)out.push({type:'info',sev:4,gain:0,text:'Немає рядка доставки. Додайте його, щоб власний завіз не зник із кошторису.'});
+  out.sort(function(a,b){return a.sev-b.sev||b.gain-a.gain});return out}
+function short(s){s=(s||'').trim();return s.length>44?s.slice(0,42)+'…':s}
+function scenario(){var clone=JSON.parse(JSON.stringify(S)),save=S;S=clone;var sg=suggestions().filter(function(x){return x.apply});
+  var before=totals(S.rows);sg.forEach(function(x){x.apply()});var after=totals(S.rows);S=save;return {before:before,after:after,n:sg.length}}
+function renderAI(){
+  var T=totals(S.rows),sg=suggestions(),h='<div class="card"><h3>AI-аналіз</h3>';
+  if(!T.cost){h+='<p class="note" style="margin:0">Введіть витрати в блакитних клітинках (матеріали, доставка, праця) або натисніть «Підставити приклад витрат». Тоді тут з’являться пропозиції.</p>'}
+  else{var gap=S.target/100*T.inc-T.profit;
+    h+='<p style="margin:0 0 6px;line-height:1.4">Прибуток '+fmt(T.profit)+' Kč, маржа '+(T.margin*100).toFixed(1)+'%. '+(gap>0?'До цілі '+S.target+'% не вистачає <b>'+fmt(gap)+' Kč</b>.':'Ціль '+S.target+'% досягнута.')+'</p>';
+    var sc=scenario();if(sc.n){h+='<div class="res"><div><span>Найвигідніший сценарій</span><span class="big">'+fmt(sc.after.profit)+' Kč</span></div><div><span>Маржа</span><span>'+(sc.after.margin*100).toFixed(1)+'%</span></div><div><span>Ціна клієнту</span><span>'+fmt(sc.after.inc)+' ('+(sc.after.inc>=sc.before.inc?'+':'')+fmt(sc.after.inc-sc.before.inc)+')</span></div></div><button class="btn pri" id="applyAll" style="margin-top:8px;width:100%">Застосувати все</button><div class="note" style="margin-top:6px">Пропозиції лише змінюють цифри в цій таблиці. Рішення за вами. Правила, не ШІ-модель.</div>'}}
+  h+='</div><div class="card"><h3>Пропозиції ('+sg.length+')</h3>';
+  if(!sg.length)h+='<p class="note" style="margin:0">Немає що покращити за поточними даними.</p>';
+  sg.forEach(function(x,k){h+='<div class="sug"><p>'+esc(x.text)+'</p>'+(x.warn?'<p class="note">'+esc(x.warn)+'</p>':'')+(x.apply?'<div style="display:flex;gap:6px"><button class="btn sm pri" data-ap="'+k+'">Застосувати</button>'+(x.i!=null?'<button class="btn sm" data-go="'+x.i+'">До рядка</button>':'')+'</div>':'')+'</div>'});
+  h+='</div><div class="card"><h3>Кольори</h3><div style="display:flex;gap:6px;flex-wrap:wrap"><span class="pill g">≥ ціль</span><span class="pill y">0 … ціль</span><span class="pill r">збиток</span><span class="pill n">немає витрат</span></div></div>';
+  $('#ai').innerHTML=h;
+  var aa=$('#applyAll');if(aa)aa.onclick=function(){suggestions().filter(function(x){return x.apply}).forEach(function(x){x.apply()});render();toast('Сценарій застосовано')};
+  document.querySelectorAll('[data-ap]').forEach(function(b){b.onclick=function(){sg[+b.dataset.ap].apply();render()}});
+  document.querySelectorAll('[data-go]').forEach(function(b){b.onclick=function(){var tr=document.querySelector('tr[data-i="'+b.dataset.go+'"]');if(tr)tr.scrollIntoView({block:'center'})}})}
+
+/* ---------- Фактура ---------- */
+function invoiceHTML(){
+  var items=dataRows(S.rows).filter(function(r){return income(r)>0}),sub=0;
+  var due=new Date(Date.now()+14*864e5).toLocaleDateString('cs-CZ');var today=new Date().toLocaleDateString('cs-CZ');
+  var h='<div class="inv"><div><h2 style="margin:0">Фактура (чернетка)</h2><div class="note">Береться тільки клієнтська частина: опис, кількість, ціна. Собівартість і прибуток сюди не потрапляють. Реквізити заповніть самі.</div></div>'
+   +'<div class="fg"><label class="f">Замовник<input id="ic1" value="'+esc(S.client.name)+'"></label><label class="f">Адреса<input id="ic2" value="'+esc(S.client.addr)+'"></label><label class="f">IČO / DIČ<input id="ic3" value="'+esc(S.client.ico)+'"></label><label class="f">Дата / сплатити до<input disabled value="'+today+' / '+due+'"></label></div>'
+   +'<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="vat"'+(S.client.vat?' checked':'')+'> Платник ПДВ (21%)</label>'
+   +'<div class="scroll"><table class="tbl"><thead><tr><th>Включити</th><th>Опис</th><th>К-сть</th><th>Ціна за од.</th><th>Разом, Kč</th></tr></thead><tbody>';
+  items.forEach(function(r){var q=num(r.qty)||1,pu=num(r.qty)?num(r.price):income(r),tt=q*pu;if(r.inv!==false)sub+=tt;
+    h+='<tr><td><input type="checkbox" data-inv="'+r.id+'"'+(r.inv!==false?' checked':'')+' style="width:auto"></td><td style="white-space:normal">'+esc(r.name)+'</td><td class="out">'+q+(r.unit?' '+esc(r.unit):'')+'</td><td class="out">'+fmt(pu)+'</td><td class="out">'+fmt(tt)+'</td></tr>'});
+  var vat=S.client.vat?sub*0.21:0;
+  h+='</tbody></table></div><div class="res"><div><span>Без ПДВ</span><span>'+fmt(sub)+' Kč</span></div>'+(S.client.vat?'<div><span>ПДВ 21%</span><span>'+fmt(vat)+' Kč</span></div>':'')+'<div><span class="big">До сплати</span><span class="big">'+fmt(sub+vat)+' Kč</span></div></div>'
+   +'<div class="mf"><button class="btn pri" id="cpInv">Копіювати таблицю (TSV)</button></div><div class="note">Завантаження файлів у цій сторінці заблоковане. Скопіюйте таблицю й вставте в Excel або Google Sheets.</div></div>';
+  return h}
+function bindInvoice(){
+  ['ic1','ic2','ic3'].forEach(function(id,k){var el=$('#'+id);if(el)el.onchange=function(){S.client[['name','addr','ico'][k]]=el.value;save()}});
+  var v=$('#vat');if(v)v.onchange=function(){S.client.vat=v.checked;render()};
+  document.querySelectorAll('[data-inv]').forEach(function(c){c.onchange=function(){var r=S.rows.filter(function(x){return x.id==c.dataset.inv})[0];r.inv=c.checked;render()}});
+  var cp=$('#cpInv');if(cp)cp.onclick=function(){
+    var L=['Опис\tК-сть\tОд.\tЦіна за од.\tРазом'];dataRows(S.rows).filter(function(r){return income(r)>0&&r.inv!==false}).forEach(function(r){var q=num(r.qty)||1,pu=num(r.qty)?num(r.price):income(r);L.push([r.name,q,r.unit||'',pu,q*pu].join('\t'))});
+    var txt=L.join('\n');
+    try{navigator.clipboard.writeText(txt).then(function(){toast('Скопійовано')},function(){fallback(txt)})}catch(e){fallback(txt)}}}
+function fallback(txt){openModal(head('Копіювання','Виділіть і скопіюйте текст')+'<textarea id="ta" style="width:100%;height:220px;font:12px monospace;background:var(--input);color:var(--fg);border:1px solid var(--line);border-radius:6px"></textarea>',function(){var t=$('#ta');t.value=txt;t.select()})}
+
+/* ---------- Графік робіт ---------- */
+function nextMon(){var d=new Date();var n=(8-d.getDay())%7||7;d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)}
+function CAP(){return ST.cap>0?ST.cap:8}
+function wdate(d){var t=new Date((ST.start||nextMon())+'T00:00:00'),n=d;while(n>0){t.setDate(t.getDate()+1);var g=t.getDay();if(g!=0&&g!=6)n--}return ('0'+t.getDate()).slice(-2)+'.'+('0'+(t.getMonth()+1)).slice(-2)}
+function rowHours(r){var t=0;(S.workers||[]).forEach(function(w){t+=num((r.lab||{})[w.n])});return t}
+function crew(r){return (S.workers||[]).filter(function(w){return num((r.lab||{})[w.n])>0})}
+function autoDays(r){var h=rowHours(r);if(h>0)return Math.max(1,Math.ceil(h/(CAP()*Math.max(1,crew(r).length))));if(r.unit=='hod.'&&num(r.qty)>0)return Math.max(1,Math.ceil(num(r.qty)/CAP()));return 1}
+function tdays(r){return num(r.days)>0?num(r.days):autoDays(r)}
+function phase(r){var n=(r.name||'').toLowerCase();
+  if(/dovoz|doprava/.test(n))return 0;if(/odvoz/.test(n))return 2;if(/uklid/.test(n))return 6;
+  if(/burani|obbuchani|sundani|skrabani|škrabani|vertani|zvetčet|baleni|vykop/.test(n))return 1;
+  if(/nahazani|perlinka|štuk|stukovani|sterkovani|nivelack|marmolit/.test(n))return 4;
+  if(/penitrace|malovani|natareni|natahnuti|struktura|vinil|barv/.test(n))return 5;return 3}
+function tasks(){var out=[];OBJ.forEach(function(o,oi){var ob=ST.objs[o.k];ob.rows.forEach(function(r,i){if(r.sec||!(num(r.price)>0))return;out.push({k:o.k,oi:oi,on:o.n,i:i,r:r,s:Math.max(0,num(r.start)),d:tdays(r)})})});
+  out.forEach(function(t){t.e=t.s+t.d});
+  var by={};out.forEach(function(t){by[t.r.id]=t});
+  function chk(t,seen){var d=t.r.dep&&by[t.r.dep];if(!d||d===t||seen.indexOf(d.r.id)>=0)return null;if(d.r.off)return d;return chk(d,seen.concat(t.r.id))}
+  out.forEach(function(t){t.by=by;t.blk=t.r.off?null:chk(t,[])});return out}
+function autoPlan(mode){
+  var base=0;OBJ.forEach(function(o){var ob=ST.objs[o.k],ts=[];
+    ob.rows.forEach(function(r){if(r.sec||!(num(r.price)>0))return;ts.push({r:r,p:phase(r)})});
+    var ps=[];ts.forEach(function(t){if(ps.indexOf(t.p)<0)ps.push(t.p)});ps.sort(function(a,b){return a-b});
+    var prevEnd=base,prevBest=null,maxEnd=base;
+    ps.forEach(function(p){var grp=ts.filter(function(t){return t.p==p}),end=prevEnd,best=null;
+      grp.forEach(function(t){t.r.start=prevEnd;t.r.dep=prevBest?prevBest.r.id:null;var d=tdays(t.r);if(prevEnd+d>=end){end=prevEnd+d}if(!best||d>tdays(best.r))best=t;if(t.r.req==null&&(p==0||p==2||p==6))t.r.req=true});
+      prevEnd=end;prevBest=best;maxEnd=Math.max(maxEnd,end)});
+    if(mode=='seq')base=maxEnd})}
+function spanOf(ts,k){var s=1e9,e=0;ts.forEach(function(t){if(t.k==k&&!t.r.off){s=Math.min(s,t.s);e=Math.max(e,t.e)}});return e?{s:s,e:e}:null}
+var GROUPS=[{n:'Уклід і вивіз сміття',re:/uklid|odvoz/i},{n:'Доставка матеріалів',re:/dovoz|doprava/i}];
+function loadGrid(ts,N){var W=S.workers,g={};W.forEach(function(w){g[w.n]=new Array(N).fill(0)});
+  ts.forEach(function(t){if(t.r.off)return;W.forEach(function(w){var h=num((t.r.lab||{})[w.n]);if(h>0)for(var d=t.s;d<t.e&&d<N;d++)g[w.n][d]+=h/t.d})});return g}
+function legacyPlanHTML(){
+  var ts=tasks(),end=0;ts.forEach(function(t){if(!t.r.off)end=Math.max(end,t.e)});var N=Math.min(80,Math.max(12,end+2));
+  var load=loadGrid(ts,N),cap=CAP(),warns=[];
+  S.workers.forEach(function(w){var bad=[],mx=0;load[w.n].forEach(function(v,d){if(v>cap+0.01){bad.push(d+1);mx=Math.max(mx,v)}});if(bad.length)warns.push('<b>'+esc(w.n)+'</b> перевантажений у дні '+bad.slice(0,8).join(', ')+(bad.length>8?'…':'')+': до '+mx.toFixed(1)+' год при ліміті '+cap+'. Рознесіть роботи в часі, передайте частину іншому працівнику або додайте людину (це збільшить витрати).')});
+  ts.forEach(function(t){var d=t.r.dep&&t.by[t.r.dep];if(d&&!d.r.off&&!t.r.off&&t.s<d.e)warns.push('«'+esc(short(t.r.name))+'» ('+t.on+') починається в день '+(t.s+1)+', але «'+esc(short(d.r.name))+'» закінчується на день '+d.e+'.');
+    if(t.blk)warns.push('<b>Немає де працювати:</b> «'+esc(short(t.r.name))+'» ('+t.on+') залежить від вимкненої роботи «'+esc(short(t.blk.r.name))+'». Увімкніть її або приберіть залежність.')});
+  var hasHrs=ts.some(function(t){return rowHours(t.r)>0});
+  var h='<div class="kpis">';
+  OBJ.forEach(function(o,oi){var sp=spanOf(ts,o.k);h+='<div class="kpi"><span><i class="sw" style="background:var(--o'+(oi+1)+')"></i>'+o.n+'</span><b>'+(sp?('день '+(sp.s+1)+' – '+sp.e+' · '+wdate(sp.e-1)):'—')+'</b></div>'});
+  var sq=0;OBJ.forEach(function(o){var sp=spanOf(ts,o.k);if(sp)sq+=sp.e-sp.s});
+  h+='<div class="kpi"><span>Усе разом (паралельно)</span><b>'+end+' роб. дн.</b></div><div class="kpi"><span>Якщо ставби по черзі</span><b>'+sq+' роб. дн.</b></div><div class="kpi '+(warns.length?'r':'g')+'"><span>Конфлікти</span><b>'+warns.length+'</b></div></div>';
+  h+='<div class="card"><div class="fg" style="align-items:end"><label class="f">Початок робіт<input type="date" id="pst" value="'+(ST.start||'')+'"></label><label class="f">Годин на день на людину<input type="number" id="pcap" value="'+cap+'" min="1" max="16"></label><button class="btn pri" id="pPar">Розкласти: ставби паралельно</button><button class="btn" id="pSeq">Розкласти: ставби по черзі</button></div><div class="note" style="margin-top:8px">Стартові дні, залежності та обов’язкові роботи тут запропоновані за типом роботи (завіз, знос, вивіз сміття, будівництво, штукатурка, фарбування, фінальний уклід). Усе редагується: це лише початкова пропозиція.</div></div>';
+  h+='<div class="card"><h3>Конфлікти й ризики ('+warns.length+')</h3>'+(warns.length?warns.map(function(w){return '<div class="sug"><p>'+w+'</p></div>'}).join(''):'<p class="note" style="margin:0">'+(hasHrs?'Конфліктів не знайдено.':'Години працівників ще не введені (блакитна колонка «Праця»), тому перевантаження людей не рахується. Натисніть «Підставити приклад витрат», щоб побачити, як це працює.')+'</p>')+'</div>';
+  h+='<div class="gridbox"><table class="gt"><thead><tr><th class="stk">Робота</th><th>Початок</th><th>Днів</th><th>Після</th><th title="Без цієї роботи інші не можуть іти">Обов.</th><th title="Знята галочка: роботу не виконуємо, дохід і витрати рядка обнуляються">Робимо</th>';
+  for(var d=0;d<N;d++)h+='<th class="dc" title="'+wdate(d)+'">'+(d+1)+'<br><small>'+wdate(d)+'</small></th>';
+  h+='</tr></thead><tbody>';
+  ts.slice().sort(function(a,b){return a.oi-b.oi||a.s-b.s||a.i-b.i}).forEach(function(t){var r=t.r,id='data-k="'+t.k+'" data-i="'+t.i+'"';
+    var opts='<option value="">—</option>'+ts.filter(function(x){return x.k==t.k&&x!==t}).map(function(x){return '<option value="'+x.r.id+'"'+(r.dep==x.r.id?' selected':'')+'>'+esc(short(x.r.name).slice(0,28))+'</option>'}).join('');
+    h+='<tr'+(r.off?' class="off"':'')+'><td class="stk"><i class="sw" style="background:var(--o'+(t.oi+1)+')"></i>'+esc(short(r.name))+(rowHours(r)?' <small class="note">'+rowHours(r)+' год</small>':'')+'</td>'
+     +'<td><input class="num" style="width:54px" type="number" min="0" data-pf="start" '+id+' value="'+t.s+'" title="Номер дня мінус 1 (0 = перший день)"></td>'
+     +'<td><input class="num" style="width:54px" type="number" min="1" data-pf="days" '+id+' value="'+t.d+'" title="'+(num(r.days)>0?'задано вручну':(rowHours(r)>0?'з годин і людей':'припущення: 1 день'))+'"></td>'
+     +'<td><select data-pf="dep" '+id+' style="max-width:130px;font:inherit;background:var(--input);color:var(--fg);border:1px solid var(--line);border-radius:5px">'+opts+'</select></td>'
+     +'<td style="text-align:center"><input type="checkbox" data-pf="req" '+id+(r.req?' checked':'')+'></td><td style="text-align:center"><input type="checkbox" data-pf="on" '+id+(r.off?'':' checked')+'></td>';
+    for(var d=0;d<N;d++){var on=!r.off&&d>=t.s&&d<t.e;h+='<td class="gc'+(on?(t.blk?' blk':' bar'):'')+'"'+(on?' style="--c:var(--o'+(t.oi+1)+')"':'')+'></td>'}
+    h+='</tr>'});
+  h+='</tbody></table></div><div class="note">Колір смужки = ставба. Червона штриховка: робота заблокована, бо передумова вимкнена.</div>';
+  h+='<div class="card"><h3>Завантаження людей (год/день, ліміт '+cap+')</h3><div class="scroll"><table class="gt"><thead><tr><th class="stk">Працівник</th>';
+  for(var d=0;d<N;d++)h+='<th class="dc">'+(d+1)+'</th>';h+='</tr></thead><tbody>';
+  S.workers.forEach(function(w){h+='<tr><td class="stk">'+esc(w.n)+'</td>';load[w.n].forEach(function(v){h+='<td class="gc ld'+(v>cap+0.01?' over':(v>0?' ok':''))+'">'+(v>0?Math.round(v*10)/10:'')+'</td>'});h+='</tr>'});
+  h+='</tbody></table></div><div class="note">Одна людина не може бути на двох ставбах одночасно. Червоне: у цей день людині потрібно більше годин, ніж ліміт.</div></div>';
+  h+='<div class="card"><h3>Спільні роботи на кількох ставбах</h3><div class="note" style="margin-bottom:8px">Якщо всі три ставби прибирають або возять матеріал одночасно, потрібно більше людей і рейсів, тож витрати вищі. Одна бригада по черзі дешевша, але займає більше днів. Оцініть і виберіть самі.</div>';
+  GROUPS.forEach(function(G,gi){var rows=ts.filter(function(t){return G.re.test(t.r.name||'')&&!t.r.off});if(rows.length<2){return}
+    var cs=0,mx=0,sm=0;rows.forEach(function(t){cs+=cost(t.r);mx=Math.max(mx,t.d);sm+=t.d});var sh=num((ST.share||{})[G.n]);
+    var raw=0;rows.forEach(function(t){raw+=cost(t.r)/(1-num(t.r.disc)/100)});
+    h+='<div class="sug"><p><b>'+G.n+'</b>: '+rows.length+' рядки (<span class="note">'+rows.map(function(t){return t.on}).join(', ')+'</span>)</p><div class="res"><div><span>Окремі бригади одночасно</span><span>'+fmt(raw)+' Kč · '+mx+' дн.</span></div><div><span>Одна бригада по черзі, економія '+sh+'%</span><span>'+fmt(raw*(1-sh/100))+' Kč · '+sm+' дн.</span></div><div><span>Зараз у кошторисі</span><span>'+fmt(cs)+' Kč</span></div></div><div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap"><label class="f" style="width:160px">Економія від спільної бригади, %<input type="number" min="0" max="90" data-sh="'+gi+'" value="'+sh+'"></label><button class="btn sm pri" data-shap="'+gi+'">Застосувати до рядків</button><button class="btn sm" data-shrs="'+gi+'">Прибрати</button></div></div>'});
+  h+='</div>';return h}
+function planHTML(){return '<div class="card"><h3>Місячний графік і Telegram Mini App · 3 STAVBY</h3><p class="note">6 працівників · кольорові години за кожну STAVBA · дві STAVBY в одному дні · адреси, переїзди й дедлайни. Натисніть на дату для редагування. Дані плану демонстраційні і поки не синхронізовані з фінансовою моделлю.</p></div><iframe id="reno-monthly" title="Місячний графік працівників" style="display:block;width:100%;height:1220px;border:1px solid var(--line);border-radius:10px;background:#f4f6f5" loading="eager"></iframe><details class="card"><summary style="cursor:pointer;font-weight:600">Детальний план робіт (попередній Гант)</summary>'+legacyPlanHTML()+'</details>'}
+function bindPlan(){
+  var q=function(s,f){var els=document.querySelectorAll(s);for(var i=0;i<els.length;i++)f(els[i])};
+  var st=$('#pst');if(st)st.onchange=function(){ST.start=st.value||nextMon();render()};
+  var pc=$('#pcap');if(pc)pc.onchange=function(){ST.cap=num(pc.value)||8;render()};
+  var pp=$('#pPar');if(pp)pp.onclick=function(){autoPlan('par');render()};
+  var ps=$('#pSeq');if(ps)ps.onclick=function(){autoPlan('seq');render()};
+  q('[data-pf]',function(el){el.onchange=function(){var r=ST.objs[el.dataset.k].rows[+el.dataset.i],f=el.dataset.pf;
+    if(f=='start')r.start=Math.max(0,num(el.value));else if(f=='days')r.days=Math.max(1,num(el.value)||1);else if(f=='dep')r.dep=el.value||null;else if(f=='req')r.req=el.checked;else if(f=='on')r.off=!el.checked;render()}});
+  q('[data-sh]',function(el){el.onchange=function(){ST.share=ST.share||{};ST.share[GROUPS[+el.dataset.sh].n]=num(el.value);render()}});
+  function grp(gi,v){tasks().forEach(function(t){if(GROUPS[gi].re.test(t.r.name||''))t.r.disc=v})}
+  q('[data-shap]',function(el){el.onclick=function(){grp(+el.dataset.shap,num((ST.share||{})[GROUPS[+el.dataset.shap].n]));render();toast('Знижку застосовано до рядків')}});
+  q('[data-shrs]',function(el){el.onclick=function(){grp(+el.dataset.shrs,0);render()}})}
+
+/* ---------- Гроші та ризики ---------- */
+function withObj(k,f){var s=S;S=ST.objs[k];try{return f()}finally{S=s}}
+function RK(){ST.risk=Object.assign({received:360850,objs:['kral'],reservePct:10,sickW:'',sickDays:3,brig:250,extra:0,matUp:10,rework:8,over:0,pen:0},ST.risk||{});ST.log=ST.log||[];return ST.risk}
+function rObjs(){var o=RK().objs;return o&&o.length?o:['kral']}
+function agg(){var A={inc:0,cost:0,mat:0,deliv:0,lab:0,oth:0,hrs:{}};
+  rObjs().forEach(function(k){withObj(k,function(){var T=totals(S.rows);['inc','cost','mat','deliv','lab','oth'].forEach(function(q){A[q]+=T[q]});
+    S.rows.forEach(function(r){if(r.sec||r.off)return;S.workers.forEach(function(w){var h=num((r.lab||{})[w.n]);if(h)A.hrs[w.n]=(A.hrs[w.n]||0)+h*kf(r)})})})});return A}
+function cashflow(){var ts=tasks().filter(function(t){return rObjs().indexOf(t.k)>=0&&!t.r.off}),W={};
+  function add(w,c,v){if(!v)return;W[w]=W[w]||{wage:0,mat:0,deliv:0,oth:0};W[w][c]+=v}
+  ts.forEach(function(t){var r=t.r;withObj(t.k,function(){var lc=labCost(r),m=mtv(r),dd=dv(r),o=otv(r)+custCost(r);
+    for(var x=t.s;x<t.e;x++)add(Math.floor(x/5),'wage',lc/t.d);
+    add(Math.floor(t.s/5),'mat',m);add(Math.floor(t.s/5),'deliv',dd);add(Math.floor((t.e-1)/5),'oth',o)})});
+  var keys=Object.keys(W).map(Number),n=keys.length?Math.max.apply(null,keys)+1:0,rows=[],bal=num(RK().received);
+  for(var w=0;w<n;w++){var x=W[w]||{wage:0,mat:0,deliv:0,oth:0},out=x.wage+x.mat+x.deliv+x.oth;bal-=out;rows.push({w:w,wage:x.wage,mat:x.mat,deliv:x.deliv,oth:x.oth,out:out,bal:bal})}
+  return rows}
+function cashSVG(rows,rec,res){
+  if(!rows.length)return '<p class="note">Немає витрат у графіку. Введіть матеріали, доставку та години працівників.</p>';
+  var Wd=640,Ht=190,pl=44,pb=22,pt=10,n=rows.length,bw=Math.min(40,(Wd-pl-10)/n*0.7),step=(Wd-pl-10)/n;
+  var lo=Math.min(0,Math.min.apply(null,rows.map(function(r){return r.bal}))),hi=rec;var sc=function(v){return pt+(Ht-pt-pb)*(1-(v-lo)/(hi-lo||1))};
+  var s='<svg viewBox="0 0 '+Wd+' '+Ht+'" style="width:100%;height:auto;max-height:260px" role="img" aria-label="Залишок грошей по тижнях">';
+  [0,0.5,1].forEach(function(f){var v=lo+(hi-lo)*f,y=sc(v);s+='<line x1="'+pl+'" x2="'+(Wd-6)+'" y1="'+y+'" y2="'+y+'" stroke="var(--line)"/><text x="'+(pl-4)+'" y="'+(y+3)+'" text-anchor="end" font-size="10" fill="var(--mut)">'+fmt(v/1000)+'k</text>'});
+  if(res>0)s+='<line x1="'+pl+'" x2="'+(Wd-6)+'" y1="'+sc(res)+'" y2="'+sc(res)+'" stroke="var(--y-fg)" stroke-dasharray="4 3"/><text x="'+(Wd-8)+'" y="'+(sc(res)-3)+'" text-anchor="end" font-size="10" fill="var(--y-fg)">резерв</text>';
+  var pts=[];rows.forEach(function(r,i){var x=pl+step*i+step/2;s+='<rect x="'+(x-bw/2)+'" y="'+sc(lo+r.out)+'" width="'+bw+'" height="'+Math.max(1,sc(lo)-sc(lo+r.out))+'" fill="var(--o1)" opacity=".55"/><text x="'+x+'" y="'+(Ht-6)+'" text-anchor="middle" font-size="10" fill="var(--mut)">т'+(r.w+1)+'</text>';pts.push(x+','+sc(r.bal))});
+  s+='<polyline points="'+pl+','+sc(rec)+' '+pts.join(' ')+'" fill="none" stroke="var(--g-fg)" stroke-width="2.5"/>';
+  rows.forEach(function(r,i){s+='<circle cx="'+(pl+step*i+step/2)+'" cy="'+sc(r.bal)+'" r="3.5" fill="'+(r.bal<0?'var(--r-fg)':'var(--g-fg)')+'"/>'});
+  return s+'</svg><div class="note"><i class="sw" style="background:var(--o1);opacity:.55"></i>виплати за тиждень &nbsp; <i class="sw" style="background:var(--g-fg)"></i>залишок грошей</div>'}
+function pillFor(profit,base){var m=base?profit/base*100:0;return '<span class="pill '+(profit<0?'r':(m>=S.target?'g':'y'))+'">'+(base?m.toFixed(0)+'%':'—')+'</span>'}
+function logSum(){var L={mat:0,deliv:0,wage:0,oth:0};(ST.log||[]).forEach(function(e){if(rObjs().indexOf(e.k)>=0)L[e.c]=(L[e.c]||0)+num(e.a)});return L}
+function moneyHTML(){
+  var R=RK(),A=agg(),rec=num(R.received),res=rec*num(R.reservePct)/100,hasCost=A.cost>0;
+  var workers=S.workers,hw=workers.slice().sort(function(a,b){return (A.hrs[b.n]||0)-(A.hrs[a.n]||0)})[0];
+  var sw=workers.filter(function(w){return w.n==R.sickW})[0]||hw,hrsW=A.hrs[sw.n]||0,N=num(R.sickDays);
+  var lost=Math.min(hrsW,N*CAP()),loaded=function(w){return num(w.r)*(1+num(R.extra)/100)};
+  var wait=N*(num(R.over)+num(R.pen)),repl=lost*(num(R.brig)-loaded(sw)),sick=Math.min(wait,Math.max(0,repl)||wait);
+  if(repl<wait)sick=Math.max(repl,0);else sick=wait;
+  var matR=A.mat*num(R.matUp)/100,reR=A.lab*num(R.rework)/100;
+  var base=rec-A.cost,scen=[
+   {n:'Базовий план',d:0,note:'Усе йде за планом.'},
+   {n:'Захворів '+sw.n+' на '+N+' дн.',d:sick,note:repl<wait?'Дешевше замінити бригадником ('+fmt(repl)+' Kč), ніж чекати ('+fmt(wait)+' Kč: накладні та штрафи за затримку).':'Дешевше почекати: затримка '+N+' дн. коштує '+fmt(wait)+' Kč, заміна '+fmt(Math.max(repl,0))+' Kč.'},
+   {n:'Матеріали дорожчі на '+num(R.matUp)+'%',d:matR,note:'Закупити матеріали одразу на старті й зафіксувати ціну.'},
+   {n:'Переробка '+num(R.rework)+'% робіт',d:reR,note:'Приймайте етапи по черзі, фотофіксація до закриття стіни.'}];
+  var all=sick+matR+reR;scen.push({n:'Усе погане разом',d:all,note:'Рекомендований резерв не менший за цю суму.'});
+  var h='<div class="warn"><b>Припущення про суму.</b> 360 850 Kč не збігається ні з кошторисом kralupy2 (363 750), ні з «Копією» (359 750). За замовчуванням віднесено до kralupy2 (різниця −2 900 Kč). Змініть об’єкт нижче, якщо це оплата за інше.</div>';
+  h+='<div class="card"><h3>Скільки отримано і за що</h3><div class="fg"><label class="f">Отримано від замовника, Kč<input id="rk_received" data-rk="received" type="number" value="'+rec+'"></label><label class="f">Резерв на ризики, % від суми<input data-rk="reservePct" type="number" value="'+num(R.reservePct)+'"></label></div><div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:8px">'+OBJ.map(function(o){return '<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-ro="'+o.k+'"'+(rObjs().indexOf(o.k)>=0?' checked':'')+'> '+o.n+'</label>'}).join('')+'</div><div class="note" style="margin-top:6px">Оплата покриває відмічені ставби. Кошторисний дохід відмічених: '+fmt(A.inc)+' Kč. '+(A.inc?(rec<A.inc?'Замовник заплатив на '+fmt(A.inc-rec)+' Kč менше за кошторис.':(rec>A.inc?'Отримано на '+fmt(rec-A.inc)+' Kč більше за кошторис.':'Збігається з кошторисом.')):'')+'</div></div>';
+  var k=!hasCost?'':(base-res<0?'r':((base-res)/rec*100>=S.target?'g':'y'));
+  h+='<div class="kpis"><div class="kpi"><span>Отримано</span><b>'+fmt(rec)+'</b></div><div class="kpi"><span>Заплановані витрати</span><b>'+fmt(A.cost)+'</b></div><div class="kpi"><span>· матеріали / доставка</span><b>'+fmt(A.mat)+' / '+fmt(A.deliv)+'</b></div><div class="kpi"><span>· зарплати</span><b>'+fmt(A.lab)+'</b></div><div class="kpi"><span>Резерв</span><b>'+fmt(res)+'</b></div><div class="kpi '+k+'"><span>Чистий прибуток після резерву</span><b>'+(hasCost?fmt(base-res)+' Kč':'—')+'</b></div></div>';
+  if(!hasCost)h+='<div class="warn">Витрати ще не введені, тому прибуток не рахується. Заповніть блакитні колонки на вкладках ставб або натисніть «Підставити приклад витрат» угорі.</div>';
+  else h+='<div class="card"><b>Запас міцності:</b> витрати можуть вирости на <b>'+fmt(base)+' Kč ('+(A.cost?(base/A.cost*100).toFixed(0):0)+'%)</b> до нуля прибутку, а з урахуванням резерву на '+fmt(base-res)+' Kč. '+(base-res<0?'<span style="color:var(--r-fg);font-weight:700">Резерв не вкладається: потрібно знизити витрати або збільшити ціну.</span>':'')+'</div>';
+  h+='<div class="card"><h3>Сценарії ризиків</h3><div class="fg"><label class="f">Хворіє працівник<select data-rk="sickW">'+workers.map(function(w){return '<option'+(w.n==sw.n?' selected':'')+'>'+esc(w.n)+'</option>'}).join('')+'</select></label><label class="f">Днів відсутності<input data-rk="sickDays" type="number" value="'+N+'"></label><label class="f">Ставка бригадника, Kč/год (приклад)<input data-rk="brig" type="number" value="'+num(R.brig)+'"></label><label class="f">Відрахування на працівника, % (0 якщо без)<input data-rk="extra" type="number" value="'+num(R.extra)+'"></label><label class="f">Подорожчання матеріалів, %<input data-rk="matUp" type="number" value="'+num(R.matUp)+'"></label><label class="f">Переробка, % від ЗП<input data-rk="rework" type="number" value="'+num(R.rework)+'"></label><label class="f">Накладні за день затримки, Kč<input data-rk="over" type="number" value="'+num(R.over)+'"></label><label class="f">Штраф за день затримки, Kč<input data-rk="pen" type="number" value="'+num(R.pen)+'"></label></div>'
+   +'<div class="scroll" style="margin-top:10px"><table class="tbl"><thead><tr><th>Сценарій</th><th>Додаткові витрати</th><th>Прибуток</th><th>Маржа</th><th>Що робити</th></tr></thead><tbody>'
+   +scen.map(function(s){var p=base-s.d;return '<tr><td>'+esc(s.n)+'</td><td class="out">'+(s.d?'+'+fmt(s.d):'0')+'</td><td class="out">'+(hasCost?fmt(p):'—')+'</td><td>'+(hasCost?pillFor(p,rec):'')+'</td><td style="white-space:normal;min-width:240px">'+esc(s.note)+'</td></tr>'}).join('')+'</tbody></table></div>'
+   +'<div class="note" style="margin-top:6px">Ставка бригадника, накладні й штрафи у файлі відсутні. Значення за замовчуванням умовні, введіть реальні. Резерв '+fmt(res)+' Kč '+(res>=all?'покриває':'<b>не покриває</b>')+' сценарій «усе погане разом» ('+fmt(all)+' Kč).</div></div>';
+  h+='<div class="card"><h3>Власні працівники чи бригада</h3><div class="scroll"><table class="tbl"><thead><tr><th>Працівник</th><th>Годин у плані</th><th>Ставка з відрахуваннями</th><th>Бригадник, Kč/год</th><th>Економія / переплата</th><th>Висновок</th></tr></thead><tbody>'
+   +(workers.filter(function(w){return A.hrs[w.n]>0}).map(function(w){var sv=A.hrs[w.n]*(loaded(w)-num(R.brig));return '<tr><td>'+esc(w.n)+'</td><td class="out">'+A.hrs[w.n]+'</td><td class="out">'+fmt(loaded(w))+'</td><td class="out">'+fmt(R.brig)+'</td><td class="out" style="color:var(--'+(sv>0?'g':'r')+'-fg);font-weight:700">'+(sv>0?'+':'')+fmt(sv)+'</td><td style="white-space:normal">'+(sv>0?'Бригада вигідніша; перевірте якість і гарантію.':'Власний працівник дешевший.')+'</td></tr>'}).join('')||'<tr><td colspan="6" class="note">Годин ще немає.</td></tr>')+'</tbody></table></div><div class="note">Бригада також скорочує строки: паралельна робота з власними. Ціну за годину порівнюйте з вашою реальною пропозицією бригади.</div></div>';
+  var rows=cashflow(),minb=rows.length?Math.min.apply(null,rows.map(function(r){return r.bal})):rec;
+  h+='<div class="card"><h3>Рух грошей по тижнях</h3>'+cashSVG(rows,rec,res)+(rows.length?'<div class="'+(minb<0?'warn':'note')+'" style="margin:6px 0">'+(minb<0?'<b>Касовий розрив:</b> залишок падає нижче нуля. Домовтеся про аванс від замовника або зсуньте закупівлі.':'Найнижчий залишок: '+fmt(minb)+' Kč'+(minb<res?' (нижче резерву)':''))+'</div><div class="scroll"><table class="tbl"><thead><tr><th>Тиждень</th><th>ЗП (п’ятниця)</th><th>Матеріали</th><th>Доставка</th><th>Інше</th><th>Разом</th><th>Залишок</th></tr></thead><tbody>'+rows.map(function(r){return '<tr><td>т'+(r.w+1)+' · '+wdate(r.w*5)+'</td><td class="out">'+fmt(r.wage)+'</td><td class="out">'+fmt(r.mat)+'</td><td class="out">'+fmt(r.deliv)+'</td><td class="out">'+fmt(r.oth)+'</td><td class="out">'+fmt(r.out)+'</td><td class="out" style="color:var(--'+(r.bal<0?'r':'g')+'-fg);font-weight:700">'+fmt(r.bal)+'</td></tr>'}).join('')+'</tbody></table></div><div class="note">Таблиця рахується з вкладки «Графік»: ЗП за години тижня, матеріали й доставка на старті роботи.</div>':'')+'</div>';
+  var L=logSum(),plan={mat:A.mat,deliv:A.deliv,wage:A.lab,oth:A.oth},cn={mat:'Матеріали',deliv:'Доставка',wage:'Зарплати',oth:'Інше'},fc=0,tf=0;
+  h+='<div class="card"><h3>Факт: журнал витрат</h3><div class="fg" style="align-items:end"><label class="f">Дата<input type="date" id="lg_d" value="'+new Date().toISOString().slice(0,10)+'"></label><label class="f">Ставба<select id="lg_k">'+OBJ.map(function(o){return '<option value="'+o.k+'">'+o.n+'</option>'}).join('')+'</select></label><label class="f">Стаття<select id="lg_c">'+Object.keys(cn).map(function(c){return '<option value="'+c+'">'+cn[c]+'</option>'}).join('')+'</select></label><label class="f">Сума, Kč<input id="lg_a" type="number"></label><label class="f">Нотатка<input id="lg_n" placeholder="напр. цемент Baumit або ЗП Slavko"></label><button class="btn pri" id="lgAdd">Записати</button></div>'
+   +'<div class="scroll" style="margin-top:10px"><table class="tbl"><thead><tr><th>Стаття</th><th>План</th><th>Факт</th><th>Прогноз</th><th>Стан</th></tr></thead><tbody>'
+   +Object.keys(cn).map(function(c){var p=plan[c],f=L[c]||0,fo=Math.max(p,f);fc+=fo;tf+=f;var st=f>p&&p>0||(f>0&&!p)?'r':(p&&f>p*0.8?'y':'g');return '<tr><td>'+cn[c]+'</td><td class="out">'+fmt(p)+'</td><td class="out">'+fmt(f)+'</td><td class="out">'+fmt(fo)+'</td><td><span class="pill '+st+'">'+(st=='r'?'перевитрата':(st=='y'?'майже ліміт':'в нормі'))+'</span></td></tr>'}).join('')
+   +'<tr class="tot"><td>Разом</td><td class="out">'+fmt(A.cost)+'</td><td class="out">'+fmt(tf)+'</td><td class="out">'+fmt(fc)+'</td><td><b>Прогноз прибутку: '+fmt(rec-fc)+' Kč</b></td></tr></tbody></table></div>'
+   +((ST.log||[]).length?'<div class="scroll" style="margin-top:8px"><table class="tbl"><tbody>'+ST.log.slice().reverse().slice(0,12).map(function(e,ix){var real=ST.log.length-1-ix;return '<tr><td>'+esc(e.d)+'</td><td>'+esc((OBJ.filter(function(o){return o.k==e.k})[0]||{}).n)+'</td><td>'+cn[e.c]+'</td><td class="out">'+fmt(e.a)+'</td><td style="white-space:normal">'+esc(e.t||'')+'</td><td><button class="btn sm" data-lgdel="'+real+'">×</button></td></tr>'}).join('')+'</tbody></table></div>':'<div class="note" style="margin-top:6px">Записуйте кожну витрату в день, коли вона сталася. Прогноз прибутку перераховується сам: береться більше з плану і факту по кожній статті.</div>')+'</div>';
+  var tips=[];
+  if(hasCost&&base-res<0)tips.push('Резерв не вкладається у залишок. Підніміть ціни в рядках з червоною маржею (вкладка ставби, «Важелі маржі») або зніміть частину витрат.');
+  if(rows.length&&minb<0)tips.push('Є касовий розрив: попросіть аванс або поділіть оплату замовника на етапи.');
+  Object.keys(A.hrs).forEach(function(n){var w=workers.filter(function(x){return x.n==n})[0];if(w&&A.hrs[n]*num(w.r)>0.35*A.lab&&A.lab>0)tips.push(n+' виконує більшу частину робіт: хвороба цієї людини зірве строки. Знайдіть заміну заздалегідь.')});
+  tips.push('Зафіксуйте ціни на матеріали й закупіть їх одним завозом на початку, щоб зменшити витрати на доставку.');
+  h+='<div class="card"><h3>Що робити власнику</h3>'+tips.map(function(t){return '<div class="sug"><p>'+esc(t)+'</p></div>'}).join('')+'</div>';
+  return h}
+function bindMoney(){
+  var R=RK(),q=function(s,f){var els=document.querySelectorAll(s);for(var i=0;i<els.length;i++)f(els[i])};
+  q('[data-rk]',function(el){el.onchange=function(){R[el.dataset.rk]=el.tagName=='SELECT'?el.value:num(el.value);render()}});
+  q('[data-ro]',function(el){el.onchange=function(){var s=[];document.querySelectorAll('[data-ro]').forEach(function(c){if(c.checked)s.push(c.dataset.ro)});R.objs=s.length?s:['kral'];render()}});
+  var a=$('#lgAdd');if(a)a.onclick=function(){var v=num($('#lg_a').value);if(!v)return;ST.log.push({d:$('#lg_d').value,k:$('#lg_k').value,c:$('#lg_c').value,a:v,t:$('#lg_n').value});render()};
+  q('[data-lgdel]',function(el){el.onclick=function(){ST.log.splice(+el.dataset.lgdel,1);render()}})}
+
+if(!ST.planInit){autoPlan('par');ST.planInit=true}
+render();
+})();
+</script>
+
+</body></html>

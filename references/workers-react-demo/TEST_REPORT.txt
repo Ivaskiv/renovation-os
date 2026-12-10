@@ -1,0 +1,13 @@
+MODULE: WORKERS-UI-01 · React demo artifact
+STATUS: PARTIAL_PASS
+PROBLEM: Owner worker page requested as React UI with workbook-backed sample data; local Mac repo unavailable in this environment.
+ROOT_CAUSE: Prior BLOCKED refers to missing canonical Work Dictionary/Workers persistence, not a limitation on UI-only preview.
+CHANGED: Created TSX component, scoped CSS, demo fixture, pure logic utilities, integration prompt and tests.
+FILES_CHANGED: No files in user's local repository. New downloadable artifact only.
+TESTS: 7/7 targeted business-logic tests PASS, Node built-in test runner.
+TYPECHECK: Strict tsc PASS for pure workersDemoLogic.ts and workersDemoData.ts. TSX syntax parsed PASS; complete React typecheck NOT RUN because React types/dependencies unavailable in this container.
+BUILD: NOT RUN; npm registry DNS unavailable in this environment, existing Vite app not mounted.
+MANUAL_OR_LIVE_TEST: Not performed. No Supabase writes or browser integration.
+DATA SOURCE: Excel sheet Řaři!A2:B6 (five worker names and historical rates), workbook Specializations!A2:G21 (20 DRAFT), scenario 2026-11-20 5 x 11h (user-provided). Other assignments/plans/payouts clearly labeled DEMO.
+RISKS: Must integrate source into actual CrewWorkspace; full project typecheck, lint, build and browser smoke test still required. Historical rates are illustrative only.
+NEXT_SINGLE_BLOCKER: Add supplied source to existing Crew workspace and run actual repo checks; do NOT block on production persistence for a DEMO page.

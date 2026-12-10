@@ -1,0 +1,2779 @@
+{
+  "schema_version": 1,
+  "document": "RENOVATION OS — corporate terminology draft",
+  "generated_on": "2026-11-20",
+  "source_file": "Prace  (1).xlsx",
+  "source_sha256": "315ba36e8c490cf421855b31d7f398c0c60a1f7702e59b570233e81b5fa0888d",
+  "status": "REFERENCE_DRAFT_NOT_OWNER_APPROVED",
+  "authoritative_store": "Supabase tenant-scoped catalog after authenticated OWNER approval",
+  "extraction": {
+    "material_source_sheet": "списки",
+    "material_source_columns": "I:N",
+    "work_source_sheets": [
+      "FANDA SVITINSKYJ",
+      "kralupy2",
+      "fasada Cakovice"
+    ]
+  },
+  "units": [
+    {
+      "source_row": 2,
+      "code": "bal.",
+      "description": "balení (bal.) — упаковки"
+    },
+    {
+      "source_row": 3,
+      "code": "p.m.",
+      "description": "běžné metry (bm / p.m.) — погонні метри"
+    },
+    {
+      "source_row": 4,
+      "code": "dny",
+      "description": "dny (dny) — дні"
+    },
+    {
+      "source_row": 5,
+      "code": "hod.",
+      "description": "hodiny (hod.) — години"
+    },
+    {
+      "source_row": 6,
+      "code": "kg",
+      "description": "kilogramy (kg) — кілограми"
+    },
+    {
+      "source_row": 7,
+      "code": "ks",
+      "description": "kusy (ks) — штуки"
+    },
+    {
+      "source_row": 8,
+      "code": "l",
+      "description": "litry (l) — літри"
+    },
+    {
+      "source_row": 9,
+      "code": "m",
+      "description": "metry (m) — метри"
+    },
+    {
+      "source_row": 10,
+      "code": "m²",
+      "description": "metry čtvereční (m²) — квадратні метри"
+    },
+    {
+      "source_row": 11,
+      "code": "m³",
+      "description": "metry krychlové (m³) — кубічні метри"
+    },
+    {
+      "source_row": 12,
+      "code": "místnosti",
+      "description": "místnost (místnosti) — приміщення"
+    },
+    {
+      "source_row": 13,
+      "code": "pytel",
+      "description": "pytel (pytel) — мішок"
+    },
+    {
+      "source_row": 14,
+      "code": "sada/y",
+      "description": "sady (sada / sady) — комплекти"
+    },
+    {
+      "source_row": 15,
+      "code": "set",
+      "description": "set (set) — набір"
+    },
+    {
+      "source_row": 16,
+      "code": "tuba",
+      "description": "tuba (tuba) — туба"
+    },
+    {
+      "source_row": 17,
+      "code": "úkon",
+      "description": "úkon — робоча операція / виконана дія"
+    }
+  ],
+  "categories": [
+    {
+      "cs": "Příčky",
+      "uk_source_label": "Перегородки",
+      "status": "SOURCE_UNVERIFIED"
+    },
+    {
+      "cs": "Strop",
+      "uk_source_label": "Стеля",
+      "status": "SOURCE_UNVERIFIED"
+    },
+    {
+      "cs": "Dlažby",
+      "uk_source_label": "Плитка",
+      "status": "SOURCE_UNVERIFIED"
+    },
+    {
+      "cs": "Elektrika",
+      "uk_source_label": "Електрика",
+      "status": "SOURCE_UNVERIFIED"
+    },
+    {
+      "cs": "Voda",
+      "uk_source_label": "Водопровід",
+      "status": "SOURCE_UNVERIFIED"
+    },
+    {
+      "cs": "Sanitár",
+      "uk_source_label": "Сантехніка",
+      "status": "SOURCE_UNVERIFIED"
+    },
+    {
+      "cs": "Dveře",
+      "uk_source_label": "Двері",
+      "status": "SOURCE_UNVERIFIED"
+    },
+    {
+      "cs": "Přípravné práce",
+      "uk_source_label": "Підготовчі роботи",
+      "status": "SOURCE_UNVERIFIED"
+    },
+    {
+      "cs": "Malování",
+      "uk_source_label": "Малювання",
+      "status": "SOURCE_UNVERIFIED"
+    }
+  ],
+  "materials_draft": [
+    {
+      "source_code": "SPISKI-001",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 2,
+        "range": "I2:N2"
+      },
+      "category_cs": "Příčky",
+      "category_uk_source": "Перегородки",
+      "name_cs_source": "CV profil",
+      "specification_source": "7,5 × 2600mm",
+      "unit_source": "ks",
+      "note_uk_source": "Несучий профіль",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-002",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 3,
+        "range": "I3:N3"
+      },
+      "category_cs": "Příčky",
+      "category_uk_source": "Перегородки",
+      "name_cs_source": "UV profil",
+      "specification_source": "7,5 × 4000mm",
+      "unit_source": "ks",
+      "note_uk_source": "Направляючий профіль",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-003",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 4,
+        "range": "I4:N4"
+      },
+      "category_cs": "Příčky",
+      "category_uk_source": "Перегородки",
+      "name_cs_source": "Páska akustická",
+      "specification_source": "7,5mm",
+      "unit_source": "m",
+      "note_uk_source": "Ущільнювальна стрічка",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-004",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 5,
+        "range": "I5:N5"
+      },
+      "category_cs": "Příčky",
+      "category_uk_source": "Перегородки",
+      "name_cs_source": "Natlukačky hmoždinka",
+      "specification_source": "6/35mm",
+      "unit_source": "bal",
+      "note_uk_source": "Дюбелі для кріплення",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-005",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 6,
+        "range": "I6:N6"
+      },
+      "category_cs": "Příčky",
+      "category_uk_source": "Перегородки",
+      "name_cs_source": "Šrouby na SDK",
+      "specification_source": "25mm",
+      "unit_source": "bal",
+      "note_uk_source": "Короткі шурупи",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-006",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 7,
+        "range": "I7:N7"
+      },
+      "category_cs": "Příčky",
+      "category_uk_source": "Перегородки",
+      "name_cs_source": "Šrouby na SDK",
+      "specification_source": "35mm",
+      "unit_source": "bal",
+      "note_uk_source": "Довгі шурупи",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-007",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 8,
+        "range": "I8:N8"
+      },
+      "category_cs": "Příčky",
+      "category_uk_source": "Перегородки",
+      "name_cs_source": "SDK bílé desky",
+      "specification_source": "2000×1250×12,5mm",
+      "unit_source": "ks",
+      "note_uk_source": "Гіпсокартон білий",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-008",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 9,
+        "range": "I9:N9"
+      },
+      "category_cs": "Příčky",
+      "category_uk_source": "Перегородки",
+      "name_cs_source": "SDK zelený",
+      "specification_source": "",
+      "unit_source": "ks",
+      "note_uk_source": "Вологостійкий ГКЛ",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-009",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 10,
+        "range": "I10:N10"
+      },
+      "category_cs": "Příčky",
+      "category_uk_source": "Перегородки",
+      "name_cs_source": "OSB deska",
+      "specification_source": "4PD-22×2500×675mm",
+      "unit_source": "ks",
+      "note_uk_source": "Конструкційна плита",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-010",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 11,
+        "range": "I11:N11"
+      },
+      "category_cs": "Příčky",
+      "category_uk_source": "Перегородки",
+      "name_cs_source": "Tmel Uniflot",
+      "specification_source": "5kg",
+      "unit_source": "pytel",
+      "note_uk_source": "Базова шпаклівка",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-011",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 12,
+        "range": "I12:N12"
+      },
+      "category_cs": "Příčky",
+      "category_uk_source": "Перегородки",
+      "name_cs_source": "Finální tmel",
+      "specification_source": "",
+      "unit_source": "pytel",
+      "note_uk_source": "Фінішна шпаклівка",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-012",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 13,
+        "range": "I13:N13"
+      },
+      "category_cs": "Příčky",
+      "category_uk_source": "Перегородки",
+      "name_cs_source": "Skelná páska",
+      "specification_source": "solid",
+      "unit_source": "m",
+      "note_uk_source": "Армуюча стрічка",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-013",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 14,
+        "range": "I14:N14"
+      },
+      "category_cs": "Příčky",
+      "category_uk_source": "Перегородки",
+      "name_cs_source": "Samolepící páska",
+      "specification_source": "",
+      "unit_source": "m",
+      "note_uk_source": "Самоклеюча стрічка",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-014",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 15,
+        "range": "I15:N15"
+      },
+      "category_cs": "Příčky",
+      "category_uk_source": "Перегородки",
+      "name_cs_source": "Vata",
+      "specification_source": "60mm",
+      "unit_source": "m²",
+      "note_uk_source": "Теплоізоляція",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-015",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 16,
+        "range": "I16:N16"
+      },
+      "category_cs": "Příčky",
+      "category_uk_source": "Перегородки",
+      "name_cs_source": "Futra na dveře",
+      "specification_source": "",
+      "unit_source": "set",
+      "note_uk_source": "Дверна коробка",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-016",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 17,
+        "range": "I17:N17"
+      },
+      "category_cs": "Příčky",
+      "category_uk_source": "Перегородки",
+      "name_cs_source": "Ytong",
+      "specification_source": "100mm",
+      "unit_source": "ks",
+      "note_uk_source": "Газобетонний блок",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-017",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 18,
+        "range": "I18:N18"
+      },
+      "category_cs": "Příčky",
+      "category_uk_source": "Перегородки",
+      "name_cs_source": "Lepidlo klasické na zdění",
+      "specification_source": "",
+      "unit_source": "pytel",
+      "note_uk_source": "Клей для кладки",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-018",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 19,
+        "range": "I19:N19"
+      },
+      "category_cs": "Příčky",
+      "category_uk_source": "Перегородки",
+      "name_cs_source": "Překlad",
+      "specification_source": "",
+      "unit_source": "ks",
+      "note_uk_source": "Перемичка",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-019",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 20,
+        "range": "I20:N20"
+      },
+      "category_cs": "Příčky",
+      "category_uk_source": "Перегородки",
+      "name_cs_source": "Šterkování lepidlo",
+      "specification_source": "",
+      "unit_source": "pytel",
+      "note_uk_source": "Клей для штукатурки",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-020",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 21,
+        "range": "I21:N21"
+      },
+      "category_cs": "Příčky",
+      "category_uk_source": "Перегородки",
+      "name_cs_source": "Perlinka",
+      "specification_source": "",
+      "unit_source": "ks",
+      "note_uk_source": "Штукатурна сітка",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-021",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 22,
+        "range": "I22:N22"
+      },
+      "category_cs": "Příčky",
+      "category_uk_source": "Перегородки",
+      "name_cs_source": "Penetrace",
+      "specification_source": "",
+      "unit_source": "l",
+      "note_uk_source": "Грунтовка",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-022",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 23,
+        "range": "I23:N23"
+      },
+      "category_cs": "Příčky",
+      "category_uk_source": "Перегородки",
+      "name_cs_source": "Štuk",
+      "specification_source": "",
+      "unit_source": "pytel",
+      "note_uk_source": "Штукатурка",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-023",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 24,
+        "range": "I24:N24"
+      },
+      "category_cs": "Příčky",
+      "category_uk_source": "Перегородки",
+      "name_cs_source": "Barva",
+      "specification_source": "",
+      "unit_source": "l",
+      "note_uk_source": "Фарба",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-024",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 25,
+        "range": "I25:N25"
+      },
+      "category_cs": "Příčky",
+      "category_uk_source": "Перегородки",
+      "name_cs_source": "Pěna montážní",
+      "specification_source": "",
+      "unit_source": "ks",
+      "note_uk_source": "Монтажна піна",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-025",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 26,
+        "range": "I26:N26"
+      },
+      "category_cs": "Příčky",
+      "category_uk_source": "Перегородки",
+      "name_cs_source": "Rastr na příčky",
+      "specification_source": "",
+      "unit_source": "m",
+      "note_uk_source": "Металевий каркас",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-026",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 27,
+        "range": "I27:N27"
+      },
+      "category_cs": "Příčky",
+      "category_uk_source": "Перегородки",
+      "name_cs_source": "Izolace příčky",
+      "specification_source": "",
+      "unit_source": "m²",
+      "note_uk_source": "Ізоляція перегородки",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-027",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 28,
+        "range": "I28:N28"
+      },
+      "category_cs": "Příčky",
+      "category_uk_source": "Перегородки",
+      "name_cs_source": "Dřevěná konstrukce",
+      "specification_source": "",
+      "unit_source": "m",
+      "note_uk_source": "Дерев'яна конструкція",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-028",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 29,
+        "range": "I29:N29"
+      },
+      "category_cs": "Příčky",
+      "category_uk_source": "Перегородки",
+      "name_cs_source": "Akryl",
+      "specification_source": "",
+      "unit_source": "tuba",
+      "note_uk_source": "Акриловий герметик",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-029",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 30,
+        "range": "I30:N30"
+      },
+      "category_cs": "Strop",
+      "category_uk_source": "Стеля",
+      "name_cs_source": "UV profil",
+      "specification_source": "",
+      "unit_source": "ks",
+      "note_uk_source": "Направляючий профіль",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-030",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 31,
+        "range": "I31:N31"
+      },
+      "category_cs": "Strop",
+      "category_uk_source": "Стеля",
+      "name_cs_source": "CD profil",
+      "specification_source": "",
+      "unit_source": "ks",
+      "note_uk_source": "Стельовий профіль",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-031",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 32,
+        "range": "I32:N32"
+      },
+      "category_cs": "Strop",
+      "category_uk_source": "Стеля",
+      "name_cs_source": "Páska akustická",
+      "specification_source": "2,5-3mm",
+      "unit_source": "m",
+      "note_uk_source": "Ущільнювальна стрічка",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-032",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 33,
+        "range": "I33:N33"
+      },
+      "category_cs": "Strop",
+      "category_uk_source": "Стеля",
+      "name_cs_source": "Šrouby",
+      "specification_source": "2,5mm",
+      "unit_source": "bal",
+      "note_uk_source": "Шурупи малі",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-033",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 34,
+        "range": "I34:N34"
+      },
+      "category_cs": "Strop",
+      "category_uk_source": "Стеля",
+      "name_cs_source": "Natlukačky hmoždinka",
+      "specification_source": "6/35mm",
+      "unit_source": "bal",
+      "note_uk_source": "Дюбелі для кріплення",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-034",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 35,
+        "range": "I35:N35"
+      },
+      "category_cs": "Strop",
+      "category_uk_source": "Стеля",
+      "name_cs_source": "Rovný závěs",
+      "specification_source": "",
+      "unit_source": "ks",
+      "note_uk_source": "Прямий підвіс",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-035",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 36,
+        "range": "I36:N36"
+      },
+      "category_cs": "Strop",
+      "category_uk_source": "Стеля",
+      "name_cs_source": "Křížová spojka",
+      "specification_source": "",
+      "unit_source": "ks",
+      "note_uk_source": "Хрестоподібний з'єднувач",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-036",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 37,
+        "range": "I37:N37"
+      },
+      "category_cs": "Strop",
+      "category_uk_source": "Стеля",
+      "name_cs_source": "SDK zelený",
+      "specification_source": "",
+      "unit_source": "ks",
+      "note_uk_source": "Вологостійкий ГКЛ",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-037",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 38,
+        "range": "I38:N38"
+      },
+      "category_cs": "Strop",
+      "category_uk_source": "Стеля",
+      "name_cs_source": "SDK bílé desky",
+      "specification_source": "2000×1250×12,5mm",
+      "unit_source": "ks",
+      "note_uk_source": "Білий гіпсокартон",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-038",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 39,
+        "range": "I39:N39"
+      },
+      "category_cs": "Strop",
+      "category_uk_source": "Стеля",
+      "name_cs_source": "Tmel Uniflot",
+      "specification_source": "5kg",
+      "unit_source": "pytel",
+      "note_uk_source": "Базова шпаклівка",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-039",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 40,
+        "range": "I40:N40"
+      },
+      "category_cs": "Strop",
+      "category_uk_source": "Стеля",
+      "name_cs_source": "Tmel finální",
+      "specification_source": "",
+      "unit_source": "pytel",
+      "note_uk_source": "Фінішна шпаклівка",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-040",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 41,
+        "range": "I41:N41"
+      },
+      "category_cs": "Strop",
+      "category_uk_source": "Стеля",
+      "name_cs_source": "Broušení mřížky",
+      "specification_source": "",
+      "unit_source": "ks",
+      "note_uk_source": "Шліфувальна сітка",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-041",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 42,
+        "range": "I42:N42"
+      },
+      "category_cs": "Strop",
+      "category_uk_source": "Стеля",
+      "name_cs_source": "Rastr",
+      "specification_source": "",
+      "unit_source": "m²",
+      "note_uk_source": "Металевий каркас",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-042",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 43,
+        "range": "I43:N43"
+      },
+      "category_cs": "Strop",
+      "category_uk_source": "Стеля",
+      "name_cs_source": "Světidla",
+      "specification_source": "",
+      "unit_source": "ks",
+      "note_uk_source": "Світильники",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-043",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 44,
+        "range": "I44:N44"
+      },
+      "category_cs": "Strop",
+      "category_uk_source": "Стеля",
+      "name_cs_source": "Akryl",
+      "specification_source": "",
+      "unit_source": "tuba",
+      "note_uk_source": "Акриловий герметик",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-044",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 45,
+        "range": "I45:N45"
+      },
+      "category_cs": "Strop",
+      "category_uk_source": "Стеля",
+      "name_cs_source": "Penetrace",
+      "specification_source": "",
+      "unit_source": "l",
+      "note_uk_source": "Грунтовка",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-045",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 46,
+        "range": "I46:N46"
+      },
+      "category_cs": "Strop",
+      "category_uk_source": "Стеля",
+      "name_cs_source": "Barva",
+      "specification_source": "",
+      "unit_source": "l",
+      "note_uk_source": "Фарба",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-046",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 47,
+        "range": "I47:N47"
+      },
+      "category_cs": "Dlažby",
+      "category_uk_source": "Плитка",
+      "name_cs_source": "Dlažba",
+      "specification_source": "",
+      "unit_source": "m²",
+      "note_uk_source": "Напольна плитка",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-047",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 48,
+        "range": "I48:N48"
+      },
+      "category_cs": "Dlažby",
+      "category_uk_source": "Плитка",
+      "name_cs_source": "Obklady",
+      "specification_source": "",
+      "unit_source": "m²",
+      "note_uk_source": "Настінна плитка",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-048",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 49,
+        "range": "I49:N49"
+      },
+      "category_cs": "Dlažby",
+      "category_uk_source": "Плитка",
+      "name_cs_source": "Lepidlo na dlažbu",
+      "specification_source": "",
+      "unit_source": "pytel",
+      "note_uk_source": "Клей для плитки",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-049",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 50,
+        "range": "I50:N50"
+      },
+      "category_cs": "Dlažby",
+      "category_uk_source": "Плитка",
+      "name_cs_source": "Spárovací hmota",
+      "specification_source": "",
+      "unit_source": "pytel",
+      "note_uk_source": "Затирка для швів",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-050",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 51,
+        "range": "I51:N51"
+      },
+      "category_cs": "Dlažby",
+      "category_uk_source": "Плитка",
+      "name_cs_source": "Hydroizolace",
+      "specification_source": "",
+      "unit_source": "m²",
+      "note_uk_source": "Гідроізоляція",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-051",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 52,
+        "range": "I52:N52"
+      },
+      "category_cs": "Dlažby",
+      "category_uk_source": "Плитка",
+      "name_cs_source": "Nivelační hmota",
+      "specification_source": "",
+      "unit_source": "pytel",
+      "note_uk_source": "Нівелювальна суміш",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-052",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 53,
+        "range": "I53:N53"
+      },
+      "category_cs": "Dlažby",
+      "category_uk_source": "Плитка",
+      "name_cs_source": "Penetrace podlahy",
+      "specification_source": "",
+      "unit_source": "l",
+      "note_uk_source": "Грунтовка для підлоги",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-053",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 54,
+        "range": "I54:N54"
+      },
+      "category_cs": "Dlažby",
+      "category_uk_source": "Плитка",
+      "name_cs_source": "Rohový profil",
+      "specification_source": "kamenický",
+      "unit_source": "p.m.",
+      "note_uk_source": "Кутовий профіль",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-054",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 55,
+        "range": "I55:N55"
+      },
+      "category_cs": "Dlažby",
+      "category_uk_source": "Плитка",
+      "name_cs_source": "Silikon",
+      "specification_source": "",
+      "unit_source": "tuba",
+      "note_uk_source": "Силіконовий герметик",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-055",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 56,
+        "range": "I56:N56"
+      },
+      "category_cs": "Dlažby",
+      "category_uk_source": "Плитка",
+      "name_cs_source": "Kamenický roh",
+      "specification_source": "",
+      "unit_source": "m",
+      "note_uk_source": "Кам'яний кут",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-056",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 57,
+        "range": "I57:N57"
+      },
+      "category_cs": "Elektrika",
+      "category_uk_source": "Електрика",
+      "name_cs_source": "Kabely",
+      "specification_source": "",
+      "unit_source": "m",
+      "note_uk_source": "Електричні кабелі",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-057",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 58,
+        "range": "I58:N58"
+      },
+      "category_cs": "Elektrika",
+      "category_uk_source": "Електрика",
+      "name_cs_source": "Elektro krabice",
+      "specification_source": "",
+      "unit_source": "ks",
+      "note_uk_source": "Електричні коробки",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-058",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 59,
+        "range": "I59:N59"
+      },
+      "category_cs": "Elektrika",
+      "category_uk_source": "Електрика",
+      "name_cs_source": "Světidla",
+      "specification_source": "",
+      "unit_source": "ks",
+      "note_uk_source": "Світильники",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-059",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 60,
+        "range": "I60:N60"
+      },
+      "category_cs": "Elektrika",
+      "category_uk_source": "Електрика",
+      "name_cs_source": "Štraby",
+      "specification_source": "",
+      "unit_source": "m",
+      "note_uk_source": "Штроби",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-060",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 61,
+        "range": "I61:N61"
+      },
+      "category_cs": "Elektrika",
+      "category_uk_source": "Електрика",
+      "name_cs_source": "Vypínače",
+      "specification_source": "",
+      "unit_source": "ks",
+      "note_uk_source": "Вимикачі",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-061",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 62,
+        "range": "I62:N62"
+      },
+      "category_cs": "Elektrika",
+      "category_uk_source": "Електрика",
+      "name_cs_source": "Zásuvky",
+      "specification_source": "",
+      "unit_source": "ks",
+      "note_uk_source": "Розетки",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-062",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 63,
+        "range": "I63:N63"
+      },
+      "category_cs": "Voda",
+      "category_uk_source": "Водопровід",
+      "name_cs_source": "Plastové trubky",
+      "specification_source": "",
+      "unit_source": "m",
+      "note_uk_source": "Пластикові труби",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-063",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 64,
+        "range": "I64:N64"
+      },
+      "category_cs": "Voda",
+      "category_uk_source": "Водопровід",
+      "name_cs_source": "Železné trubky",
+      "specification_source": "",
+      "unit_source": "m",
+      "note_uk_source": "Залізні труби",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-064",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 65,
+        "range": "I65:N65"
+      },
+      "category_cs": "Voda",
+      "category_uk_source": "Водопровід",
+      "name_cs_source": "Geberit",
+      "specification_source": "",
+      "unit_source": "set",
+      "note_uk_source": "Система змиву",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-065",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 66,
+        "range": "I66:N66"
+      },
+      "category_cs": "Voda",
+      "category_uk_source": "Водопровід",
+      "name_cs_source": "Rozvod trubek",
+      "specification_source": "",
+      "unit_source": "hod",
+      "note_uk_source": "Розведення труб",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-066",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 67,
+        "range": "I67:N67"
+      },
+      "category_cs": "Voda",
+      "category_uk_source": "Водопровід",
+      "name_cs_source": "Vodovodní systém",
+      "specification_source": "",
+      "unit_source": "set",
+      "note_uk_source": "Водопровідна система",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-067",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 68,
+        "range": "I68:N68"
+      },
+      "category_cs": "Sanitár",
+      "category_uk_source": "Сантехніка",
+      "name_cs_source": "Záchod",
+      "specification_source": "",
+      "unit_source": "ks",
+      "note_uk_source": "Унітаз",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-068",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 69,
+        "range": "I69:N69"
+      },
+      "category_cs": "Sanitár",
+      "category_uk_source": "Сантехніка",
+      "name_cs_source": "Sprchový kout",
+      "specification_source": "",
+      "unit_source": "ks",
+      "note_uk_source": "Душова кабіна",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-069",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 70,
+        "range": "I70:N70"
+      },
+      "category_cs": "Sanitár",
+      "category_uk_source": "Сантехніка",
+      "name_cs_source": "Umyvadlo",
+      "specification_source": "",
+      "unit_source": "ks",
+      "note_uk_source": "Умивальник",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-070",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 71,
+        "range": "I71:N71"
+      },
+      "category_cs": "Sanitár",
+      "category_uk_source": "Сантехніка",
+      "name_cs_source": "Pračka připojení",
+      "specification_source": "",
+      "unit_source": "set",
+      "note_uk_source": "Підключення пральної машини",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-071",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 72,
+        "range": "I72:N72"
+      },
+      "category_cs": "Dveře",
+      "category_uk_source": "Двері",
+      "name_cs_source": "Dveře",
+      "specification_source": "",
+      "unit_source": "ks",
+      "note_uk_source": "Двері",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-072",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 73,
+        "range": "I73:N73"
+      },
+      "category_cs": "Dveře",
+      "category_uk_source": "Двері",
+      "name_cs_source": "Zámky",
+      "specification_source": "",
+      "unit_source": "ks",
+      "note_uk_source": "Замки",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-073",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 74,
+        "range": "I74:N74"
+      },
+      "category_cs": "Dveře",
+      "category_uk_source": "Двері",
+      "name_cs_source": "Futra",
+      "specification_source": "",
+      "unit_source": "set",
+      "note_uk_source": "Дверна коробка",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-074",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 75,
+        "range": "I75:N75"
+      },
+      "category_cs": "Přípravné práce",
+      "category_uk_source": "Підготовчі роботи",
+      "name_cs_source": "Bourání jádra",
+      "specification_source": "",
+      "unit_source": "hod",
+      "note_uk_source": "Знесення ядра",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-075",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 76,
+        "range": "I76:N76"
+      },
+      "category_cs": "Přípravné práce",
+      "category_uk_source": "Підготовчі роботи",
+      "name_cs_source": "Úklid a odvoz odpadu",
+      "specification_source": "",
+      "unit_source": "hod",
+      "note_uk_source": "Прибирання та вивіз сміття",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-076",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 77,
+        "range": "I77:N77"
+      },
+      "category_cs": "Přípravné práce",
+      "category_uk_source": "Підготовчі роботи",
+      "name_cs_source": "Dovoz materiálu",
+      "specification_source": "",
+      "unit_source": "hod",
+      "note_uk_source": "Доставка матеріалів",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-077",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 78,
+        "range": "I78:N78"
+      },
+      "category_cs": "Přípravné práce",
+      "category_uk_source": "Підготовчі роботи",
+      "name_cs_source": "Výnos materiálu",
+      "specification_source": "",
+      "unit_source": "hod",
+      "note_uk_source": "Винесення матеріалів",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-078",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 79,
+        "range": "I79:N79"
+      },
+      "category_cs": "Malování",
+      "category_uk_source": "Малювання",
+      "name_cs_source": "Penetrace",
+      "specification_source": "",
+      "unit_source": "l",
+      "note_uk_source": "Грунтовка",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-079",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 80,
+        "range": "I80:N80"
+      },
+      "category_cs": "Malování",
+      "category_uk_source": "Малювання",
+      "name_cs_source": "Barva",
+      "specification_source": "",
+      "unit_source": "l",
+      "note_uk_source": "Фарба",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-080",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 81,
+        "range": "I81:N81"
+      },
+      "category_cs": "Malování",
+      "category_uk_source": "Малювання",
+      "name_cs_source": "Malování stropu",
+      "specification_source": "",
+      "unit_source": "m²",
+      "note_uk_source": "Фарбування стелі",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "SPISKI-081",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "списки",
+        "row": 82,
+        "range": "I82:N82"
+      },
+      "category_cs": "Malování",
+      "category_uk_source": "Малювання",
+      "name_cs_source": "Malování příčky",
+      "specification_source": "",
+      "unit_source": "m²",
+      "note_uk_source": "Фарбування перегородки",
+      "translation_uk_verified": null,
+      "status": "DRAFT"
+    }
+  ],
+  "work_terms_draft": [
+    {
+      "source_code": "WORK-1-004",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 4,
+        "cell": "B4"
+      },
+      "work_name_cs_source": "fasada komplet prace plus cokol",
+      "category_cs_source": "práce",
+      "unit_source": "m²",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-005",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 5,
+        "cell": "B5"
+      },
+      "work_name_cs_source": "zahazani šlicu",
+      "category_cs_source": "práce",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-006",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 6,
+        "cell": "B6"
+      },
+      "work_name_cs_source": "perlinka a lepidlo 1patro",
+      "category_cs_source": "práce",
+      "unit_source": "m²",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-007",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 7,
+        "cell": "B7"
+      },
+      "work_name_cs_source": "štuk 1 patro",
+      "category_cs_source": "práce",
+      "unit_source": "m²",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-008",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 8,
+        "cell": "B8"
+      },
+      "work_name_cs_source": "strop 1 patro",
+      "category_cs_source": "práce",
+      "unit_source": "m²",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-009",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 9,
+        "cell": "B9"
+      },
+      "work_name_cs_source": "podlaha polisteren 1 patro",
+      "category_cs_source": "",
+      "unit_source": "m²",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-010",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 10,
+        "cell": "B10"
+      },
+      "work_name_cs_source": "strop 2 patro",
+      "category_cs_source": "práce",
+      "unit_source": "m²",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-011",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 11,
+        "cell": "B11"
+      },
+      "work_name_cs_source": "perlinka a lepidlo 2 patro",
+      "category_cs_source": "",
+      "unit_source": "m²",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-012",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 12,
+        "cell": "B12"
+      },
+      "work_name_cs_source": "štuk 2 patro",
+      "category_cs_source": "",
+      "unit_source": "m²",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-013",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 13,
+        "cell": "B13"
+      },
+      "work_name_cs_source": "podlaha polisteren 2 patro",
+      "category_cs_source": "",
+      "unit_source": "m²",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-014",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 14,
+        "cell": "B14"
+      },
+      "work_name_cs_source": "sklep predstena",
+      "category_cs_source": "",
+      "unit_source": "m²",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-015",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 15,
+        "cell": "B15"
+      },
+      "work_name_cs_source": "sklep betonovani dolu",
+      "category_cs_source": "",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-016",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 16,
+        "cell": "B16"
+      },
+      "work_name_cs_source": "betonovani podesta u šatni plus šalovani",
+      "category_cs_source": "",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-017",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 17,
+        "cell": "B17"
+      },
+      "work_name_cs_source": "penitrace osb",
+      "category_cs_source": "",
+      "unit_source": "m²",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-018",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 18,
+        "cell": "B18"
+      },
+      "work_name_cs_source": "perlinka a štuk po osb deskach",
+      "category_cs_source": "",
+      "unit_source": "m²",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-019",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 19,
+        "cell": "B19"
+      },
+      "work_name_cs_source": "pricka z SDK na podeste šatni",
+      "category_cs_source": "",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-020",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 20,
+        "cell": "B20"
+      },
+      "work_name_cs_source": "vyburani a zazdivka vchod do sklepa a vyzdivka pricky u koupelni",
+      "category_cs_source": "",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-021",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 21,
+        "cell": "B21"
+      },
+      "work_name_cs_source": "nalozeni kontejnera a drobne prace",
+      "category_cs_source": "",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-022",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 22,
+        "cell": "B22"
+      },
+      "work_name_cs_source": "diry pro ventelace u koupelne do fasady",
+      "category_cs_source": "",
+      "unit_source": "ks",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-023",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 23,
+        "cell": "B23"
+      },
+      "work_name_cs_source": "podezdivka po vence na vyšku do SDK",
+      "category_cs_source": "",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-024",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 24,
+        "cell": "B24"
+      },
+      "work_name_cs_source": "podezdivka po hrane schodovoji diry na vyšku betonu",
+      "category_cs_source": "",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-030",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 30,
+        "cell": "B30"
+      },
+      "work_name_cs_source": "perlinka a lepidlo a toceni lepidla ve sklepe",
+      "category_cs_source": "",
+      "unit_source": "m²",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-031",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 31,
+        "cell": "B31"
+      },
+      "work_name_cs_source": "šalovani a betonovani schody do patra",
+      "category_cs_source": "",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-032",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 32,
+        "cell": "B32"
+      },
+      "work_name_cs_source": "dovoz materialu a betonu",
+      "category_cs_source": "",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-033",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 33,
+        "cell": "B33"
+      },
+      "work_name_cs_source": "uprava stropu u sklepe",
+      "category_cs_source": "",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-034",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 34,
+        "cell": "B34"
+      },
+      "work_name_cs_source": "zvetcet diry na okna u sklepe",
+      "category_cs_source": "",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-035",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 35,
+        "cell": "B35"
+      },
+      "work_name_cs_source": "uprava špalety garazove dveze",
+      "category_cs_source": "",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-037",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 37,
+        "cell": "B37"
+      },
+      "work_name_cs_source": "lešeni cerveni neni moji ten chlap chce penize",
+      "category_cs_source": "#REF!",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-045",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 45,
+        "cell": "B45"
+      },
+      "work_name_cs_source": "SLAVKO",
+      "category_cs_source": "prace u Fandy Svitinskeho",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-046",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 46,
+        "cell": "B46"
+      },
+      "work_name_cs_source": "VOLODYMYR",
+      "category_cs_source": "prace u Fandy Svitinskeho",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-047",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 47,
+        "cell": "B47"
+      },
+      "work_name_cs_source": "nakup šcerk",
+      "category_cs_source": "prace u Fandy Svitinskeho",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-048",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 48,
+        "cell": "B48"
+      },
+      "work_name_cs_source": "doprava",
+      "category_cs_source": "prace u Fandy Svitinskeho",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-049",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 49,
+        "cell": "B49"
+      },
+      "work_name_cs_source": "nakup šcerk pro dlazbu u pana de delal dlazbu",
+      "category_cs_source": "prace u Fandy Svitinskeho",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-050",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 50,
+        "cell": "B50"
+      },
+      "work_name_cs_source": "špalety u oken z SDK",
+      "category_cs_source": "prace u Fandy Svitinskeho",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-051",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 51,
+        "cell": "B51"
+      },
+      "work_name_cs_source": "dlazba",
+      "category_cs_source": "prace u Fandy Svitinskeho",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-052",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 52,
+        "cell": "B52"
+      },
+      "work_name_cs_source": "ucty nakupu pro špalety a trubky a kolena pro ventelace",
+      "category_cs_source": "prace u Fandy Svitinskeho",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-053",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 53,
+        "cell": "B53"
+      },
+      "work_name_cs_source": "prace ventelace a usazeni ventelacni tazky",
+      "category_cs_source": "",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-056",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 56,
+        "cell": "B56"
+      },
+      "work_name_cs_source": "šalovani a betonovani nad prickou",
+      "category_cs_source": "prace",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-057",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 57,
+        "cell": "B57"
+      },
+      "work_name_cs_source": "šalovani a betonovani kolo kamina strop",
+      "category_cs_source": "prace",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-058",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 58,
+        "cell": "B58"
+      },
+      "work_name_cs_source": "nahazani dir kolo kamina",
+      "category_cs_source": "prace",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-059",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 59,
+        "cell": "B59"
+      },
+      "work_name_cs_source": "izolace dole sklep",
+      "category_cs_source": "prace",
+      "unit_source": "m²",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-1-060",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "FANDA SVITINSKYJ",
+        "row": 60,
+        "cell": "B60"
+      },
+      "work_name_cs_source": "montař terasy",
+      "category_cs_source": "prace",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-2-004",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "kralupy2",
+        "row": 4,
+        "cell": "B4"
+      },
+      "work_name_cs_source": "vyzdeni pricek vcetne materialu plus prezdivka kolo trubek",
+      "category_cs_source": "prace",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-2-005",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "kralupy2",
+        "row": 5,
+        "cell": "B5"
+      },
+      "work_name_cs_source": "obbuchani zdi a uklid",
+      "category_cs_source": "prace",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-2-006",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "kralupy2",
+        "row": 6,
+        "cell": "B6"
+      },
+      "work_name_cs_source": "jadrove vertani nebo burani diry pro kanalizace a elektryku a sondy",
+      "category_cs_source": "prace",
+      "unit_source": "hod.",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-2-007",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "kralupy2",
+        "row": 7,
+        "cell": "B7"
+      },
+      "work_name_cs_source": "zvetčet diry na okna",
+      "category_cs_source": "prace",
+      "unit_source": "hod.",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-2-009",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "kralupy2",
+        "row": 9,
+        "cell": "B9"
+      },
+      "work_name_cs_source": "penitcace zdi z nakupem",
+      "category_cs_source": "prace",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-2-010",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "kralupy2",
+        "row": 10,
+        "cell": "B10"
+      },
+      "work_name_cs_source": "nahazani zdi jadrova omitka plus material",
+      "category_cs_source": "",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-2-011",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "kralupy2",
+        "row": 11,
+        "cell": "B11"
+      },
+      "work_name_cs_source": "perlinka a lepipidlo plus material",
+      "category_cs_source": "",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-2-012",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "kralupy2",
+        "row": 12,
+        "cell": "B12"
+      },
+      "work_name_cs_source": "štukovani zdi plus material",
+      "category_cs_source": "",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-2-013",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "kralupy2",
+        "row": 13,
+        "cell": "B13"
+      },
+      "work_name_cs_source": "lepeni polisterenu na strop plus material počitam 2 sm polysteren",
+      "category_cs_source": "",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-2-014",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "kralupy2",
+        "row": 14,
+        "cell": "B14"
+      },
+      "work_name_cs_source": "perlinka a lepidlo na strop plus material",
+      "category_cs_source": "",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-2-015",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "kralupy2",
+        "row": 15,
+        "cell": "B15"
+      },
+      "work_name_cs_source": "štukovani stropu plus material",
+      "category_cs_source": "",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-2-027",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "kralupy2",
+        "row": 27,
+        "cell": "B27"
+      },
+      "work_name_cs_source": "drobne prace",
+      "category_cs_source": "",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-2-028",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "kralupy2",
+        "row": 28,
+        "cell": "B28"
+      },
+      "work_name_cs_source": "uklid stavby",
+      "category_cs_source": "",
+      "unit_source": "l",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-2-029",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "kralupy2",
+        "row": 29,
+        "cell": "B29"
+      },
+      "work_name_cs_source": "dovoz  materialu na stavbu a nafta",
+      "category_cs_source": "",
+      "unit_source": "l",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-2-030",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "kralupy2",
+        "row": 30,
+        "cell": "B30"
+      },
+      "work_name_cs_source": "montaz zasuvni futra a predzdivka z materialem vcetne futr",
+      "category_cs_source": "",
+      "unit_source": "l",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-2-031",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "kralupy2",
+        "row": 31,
+        "cell": "B31"
+      },
+      "work_name_cs_source": "montaz futer",
+      "category_cs_source": "",
+      "unit_source": "l",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-2-032",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "kralupy2",
+        "row": 32,
+        "cell": "B32"
+      },
+      "work_name_cs_source": "ventelace u zachoda",
+      "category_cs_source": "",
+      "unit_source": "l",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-2-033",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "kralupy2",
+        "row": 33,
+        "cell": "B33"
+      },
+      "work_name_cs_source": "malovani bila barva vċetne penitrace a barvy",
+      "category_cs_source": "",
+      "unit_source": "l",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-2-034",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "kralupy2",
+        "row": 34,
+        "cell": "B34"
+      },
+      "work_name_cs_source": "dlazba a obklady",
+      "category_cs_source": "",
+      "unit_source": "l",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-3-016",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "fasada Cakovice",
+        "row": 16,
+        "cell": "B16"
+      },
+      "work_name_cs_source": "3 etap prace",
+      "category_cs_source": "",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-3-017",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "fasada Cakovice",
+        "row": 17,
+        "cell": "B17"
+      },
+      "work_name_cs_source": "broušeni fasady pred peniprace",
+      "category_cs_source": "",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-3-018",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "fasada Cakovice",
+        "row": 18,
+        "cell": "B18"
+      },
+      "work_name_cs_source": "zalepeni parapet",
+      "category_cs_source": "",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-3-019",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "fasada Cakovice",
+        "row": 19,
+        "cell": "B19"
+      },
+      "work_name_cs_source": "penitrace fasady",
+      "category_cs_source": "",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-3-020",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "fasada Cakovice",
+        "row": 20,
+        "cell": "B20"
+      },
+      "work_name_cs_source": "natahnuti fasadni barvy",
+      "category_cs_source": "",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-3-022",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "fasada Cakovice",
+        "row": 22,
+        "cell": "B22"
+      },
+      "work_name_cs_source": "prace na vic",
+      "category_cs_source": "",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-3-023",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "fasada Cakovice",
+        "row": 23,
+        "cell": "B23"
+      },
+      "work_name_cs_source": "parapety montaz",
+      "category_cs_source": "",
+      "unit_source": "ks",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-3-024",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "fasada Cakovice",
+        "row": 24,
+        "cell": "B24"
+      },
+      "work_name_cs_source": "uklid za sebou           v cene fasady",
+      "category_cs_source": "",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-3-025",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "fasada Cakovice",
+        "row": 25,
+        "cell": "B25"
+      },
+      "work_name_cs_source": "odvoz bordelu",
+      "category_cs_source": "",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-3-027",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "fasada Cakovice",
+        "row": 27,
+        "cell": "B27"
+      },
+      "work_name_cs_source": "komplet",
+      "category_cs_source": "cokol prace",
+      "unit_source": "p.m.",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-3-028",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "fasada Cakovice",
+        "row": 28,
+        "cell": "B28"
+      },
+      "work_name_cs_source": "nalepeni extrudjaku",
+      "category_cs_source": "cokol prace",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-3-029",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "fasada Cakovice",
+        "row": 29,
+        "cell": "B29"
+      },
+      "work_name_cs_source": "mozdinkovani",
+      "category_cs_source": "cokol prace",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-3-030",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "fasada Cakovice",
+        "row": 30,
+        "cell": "B30"
+      },
+      "work_name_cs_source": "natahnuti lepidlem a perlinkou",
+      "category_cs_source": "cokol prace",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-3-031",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "fasada Cakovice",
+        "row": 31,
+        "cell": "B31"
+      },
+      "work_name_cs_source": "sterkovani",
+      "category_cs_source": "cokol prace",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-3-032",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "fasada Cakovice",
+        "row": 32,
+        "cell": "B32"
+      },
+      "work_name_cs_source": "penitrace",
+      "category_cs_source": "cokol prace",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-3-033",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "fasada Cakovice",
+        "row": 33,
+        "cell": "B33"
+      },
+      "work_name_cs_source": "natahnuti marmolitu",
+      "category_cs_source": "cokol prace",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-3-044",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "fasada Cakovice",
+        "row": 44,
+        "cell": "B44"
+      },
+      "work_name_cs_source": "montaz desek",
+      "category_cs_source": "podbiti strechy",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-3-045",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "fasada Cakovice",
+        "row": 45,
+        "cell": "B45"
+      },
+      "work_name_cs_source": "montaz polisterenu",
+      "category_cs_source": "podbiti strechy",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-3-046",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "fasada Cakovice",
+        "row": 46,
+        "cell": "B46"
+      },
+      "work_name_cs_source": "montaz okapni lišty",
+      "category_cs_source": "podbiti strechy",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-3-047",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "fasada Cakovice",
+        "row": 47,
+        "cell": "B47"
+      },
+      "work_name_cs_source": "natahnuti lepidla a perlinky",
+      "category_cs_source": "podbiti strechy",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-3-050",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "fasada Cakovice",
+        "row": 50,
+        "cell": "B50"
+      },
+      "work_name_cs_source": "natahnuti barvy",
+      "category_cs_source": "podbiti strechy",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    },
+    {
+      "source_code": "WORK-3-052",
+      "source": {
+        "file": "Prace  (1).xlsx",
+        "sheet": "fasada Cakovice",
+        "row": 52,
+        "cell": "B52"
+      },
+      "work_name_cs_source": "doprava a dovoz materialu",
+      "category_cs_source": "",
+      "unit_source": "",
+      "translation_uk_verified": null,
+      "materials_responsibility": null,
+      "status": "DRAFT"
+    }
+  ],
+  "specializations_draft": [],
+  "notes": [
+    "Employee specializations are a separate tenant registry; not inferred from material categories",
+    "Ukrainian notes are not automatically approved translations",
+    "No price or wage rate is imported into the dictionary"
+  ]
+}

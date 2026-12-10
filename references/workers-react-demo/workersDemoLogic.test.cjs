@@ -1,0 +1,53 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { demoWorkers, demoShifts, demoPayments } = require('./.verification/workersDemoData.js')
+const { approvePending, summarize, paymentPeriodTotals, periodIncludes, validateNewWorker } = require('./.verification/workersDemoLogic.js')
+
+test('five Excel workers and historical rates are preserved', () => {
+  assert.deepEqual(demoWorkers.map(w => w.firstName), ['DIMA', 'MIŠA', 'SLAVKO', 'NAZAR', 'VOLODIA'])
+  assert.deepEqual(demoWorkers.map(w => w.rateCZK), [200, 300, 220, 200, 350])
+})
+test('owner message 5×11 is reported, not GPS or approved payroll', () => {
+  const result = summarize(demoWorkers, demoShifts, demoPayments, 'day')
+  assert.equal(result.reportedHours, 55)
+  assert.equal(result.approvedHours, 0)
+  assert.equal(result.approvedAccrualCZK, 0)
+  assert.equal(result.pendingShifts, 5)
+  assert.ok(demoShifts.filter(s => s.origin === 'OWNER_DEMO').every(s => s.plannedHours === null))
+})
+test('one explicit demo approval produces 55 payable hours and CZK 13970', () => {
+  const ids = demoShifts.filter(s => s.status === 'PENDING').map(s => s.id)
+  const approved = approvePending(demoShifts, ids)
+  const result = summarize(demoWorkers, approved, demoPayments, 'day')
+  assert.equal(result.approvedHours, 55)
+  assert.equal(result.approvedAccrualCZK, 13970)
+  assert.equal(result.pendingShifts, 0)
+})
+test('repeat approval idempotent', () => {
+  const ids = demoShifts.filter(s => s.status === 'PENDING').map(s => s.id)
+  const once = approvePending(demoShifts, ids)
+  const twice = approvePending(once, ids)
+  assert.deepEqual(twice, once)
+})
+test('payments are attributed to pay period, not transfer date', () => {
+  const nov = paymentPeriodTotals(demoPayments, '2026-11')
+  const oct = paymentPeriodTotals(demoPayments, '2026-10')
+  assert.equal(nov.advances, 1500)
+  assert.equal(nov.salaries, 0)
+  assert.equal(oct.salaries, 11000)
+  assert.equal(oct.topUps, 2000)
+})
+test('calendar periods are deterministic in anchor date', () => {
+  assert.equal(periodIncludes('2026-11-20', 'day'), true)
+  assert.equal(periodIncludes('2026-11-23', 'week'), false)
+  assert.equal(periodIncludes('2026-11-23', 'month'), true)
+})
+test('new worker requires specialty, name, and brigade only for brigade workers', () => {
+  const base = { firstName: 'Іван', specialization: 'zednik', type: 'PERMANENT', brigadeId: '', rateCZK: '', secondarySpecializations: [] }
+  assert.equal(validateNewWorker(base), null)
+  assert.match(validateNewWorker({ ...base, specialization: '' }), /спеціалізацію/)
+  assert.match(validateNewWorker({ ...base, firstName: '' }), /ім’я/)
+  assert.match(validateNewWorker({ ...base, type: 'BRIGADE' }), /бригаду/)
+  assert.match(validateNewWorker({ ...base, secondarySpecializations: ['zednik'] }), /дублюватися/)
+  assert.match(validateNewWorker({ ...base, rateCZK: '-5' }), /невід’ємним/)
+})
