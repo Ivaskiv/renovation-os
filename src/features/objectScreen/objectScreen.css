@@ -263,3 +263,10 @@
 .projects-view:has(.object-screen)>.projects-view-header,.saved-projects:has(.object-screen)>.project-lifecycle-tabs,.projects-view:has(.object-screen)>footer{display:none}
 .app-shell .content.projects-view:has(.object-screen){padding:0 16px}
 .saved-projects:has(.object-screen){margin:0;display:block;font-size:15px}
+
+/* Brief card is read-only until ORDER-02A: it must not look like an editable form. */
+.object-screen .field.ro .lock{margin-left:6px;font-size:11px;opacity:.7}
+.object-screen .ro-input{background:var(--surface-2,var(--bg));color:var(--ink-2,var(--ink));border-color:var(--line);cursor:default}
+.object-screen .ro-input::placeholder{color:var(--ink-3,var(--ink-2));font-style:italic;opacity:.8}
+.object-screen .ro-input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.object-screen #sec-brief .seg button:disabled{cursor:not-allowed}
