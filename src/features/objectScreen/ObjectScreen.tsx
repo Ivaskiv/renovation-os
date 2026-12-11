@@ -262,18 +262,18 @@ function ChecksPanel({ R, S, lang, open, onToggle, go, openDrawer }: { R: Readin
 function BriefCard({ S, open, onToggle, error, budgetCurrency }: { S: ObjectState; open: boolean; onToggle: () => void; error: boolean; budgetCurrency: string }) {
   const p = S.project, bud = num(p.budget)
   const sum = [p.area ? p.area + ' м²' : '', p.rooms ? p.rooms + ' зон' : '', p.purchase === 'we' ? 'матеріали: підрядник' : 'матеріали: замовник', p.start && p.end ? p.start + ' → ' + p.end : '', bud > 0 ? 'бюджет ' + fmt(toCents(bud)) : ''].filter(Boolean).join(' · ')
-  const field = (id: string, label: string, value: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => <div className="field"><label htmlFor={id}>{label}</label><input id={id} value={value} autoComplete="off" readOnly aria-readonly="true" title={BLOCKED.brief} {...extra} /></div>
+  const field = (id: string, label: string, value: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => <div className="field ro"><label htmlFor={id}>{label}<span className="lock" aria-hidden="true" title={BLOCKED.brief}>🔒</span></label><input id={id} className="ro-input" value={value} autoComplete="off" readOnly aria-readonly="true" title={BLOCKED.brief} {...extra} placeholder="не вказано" /></div>
   const seg = (key: 'purchase' | 'delivery', opts: [string, string][]) => <div className="seg" role="radiogroup" aria-label={key}>{opts.map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={p[key] === v} disabled title={BLOCKED.brief}>{l}</button>)}</div>
-  return <section className="card" id="sec-brief" data-component="BriefCard"><div className="card-h"><h2>Відомості про об'єкт</h2><span className="meta">{open ? '' : sum}</span><button className="btn sm" type="button" aria-expanded={open} onClick={onToggle}>{open ? 'Згорнути' : 'Редагувати'}</button></div>
+  return <section className="card" id="sec-brief" data-component="BriefCard"><div className="card-h"><h2>Відомості про об'єкт</h2><span className="meta">{open ? '' : sum}</span><button className="btn sm" type="button" aria-expanded={open} onClick={onToggle}>{open ? 'Згорнути' : 'Показати'}</button></div>
     {open && <>
-      <div className="row">{field('f-customer', 'Клієнт', p.customer, { title: BLOCKED.identity })}{field('f-phone', 'Телефон', p.phone, { type: 'tel', inputMode: 'tel', placeholder: '+420 777 123 456' })}{field('f-email', 'Email', p.email, { type: 'email', placeholder: 'name@example.cz' })}</div>
-      <div className="row">{field('f-address', 'Адреса', p.address, { placeholder: 'Вулиця, місто, поверх' })}{field('f-area', 'Площа, м²', p.area, { inputMode: 'decimal' })}{field('f-rooms', 'Кімнати / зони', p.rooms, { inputMode: 'numeric' })}</div>
+      <div className="note info" role="note"><span aria-hidden="true">🔒</span><span><b>Тільки перегляд.</b> {BLOCKED.brief} {BLOCKED.identity}</span></div>
+      <div className="row">{field('f-customer', 'Клієнт', p.customer, { title: BLOCKED.identity })}{field('f-phone', 'Телефон', p.phone, { type: 'tel', inputMode: 'tel' })}{field('f-email', 'Email', p.email, { type: 'email' })}</div>
+      <div className="row">{field('f-address', 'Адреса', p.address, {})}{field('f-area', 'Площа, м²', p.area, { inputMode: 'decimal' })}{field('f-rooms', 'Кімнати / зони', p.rooms, { inputMode: 'numeric' })}</div>
       <div className="row"><div className="field"><span className="lbl">Закупівля матеріалів</span>{seg('purchase', [['we', 'Підрядник (ми)'], ['customer', 'Замовник']])}</div><div className="field"><span className="lbl">Доставка</span>{seg('delivery', [['we', 'Підрядник (ми)'], ['customer', 'Замовник'], ['supplier', 'Постачальник']])}</div></div>
-      <div className="row">{field('f-start', 'Початок', p.start, { type: 'date' })}{field('f-end', 'Завершення', p.end, { type: 'date' })}{field('f-budget', 'Бюджет замовника, Kč', budgetCurrency && budgetCurrency !== 'CZK' ? '' : p.budget, { inputMode: 'decimal', placeholder: '350 000' })}</div>
+      <div className="row">{field('f-start', 'Початок', p.start, { type: 'date' })}{field('f-end', 'Завершення', p.end, { type: 'date' })}{field('f-budget', 'Бюджет замовника, Kč', budgetCurrency && budgetCurrency !== 'CZK' ? '' : p.budget, { inputMode: 'decimal' })}</div>
       {p.end && p.start && p.end < p.start && <div className="msg bad">Завершення раніше за початок</div>}
       {budgetCurrency && budgetCurrency !== 'CZK' && <div className="msg warn">Бюджет вказано в {budgetCurrency}: не порівнюється з цінами в Kč.</div>}
       <div className="note info"><span>ℹ</span><span>Бюджет замовника не є ціною договору. Закупівля й доставка матеріалів визначаються окремо.</span></div>
-      <div className="msg">{BLOCKED.brief} {BLOCKED.identity}</div>
       {error && <div className="msg bad" role="alert">Не вдалося завантажити відомості. Оновіть сторінку.</div>}
     </>}
   </section>
