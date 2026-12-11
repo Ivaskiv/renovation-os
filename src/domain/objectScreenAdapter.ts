@@ -47,6 +47,36 @@ export function splitContact(contact: string): { phone: string; email: string } 
   return { phone, email }
 }
 
+/* FIX-EMAIL-INPUT-01: the brief as loaded for editing (persisted row + revision), and the editable subset of the brief card. */
+export type LoadedBrief = BriefValues & { revision: number; project_type: string; work_description: string; measurements: string }
+export type BriefDraft = { phone: string; email: string; address: string; area: string; rooms: string; purchase: string; delivery: string; start: string; end: string; budget: string }
+export function briefDraftOf(brief: BriefValues): BriefDraft {
+  const contact = splitContact(brief.customer_contact)
+  const currency = brief.customer_budget_currency
+  return { phone: contact.phone, email: contact.email, address: brief.project_address, area: brief.area_m2, rooms: brief.rooms, purchase: brief.material_purchasing_responsibility, delivery: brief.delivery_responsibility, start: brief.requested_start_date, end: brief.requested_end_date, budget: currency === '' || currency === 'CZK' ? brief.customer_budget : '' }
+}
+/* One contact column holds phone and email; an untouched pair keeps the stored text exactly. */
+export function joinContact(original: string, phone: string, email: string): string {
+  const before = splitContact(original)
+  if (before.phone === phone && before.email === email) return original
+  return [phone.trim(), email.trim()].filter(Boolean).join(', ')
+}
+export function applyBriefDraft(brief: BriefValues, draft: BriefDraft): BriefValues {
+  const czk = brief.customer_budget_currency === '' || brief.customer_budget_currency === 'CZK'
+  return {
+    ...brief,
+    customer_contact: joinContact(brief.customer_contact, draft.phone, draft.email),
+    project_address: draft.address, area_m2: draft.area, rooms: draft.rooms,
+    material_purchasing_responsibility: draft.purchase, delivery_responsibility: draft.delivery,
+    requested_start_date: draft.start, requested_end_date: draft.end,
+    customer_budget: czk ? draft.budget.replace(/\s/g, '').replace(',', '.') : brief.customer_budget,
+  }
+}
+/* A sent, approved or rejected estimate freezes the brief it was built on. */
+export function briefLocked(state: Pick<ObjectState, 'version' | 'approved'>): boolean {
+  return state.version.status !== 'draft' || state.approved
+}
+
 /* Work rows grouped: a section row opens a group; without section rows imported rows are grouped by source group key. */
 function workGroups(rows: DraftRow[]): { group: Group; sectionId: string | null }[] {
   const out: { group: Group; sectionId: string | null }[] = []

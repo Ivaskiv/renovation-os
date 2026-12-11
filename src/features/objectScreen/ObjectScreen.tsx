@@ -14,13 +14,13 @@ import {
   type CostKey, type Group, type Lang, type ObjectState, type Readiness, type Reply, type Row,
 } from '../../domain/objectScreen'
 import {
-  addCost, addGroup, addWorkRow, removeCost, removeEmptyGroup, removeWorkRow, renameGroup, restoreRow, setCost, setMaterial, setPrice, setWorkField, startManual, toScreenModel, toggleNoMaterials,
-  type BriefValues, type ProjectRecord,
+  addCost, addGroup, addWorkRow, applyBriefDraft, briefDraftOf, briefLocked, removeCost, removeEmptyGroup, removeWorkRow, renameGroup, restoreRow, setCost, setMaterial, setPrice, setWorkField, startManual, toScreenModel, toggleNoMaterials,
+  type BriefDraft, type BriefValues, type LoadedBrief, type ProjectRecord,
 } from '../../domain/objectScreenAdapter'
+import { isValidEmail, normalizeEmail } from '../../domain/email'
 
 /* Short reasons for controls whose data contract does not exist yet (BLOCKED_DATA_CONTRACT). */
 const BLOCKED = {
-  brief: 'Редагування цих полів чекає на ORDER-02A.',
   identity: 'Назву й клієнта поки не можна змінити: у базі немає шляху оновлення.',
   none: 'ще не зберігається',
   noneTitle: 'Підтвердження «Витрат немає» ще не зберігається: у кошторисі немає такого поля.',
@@ -36,7 +36,8 @@ type Toast = { text: string; undo?: () => void }
 type ChatMsg = { who: 'me'; text: string } | ({ who: 'ai' } & Reply)
 type Props = {
   client: ReturnType<typeof createClient>; tenantId: string; project: ProjectRecord & { tenant_id: string; state: string }; language: Language
-  loadBrief: () => Promise<BriefValues>
+  loadBrief: () => Promise<LoadedBrief>
+  saveBrief: (current: LoadedBrief, next: BriefValues) => Promise<LoadedBrief>
   onBack: () => void
   onDelete: () => Promise<void>
   canDelete: boolean
@@ -45,12 +46,14 @@ type Props = {
 
 const ESTIMATE_COLS = ['Робота', 'Кільк.', 'Од.', 'Ціна за од.', 'Сума']
 
-export function ObjectScreen({ client, tenantId, project, language, loadBrief, onBack, onDelete, canDelete, registerLeaveGuard }: Props) {
+export function ObjectScreen({ client, tenantId, project, language, loadBrief, saveBrief, onBack, onDelete, canDelete, registerLeaveGuard }: Props) {
   const [doc, setDoc] = useState<WorkingEstimate>(() => emptyEstimate())
   const [saved, setSaved] = useState<WorkingEstimate>(() => emptyEstimate())
   const [revision, setRevision] = useState(0)
   const [status, setStatus] = useState<'loading' | 'loadError' | 'ready' | 'saving' | 'error' | 'conflict'>('loading')
-  const [brief, setBrief] = useState<BriefValues | null>(null)
+  const [brief, setBrief] = useState<LoadedBrief | null>(null)
+  const [briefDraft, setBriefDraft] = useState<BriefDraft | null>(null)
+  const [briefStatus, setBriefStatus] = useState<BriefStatus>('ready')
   const [briefError, setBriefError] = useState(false)
   const [briefOpen, setBriefOpen] = useState(true)
   const [checksOpen, setChecksOpen] = useState(true)
@@ -80,15 +83,20 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, o
       if (!live) return
       setDoc(result.document); setSaved(result.revision ? result.document : emptyEstimate(result.document.source)); setRevision(result.revision); setStatus('ready')
     }).catch(() => { if (live) setStatus('loadError') })
-    loadBrief().then(value => { if (live) setBrief(value) }).catch(() => { if (live) setBriefError(true) })
+    loadBrief().then(value => { if (live) { setBrief(value); setBriefDraft(briefDraftOf(value)) } }).catch(() => { if (live) setBriefError(true) })
     return () => { live = false }
   }, [client, tenantId, project.id, loadBrief])
 
-  const model = useMemo(() => toScreenModel(doc, project, brief), [doc, project, brief])
+  const editedBrief = useMemo(() => brief && briefDraft ? applyBriefDraft(brief, briefDraft) : brief, [brief, briefDraft])
+  const model = useMemo(() => toScreenModel(doc, project, editedBrief), [doc, project, editedBrief])
   const savedModel = useMemo(() => toScreenModel(saved, project, brief), [saved, project, brief])
   const S = model.state
   const R = readiness(S)
-  const dirty = status !== 'loading' && status !== 'loadError' && JSON.stringify(doc) !== JSON.stringify(saved)
+  const estimateDirty = status !== 'loading' && status !== 'loadError' && JSON.stringify(doc) !== JSON.stringify(saved)
+  const briefDirty = !!brief && !!briefDraft && JSON.stringify(briefDraft) !== JSON.stringify(briefDraftOf(brief))
+  const dirty = estimateDirty || briefDirty
+  /* One save state for the header and the leave dialog: estimate first, then brief. */
+  const shownStatus = status !== 'ready' ? status : briefStatus === 'invalid' ? 'error' : briefStatus
   const notes = assistantNotes(S, R)
 
   const showToast = useCallback((text: string, undo?: () => void) => setToast({ text, undo }), [])
@@ -101,18 +109,46 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, o
   }, [dirty])
 
   function edit(fn: (current: WorkingEstimate) => WorkingEstimate) { setDoc(current => fn(current)); if (status === 'error') setStatus('ready') }
-  async function save(): Promise<boolean> {
-    if (saving.current || status === 'conflict' || status === 'loading' || status === 'loadError') return false
-    if (!dirty) return true
-    saving.current = true; setStatus('saving')
+  function editBrief(key: keyof BriefDraft, value: string) { setBriefDraft(current => current ? { ...current, [key]: value } : current); if (briefStatus === 'error' || briefStatus === 'invalid') setBriefStatus('ready') }
+  async function saveEstimate(): Promise<boolean> {
+    if (!estimateDirty) return true
+    if (status === 'conflict') return false
+    setStatus('saving')
     const snapshot = doc
     try {
       const next = await saveWorkingEstimate(client, tenantId, project.id, revision, snapshot)
-      setRevision(next); setSaved(snapshot); setStatus('ready'); showToast('Збережено')
+      setRevision(next); setSaved(snapshot); setStatus('ready')
       return true
     } catch (error) {
       setStatus(error && typeof error === 'object' && 'code' in error && error.code === '40001' ? 'conflict' : 'error')
       return false
+    }
+  }
+  async function saveBriefDraft(): Promise<boolean> {
+    if (!brief || !briefDraft || !briefDirty) return true
+    if (briefStatus === 'conflict') return false
+    if (briefDraft.email.trim() !== '' && !isValidEmail(briefDraft.email)) { setBriefStatus('invalid'); return false }
+    const draft = { ...briefDraft, email: normalizeEmail(briefDraft.email) }
+    setBriefStatus('saving')
+    try {
+      const next = await saveBrief(brief, applyBriefDraft(brief, draft))
+      setBrief(next); setBriefDraft(briefDraftOf(next)); setBriefStatus('ready')
+      return true
+    } catch (error) {
+      const code = error && typeof error === 'object' && 'code' in error ? error.code : null
+      setBriefStatus(code === '40001' ? 'conflict' : code === 'invalid' ? 'invalid' : 'error')
+      return false
+    }
+  }
+  async function save(): Promise<boolean> {
+    if (saving.current) return false
+    if (!dirty) return true
+    saving.current = true
+    try {
+      const estimateOk = await saveEstimate()
+      const briefOk = await saveBriefDraft()
+      if (estimateOk && briefOk) showToast('Збережено')
+      return estimateOk && briefOk
     } finally { saving.current = false }
   }
   useLayoutEffect(() => {
@@ -183,7 +219,7 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, o
     try { await onDelete(); setDialog(null) } catch { setDelError(true) } finally { setDelBusy(false) }
   }
   async function leaveSave() { if (await save()) { setDialog(null); const next = leaveNext.current; leaveNext.current = null; next?.() } }
-  function leaveOut() { setDoc(saved); setDialog(null); const next = leaveNext.current; leaveNext.current = null; showToast('Вийшли без збереження'); window.setTimeout(() => next?.(), 0) }
+  function leaveOut() { setDoc(saved); if (brief) setBriefDraft(briefDraftOf(brief)); if (briefStatus !== 'conflict') setBriefStatus('ready'); setDialog(null); const next = leaveNext.current; leaveNext.current = null; showToast('Вийшли без збереження'); window.setTimeout(() => next?.(), 0) }
 
   if (status === 'loading') return <div className="object-screen" ref={root}><div className="wrap"><p className="msg" role="status">Завантаження…</p></div></div>
   if (status === 'loadError') return <div className="object-screen" ref={root}><div className="wrap"><div className="note bad" role="alert"><span>⚠</span><span>Не вдалося завантажити кошторис. Оновіть сторінку.</span></div></div></div>
@@ -191,10 +227,10 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, o
   const ui = { closedGroups, setClosedGroups, closedCosts, setClosedCosts, go }
   return <div className="object-screen" ref={root}>
     <div className="wrap">
-      <Header S={S} R={R} dirty={dirty} status={status} menu={menu} menuRef={menuRef} canDelete={canDelete} onBack={onBack} onSave={() => void save()} onMenu={() => setMenu(value => !value)} onAskDelete={() => { setMenu(false); setDelText(''); setDelError(false); setDialog('delete') }} go={go} />
+      <Header S={S} R={R} dirty={dirty} status={shownStatus} menu={menu} menuRef={menuRef} canDelete={canDelete} onBack={onBack} onSave={() => void save()} onMenu={() => setMenu(value => !value)} onAskDelete={() => { setMenu(false); setDelText(''); setDelError(false); setDialog('delete') }} go={go} />
       <div className="nextwrap"><NextBar S={S} R={R} go={go} takePrice={takePrice} /></div>
       <div className="grid"><div className="col">
-        <BriefCard S={S} open={briefOpen} onToggle={() => setBriefOpen(value => !value)} error={briefError} budgetCurrency={model.budgetCurrency} />
+        <BriefCard S={S} draft={briefDraft} lang={language === 'cz' ? 'cz' : 'ua'} open={briefOpen} onToggle={() => setBriefOpen(value => !value)} error={briefError} status={briefStatus} budgetCurrency={model.budgetCurrency} onEdit={editBrief} />
         <EstimateCard S={S} R={R} doc={doc} edit={edit} ui={ui} showToast={showToast} setFocus={setFocusId} legacyHidden={model.legacyHidden} />
         <CostsCard S={S} R={R} edit={edit} ui={ui} showToast={showToast} setFocus={setFocusId} origin={model.costOrigin} />
         <PriceCard S={S} R={R} doc={doc} edit={edit} takePrice={takePrice} go={go} />
@@ -206,7 +242,7 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, o
     </div>
     {drawer && <Drawer n={drawer.n} S={S} R={R} saved={savedModel.state} dirty={dirty} lang={lang} setLang={setLang} chat={chat} chatText={chatText} setChatText={setChatText} sendChat={sendChat} close={() => setDrawer(null)} openDrawer={openDrawer} go={id => { setDrawer(null); go(id) }} startTour={startTour} />}
     {!drawer && <button className="launcher" data-component="AssistantLauncher" type="button" aria-label={(lang === 'cz' ? 'Otevřít AI asistenta' : 'Відкрити AI-помічника') + (notes.length ? (lang === 'cz' ? '. Poznámek: ' : '. Зауважень: ') + notes.length : '')} title={(lang === 'cz' ? 'Otevřít AI asistenta' : 'Відкрити AI-помічника') + (notes.length ? (lang === 'cz' ? '. Poznámek: ' : '. Зауважень: ') + notes.length : '')} onClick={() => openDrawer(0)}><img src={launcherIcon} alt="" width={64} height={64} />{notes.length > 0 && <span className="bell"><i>🔔</i><b>{notes.length}</b></span>}</button>}
-    {dialog === 'leave' && <div className="overlay" onClick={event => { if (event.target === event.currentTarget) setDialog(null) }}><div className="dialog" role="dialog" aria-modal="true" aria-labelledby="dh"><h3 id="dh">Є незбережені зміни</h3><p>Якщо вийти зараз, зміни не буде збережено.</p>{(status === 'error' || status === 'conflict') && <p role="alert" className="msg bad">{status === 'conflict' ? 'Кошторис змінився в іншому місці. Оновіть сторінку.' : 'Не вдалося зберегти. Спробуйте ще раз.'}</p>}<div className="btns"><button className="btn primary" type="button" autoFocus onClick={() => setDialog(null)}>Залишитись</button><button className="btn" type="button" disabled={status === 'saving' || status === 'conflict'} onClick={() => void leaveSave()}>Зберегти і вийти</button><button className="btn" type="button" onClick={leaveOut}>Вийти без збереження</button></div></div></div>}
+    {dialog === 'leave' && <div className="overlay" onClick={event => { if (event.target === event.currentTarget) setDialog(null) }}><div className="dialog" role="dialog" aria-modal="true" aria-labelledby="dh"><h3 id="dh">Є незбережені зміни</h3><p>Якщо вийти зараз, зміни не буде збережено.</p>{(shownStatus === 'error' || shownStatus === 'conflict') && <p role="alert" className="msg bad">{status === 'conflict' ? 'Кошторис змінився в іншому місці. Оновіть сторінку.' : briefStatus === 'conflict' ? 'Відомості про об\'єкт змінилися в іншому місці. Оновіть сторінку.' : briefStatus === 'invalid' ? 'Перевірте відомості про об\'єкт: email, площу, бюджет і дати.' : 'Не вдалося зберегти. Спробуйте ще раз.'}</p>}<div className="btns"><button className="btn primary" type="button" autoFocus onClick={() => setDialog(null)}>Залишитись</button><button className="btn" type="button" disabled={shownStatus === 'saving' || shownStatus === 'conflict'} onClick={() => void leaveSave()}>Зберегти і вийти</button><button className="btn" type="button" onClick={leaveOut}>Вийти без збереження</button></div></div></div>}
     {dialog === 'delete' && <div className="overlay" onClick={event => { if (event.target === event.currentTarget && !delBusy) setDialog(null) }}><div className="dialog" role="dialog" aria-modal="true" aria-labelledby="dh"><h3 id="dh">Видалити об'єкт?</h3><p>Кошторис, витрати й рахунки об'єкта буде видалено. Дію не можна скасувати. Введіть назву «{S.project.name}», щоб підтвердити.</p><input id="f-del" value={delText} onChange={event => setDelText(event.target.value)} aria-label="Назва об'єкта для підтвердження" autoComplete="off" autoFocus />{delError && <p role="alert" className="msg bad">Не вдалося видалити об'єкт.</p>}<div className="btns"><button className="btn danger" type="button" disabled={delBusy || !(delText.trim() === S.project.name.trim() && S.project.name.trim() !== '')} onClick={() => void confirmDelete()}>Видалити назавжди</button><button className="btn" type="button" disabled={delBusy} onClick={() => setDialog(null)}>Скасувати</button></div></div></div>}
     {toast && <div className="toast" role="status" aria-live="polite"><span>{toast.text}</span>{toast.undo && <button type="button" onClick={() => { toast.undo?.(); setToast(null) }}>Скасувати</button>}</div>}
     {tour && <TourOverlay tour={tour} setTour={setTour} onDone={() => showToast('Підказку завершено')} />}
@@ -259,22 +295,70 @@ function ChecksPanel({ R, S, lang, open, onToggle, go, openDrawer }: { R: Readin
 }
 
 /* ---------- brief ---------- */
-function BriefCard({ S, open, onToggle, error, budgetCurrency }: { S: ObjectState; open: boolean; onToggle: () => void; error: boolean; budgetCurrency: string }) {
+/* FIX-OBJECT-FIELDS-01: copy of the brief card. UA is final; CZ keys exist, texts are TODO (shown in UA until translated). */
+const BRIEF_COPY = {
+  ua: {
+    viewOnly: 'Тільки перегляд: назву й клієнта можна буде змінити після ORDER-02A (шлях оновлення в базі). Інші поля цього блоку зберігаються кнопкою «Зберегти».',
+    notSet: 'не вказано',
+    edit: 'Редагувати', view: 'Переглянути', collapse: 'Згорнути',
+    locked: 'Кошторис надіслано: відомості про об\'єкт зафіксовано. Змінити їх можна в новій версії.',
+    loadFailed: 'Відомості не завантажено. Оновіть сторінку.', loading: 'Відомості завантажуються…', saving: 'Збереження…',
+    conflict: 'Відомості змінилися в іншому місці. Оновіть сторінку.',
+    emailBad: 'Перевірте email: наприклад, name@example.cz',
+    invalid: 'Перевірте email, площу, кімнати, бюджет і дати.', saveFailed: 'Не вдалося зберегти відомості. Спробуйте ще раз.',
+    foreignBudget: (c: string) => 'Бюджет вказано в ' + c + ': тут його не змінити.',
+  },
+  cz: {
+    viewOnly: '', notSet: '', edit: '', view: '', collapse: '', locked: '', loadFailed: '', loading: '', saving: '', conflict: '', emailBad: '', invalid: '', saveFailed: '', // TODO CZ: translate
+    foreignBudget: null as null | ((c: string) => string), // TODO CZ
+  },
+}
+type BriefCopy = typeof BRIEF_COPY.ua
+function briefCopy(lang: Lang): BriefCopy {
+  if (lang !== 'cz') return BRIEF_COPY.ua
+  const cz = BRIEF_COPY.cz, ua = BRIEF_COPY.ua
+  return Object.fromEntries(Object.entries(ua).map(([key, value]) => [key, (cz as Record<string, unknown>)[key] || value])) as BriefCopy
+}
+/* A component of its own, declared at module level, so React keeps the same <input> node between keystrokes.
+   Without onChange the field is view-only: readOnly (text can still be selected and copied), lock icon, muted, reason shown on focus. */
+type BriefInputProps = { id: string; label: string; value: string; onChange?: (value: string) => void; onBlur?: () => void; reason?: string | null; invalid?: string | null; notSet: string } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'id' | 'value' | 'onChange' | 'onBlur'>
+function BriefInput({ id, label, value, onChange, onBlur, reason, invalid, notSet, ...extra }: BriefInputProps) {
+  const errorId = id + '-err', tipId = id + '-tip'
+  if (!onChange) return <div className="field ro-field"><label htmlFor={id}><span className="lock" aria-hidden="true">🔒</span> {label}</label>
+    <input id={id} value={value} readOnly aria-readonly="true" className="ro" placeholder={notSet} aria-describedby={tipId} {...extra} />
+    <div className="ro-tip" id={tipId} role="tooltip">{reason}</div></div>
+  return <div className="field"><label htmlFor={id}>{label}</label>
+    <input id={id} value={value} disabled={!!reason} title={reason ?? undefined} aria-invalid={invalid ? true : undefined} aria-describedby={invalid ? errorId : undefined} className={invalid ? 'bad' : undefined} onChange={event => onChange(event.target.value)} onBlur={onBlur} {...extra} />
+    {invalid && <div className="msg bad" id={errorId}>{invalid}</div>}</div>
+}
+type BriefStatus = 'ready' | 'saving' | 'error' | 'conflict' | 'invalid'
+function BriefCard({ S, draft, lang, open, onToggle, error, status, budgetCurrency, onEdit }: { S: ObjectState; draft: BriefDraft | null; lang: Lang; open: boolean; onToggle: () => void; error: boolean; status: BriefStatus; budgetCurrency: string; onEdit: (key: keyof BriefDraft, value: string) => void }) {
+  const t = briefCopy(lang)
   const p = S.project, bud = num(p.budget)
+  const [emailChecked, setEmailChecked] = useState(false)
   const sum = [p.area ? p.area + ' м²' : '', p.rooms ? p.rooms + ' зон' : '', p.purchase === 'we' ? 'матеріали: підрядник' : 'матеріали: замовник', p.start && p.end ? p.start + ' → ' + p.end : '', bud > 0 ? 'бюджет ' + fmt(toCents(bud)) : ''].filter(Boolean).join(' · ')
-  const field = (id: string, label: string, value: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => <div className="field"><label htmlFor={id}>{label}</label><input id={id} value={value} autoComplete="off" readOnly aria-readonly="true" title={BLOCKED.brief} {...extra} /></div>
-  const seg = (key: 'purchase' | 'delivery', opts: [string, string][]) => <div className="seg" role="radiogroup" aria-label={key}>{opts.map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={p[key] === v} disabled title={BLOCKED.brief}>{l}</button>)}</div>
-  return <section className="card" id="sec-brief" data-component="BriefCard"><div className="card-h"><h2>Відомості про об'єкт</h2><span className="meta">{open ? '' : sum}</span><button className="btn sm" type="button" aria-expanded={open} onClick={onToggle}>{open ? 'Згорнути' : 'Редагувати'}</button></div>
+  const locked = briefLocked(S)
+  const reason = locked ? t.locked : error ? t.loadFailed : !draft ? t.loading : status === 'saving' ? t.saving : status === 'conflict' ? t.conflict : null
+  const editable = !locked && !error
+  const foreignBudget = !!budgetCurrency && budgetCurrency !== 'CZK'
+  const d = draft ?? { phone: p.phone, email: p.email, address: p.address, area: p.area, rooms: p.rooms, purchase: p.purchase, delivery: p.delivery, start: p.start, end: p.end, budget: p.budget }
+  const emailBad = (emailChecked || status === 'invalid') && d.email.trim() !== '' && !isValidEmail(d.email) ? t.emailBad : null
+  const bind = (key: keyof BriefDraft) => ({ value: d[key], onChange: (value: string) => { if (key === 'email') setEmailChecked(false); onEdit(key, value) }, reason, notSet: t.notSet })
+  const seg = (key: 'purchase' | 'delivery', label: string, opts: [string, string][]) => <div className="field"><span className="lbl" id={'l-' + key}>{label}</span><div className="seg" role="radiogroup" aria-labelledby={'l-' + key}>{opts.map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={p[key] === v} disabled={!!reason} title={reason ?? undefined} onClick={() => onEdit(key, v)}>{l}</button>)}</div></div>
+  return <section className="card" id="sec-brief" data-component="BriefCard"><div className="card-h"><h2>Відомості про об'єкт</h2><span className="meta">{open ? '' : sum}</span><button className="btn sm" type="button" aria-expanded={open} title={!open && !editable ? reason ?? undefined : undefined} onClick={onToggle}>{open ? t.collapse : editable ? t.edit : t.view}</button></div>
     {open && <>
-      <div className="row">{field('f-customer', 'Клієнт', p.customer, { title: BLOCKED.identity })}{field('f-phone', 'Телефон', p.phone, { type: 'tel', inputMode: 'tel', placeholder: '+420 777 123 456' })}{field('f-email', 'Email', p.email, { type: 'email', placeholder: 'name@example.cz' })}</div>
-      <div className="row">{field('f-address', 'Адреса', p.address, { placeholder: 'Вулиця, місто, поверх' })}{field('f-area', 'Площа, м²', p.area, { inputMode: 'decimal' })}{field('f-rooms', 'Кімнати / зони', p.rooms, { inputMode: 'numeric' })}</div>
-      <div className="row"><div className="field"><span className="lbl">Закупівля матеріалів</span>{seg('purchase', [['we', 'Підрядник (ми)'], ['customer', 'Замовник']])}</div><div className="field"><span className="lbl">Доставка</span>{seg('delivery', [['we', 'Підрядник (ми)'], ['customer', 'Замовник'], ['supplier', 'Постачальник']])}</div></div>
-      <div className="row">{field('f-start', 'Початок', p.start, { type: 'date' })}{field('f-end', 'Завершення', p.end, { type: 'date' })}{field('f-budget', 'Бюджет замовника, Kč', budgetCurrency && budgetCurrency !== 'CZK' ? '' : p.budget, { inputMode: 'decimal', placeholder: '350 000' })}</div>
+      <div className="note info brief-viewonly" data-testid="brief-viewonly"><span aria-hidden="true">🔒</span><span>{t.viewOnly}</span></div>
+      {reason && draft && <div className={'note ' + (locked ? 'info' : 'warn')} role="status" data-testid="brief-lock"><span aria-hidden="true">{locked ? '🔒' : 'ℹ'}</span><span>{reason}</span></div>}
+      <div className="row"><BriefInput id="f-customer" label="Клієнт" value={p.customer} reason={t.viewOnly} notSet={t.notSet} autoComplete="off" /><BriefInput id="f-phone" label="Телефон" {...bind('phone')} type="tel" inputMode="tel" autoComplete="tel" placeholder="+420 777 123 456" /><BriefInput id="f-email" label="Email" {...bind('email')} onBlur={() => setEmailChecked(true)} invalid={emailBad} type="text" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder="name@example.cz" /></div>
+      <div className="row"><BriefInput id="f-address" label="Адреса" {...bind('address')} autoComplete="street-address" placeholder="Вулиця, місто, поверх" /><BriefInput id="f-area" label="Площа, м²" {...bind('area')} autoComplete="off" inputMode="decimal" /><BriefInput id="f-rooms" label="Кімнати / зони" {...bind('rooms')} autoComplete="off" inputMode="numeric" /></div>
+      <div className="row">{seg('purchase', 'Закупівля матеріалів', [['we', 'Підрядник (ми)'], ['customer', 'Замовник']])}{seg('delivery', 'Доставка', [['we', 'Підрядник (ми)'], ['customer', 'Замовник'], ['supplier', 'Постачальник']])}</div>
+      <div className="row"><BriefInput id="f-start" label="Початок" {...bind('start')} type="date" /><BriefInput id="f-end" label="Завершення" {...bind('end')} type="date" />{foreignBudget ? <BriefInput id="f-budget" label="Бюджет замовника, Kč" value="" reason={(t.foreignBudget ?? BRIEF_COPY.ua.foreignBudget)(budgetCurrency)} notSet={t.notSet} /> : <BriefInput id="f-budget" label="Бюджет замовника, Kč" {...bind('budget')} autoComplete="off" inputMode="decimal" placeholder="350 000" />}</div>
       {p.end && p.start && p.end < p.start && <div className="msg bad">Завершення раніше за початок</div>}
-      {budgetCurrency && budgetCurrency !== 'CZK' && <div className="msg warn">Бюджет вказано в {budgetCurrency}: не порівнюється з цінами в Kč.</div>}
+      {foreignBudget && <div className="msg warn">Бюджет вказано в {budgetCurrency}: не порівнюється з цінами в Kč.</div>}
       <div className="note info"><span>ℹ</span><span>Бюджет замовника не є ціною договору. Закупівля й доставка матеріалів визначаються окремо.</span></div>
-      <div className="msg">{BLOCKED.brief} {BLOCKED.identity}</div>
-      {error && <div className="msg bad" role="alert">Не вдалося завантажити відомості. Оновіть сторінку.</div>}
+      {status === 'invalid' && <div className="msg bad" role="alert">{t.invalid}</div>}
+      {status === 'error' && <div className="msg bad" role="alert">{t.saveFailed}</div>}
+      {error && <div className="msg bad" role="alert">{t.loadFailed}</div>}
     </>}
   </section>
 }

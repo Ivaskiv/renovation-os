@@ -70,6 +70,15 @@
 .object-screen .hint{font-weight:400;color:var(--ink-2)}
 .object-screen input,.object-screen select,.object-screen textarea{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm);padding:9px 11px;width:100%;min-height:42px}
 .object-screen input:disabled,.object-screen select:disabled{background:var(--surface-2);color:var(--ink-2);cursor:not-allowed}
+/* FIX-OBJECT-FIELDS-01: view-only brief fields (no write path yet) */
+.object-screen input.ro{background:var(--surface-2);color:var(--ink-2);border-style:dashed;cursor:default}
+.object-screen input.ro::placeholder{color:var(--ink-2);font-style:italic;opacity:.8}
+.object-screen input.ro:focus{outline:1px dashed var(--ink-2);outline-offset:0;border-color:var(--line)}
+.object-screen .ro-field{position:relative}
+.object-screen .ro-field .lock{font-size:11px}
+.object-screen .ro-tip{display:none;font-size:12.5px;color:var(--info);background:var(--info-soft);border-radius:var(--r-sm);padding:6px 9px;margin-top:5px}
+.object-screen .ro-field:focus-within .ro-tip{display:block}
+.object-screen .brief-viewonly{margin:0 0 14px}
 .object-screen input:focus,.object-screen select:focus{outline:2px solid var(--accent);outline-offset:0;border-color:var(--accent)}
 .object-screen input.bad{border-color:var(--bad)}
 .object-screen .with-unit{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:8px}

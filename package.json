@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "test:object-fields": "node --experimental-strip-types --test tests/objectBriefEmail.test.mjs tests/fixObjectFields01.browser.test.mjs",
     "preview": "vite preview",
     "bot:dev": "node server/telegram-bot.mjs"
   },
