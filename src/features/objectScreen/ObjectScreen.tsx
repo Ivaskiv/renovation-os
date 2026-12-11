@@ -10,7 +10,7 @@ import type { EstimateLeaveGuard } from '../estimates/components/EstimateWorkspa
 import { emptyEstimate } from '../estimates/utils/estimate'
 import { readWorkingEstimate, saveWorkingEstimate } from '../estimates/services/estimate'
 import {
-  CATS, HELP, STAGE_CZ, TOURS, UNITS, assistantNotes, chatReply, cashPosition, estimateTotals, facts, fmt, invoiceSchedule, marginCalc, matOf, nextAction, num, ownerBrief, ownerBriefText, pct, readiness, rowAmount, toCents,
+  CATS, HELP, fmtDate, validEmail, validPhone, STAGE_CZ, TOURS, UNITS, assistantNotes, chatReply, cashPosition, estimateTotals, facts, fmt, invoiceSchedule, marginCalc, matOf, nextAction, num, ownerBrief, ownerBriefText, pct, readiness, rowAmount, toCents,
   type CostKey, type Group, type Lang, type ObjectState, type Readiness, type Reply, type Row,
 } from '../../domain/objectScreen'
 import {
@@ -307,8 +307,8 @@ function BriefCard({ S, open, onToggle, error, budgetCurrency, draft, onEdit, on
       <div className="row">{field('f-start', 'start', 'Початок', { type: 'date' })}{field('f-end', 'end', 'Завершення', { type: 'date' })}{foreign ? locked('f-budget', 'Бюджет замовника, Kč', '') : field('f-budget', 'budget', 'Бюджет замовника, Kč', { inputMode: 'decimal', placeholder: '350 000' })}</div>
       {v('end') && v('start') && v('end') < v('start') && <div className="msg bad">Завершення раніше за початок</div>}
       {foreign && <div className="msg warn">Бюджет вказано в {budgetCurrency}: не порівнюється з цінами в Kč і тут не змінюється.</div>}
-      <div className="note info"><span>ℹ</span><span>Бюджет замовника не є ціною договору. Закупівля й доставка матеріалів визначаються окремо.</span></div>
-      <div className="msg">🔒 Назву й клієнта поки не можна змінити: у базі немає шляху оновлення.</div>
+      {v('phone').trim() && !validPhone(v('phone')) && <div className="msg bad">Телефон: лише цифри, пробіли, дужки, дефіс і «+».</div>}
+      {v('email').trim() && !validEmail(v('email')) && <div className="msg bad">Email має вигляд name@example.cz.</div>}
       <div className="btns" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 10 }}>
         <button className="btn primary sm" type="button" disabled={!dirty || busy} onClick={onSave}>{busy ? 'Збереження…' : 'Зберегти відомості'}</button>
         {dirty && !busy && <button className="btn sm" type="button" onClick={onDiscard}>Скасувати зміни</button>}
@@ -407,7 +407,7 @@ function CostsCard({ S, R, edit, ui, showToast, setFocus, origin }: { S: ObjectS
           {k === 'materials' && <div className="matnote">Тут лише <b>додаткові</b> матеріали, яких немає під роботами в кошторисі. Матеріали під роботами вносяться в самому кошторисі й уже враховані{C.matWorks ? <>: <b>{fmt(C.matWorks)}</b></> : null}. Не вносіть їх удруге.</div>}
           {grp.rows.map(r => <CostRowView key={r.id} r={r} lg={legacy.has(r.id)} o={origin[r.id]} edit={edit} onDelete={() => del(r.id)} />)}
           <div className="gfoot"><button className="btn link" type="button" onClick={() => { let id = ''; edit(current => { const result = addCost(current, k); id = result.id; return result.doc }); window.setTimeout(() => setFocus('c-' + id + '-name'), 0) }}>+ Додати рядок</button>
-            {empty && <><button className="btn link" type="button" disabled title={BLOCKED.noneTitle}>{k === 'materials' ? 'Додаткових матеріалів немає' : 'Витрат немає'}</button><span className="msg" style={{ margin: 0 }}>({BLOCKED.none})</span></>}</div>
+</div>
         </>}
       </div>
     })}
@@ -426,7 +426,7 @@ function CostRowView({ r, lg, o, edit, onDelete }: { r: ObjectState['costs'][Cos
       <div className="ca"><input className="amt" id={'c-' + r.id + '-amount'} inputMode="decimal" value={r.amount} placeholder="0" aria-label="Сума, Kč" onChange={set('amount')} /></div>
       <div className="cp"><div className="cp-wrap"><select aria-label="Хто платить" value={r.payer === 'customer' ? 'customer' : 'we'} disabled={linked} onChange={set('payer')}><option value="we">Платить підрядник</option><option value="customer">Платить замовник</option></select></div></div>
       <div className="cx"><button className="icon" type="button" aria-label="Видалити витрату" onClick={onDelete}>×</button></div></div>
-    {lg && <div className="legnote"><span>⚠ Не враховано в прогнозі: можливий дубль матеріалів під роботами.</span><button className="btn sm" type="button" disabled title={BLOCKED.legacy}>Це додаткові матеріали</button><button className="btn sm" type="button" onClick={onDelete}>Видалити дубль</button></div>}
+    {lg && <div className="legnote"><span>⚠ Не враховано в прогнозі: можливий дубль матеріалів під роботами.</span><button className="btn sm" type="button" onClick={onDelete}>Видалити дубль</button></div>}
   </>
 }
 
@@ -453,11 +453,11 @@ function PriceCard({ S, R, doc, edit, takePrice, go }: { S: ObjectState; R: Read
       <div className={'note ' + (cls === 'ok' ? 'ok' : cls)}><span>{cls === 'ok' ? '✓' : '⚠'}</span><span>{cls === 'ok' ? 'Маржа досягає цілі.' : 'Маржа нижче цілі на ' + pct(S.target - M.m) + '. Зменшіть витрати на ' + fmt(Math.abs(M.reserve)) + ' або підніміть ціну.'}</span></div></>
   }
   return <section className="card" id="sec-price" data-component="ContractPriceMarginCard"><div className="card-h"><h2>Договірна ціна та маржа</h2><span className="meta">Маржа = (ціна − витрати) ÷ ціна</span></div><div className="pm"><div>
-    <div className="field"><label htmlFor="f-price">Договірна ціна, Kč</label><input id="f-price" className="num" inputMode="decimal" value={doc.contractPrice} placeholder="0" onChange={event => { const value = event.target.value; edit(current => setPrice(current, value)) }} /><div className="msg">Без ПДВ, ціна кінцева.</div></div>
-    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}><button className="btn sm" type="button" disabled={!T.total} onClick={takePrice}>Взяти з кошторису ({fmt(T.total)})</button></div>
+    <div className="field"><label htmlFor="f-price">Договірна ціна, Kč</label><input id="f-price" className="num" inputMode="decimal" value={doc.contractPrice} placeholder="Вкажіть ціну" onChange={event => { const value = event.target.value; edit(current => setPrice(current, value)) }} /><div className="msg">Без ПДВ, ціна кінцева.</div></div>
+    {T.total > 0 && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}><button className="btn sm" type="button" onClick={takePrice}>Взяти з кошторису ({fmt(T.total)})</button></div>}
     {diff ? <div className={'msg ' + (diff < 0 ? 'warn' : 'ok')}>{diff < 0 ? 'Знижка до кошторису: ' : 'Надбавка до кошторису: '}{fmt(Math.abs(diff))}</div> : null}
     {Pc > 0 && bud > 0 && Pc > toCents(bud) && <div className="note warn"><span>⚠</span><span>Ціна вища за бюджет замовника на {fmt(Pc - toCents(bud))}. Підготуйте обґрунтування.</span></div>}
-    <div className="field" style={{ marginTop: 14 }}><span className="lbl" id="l-t">Цільова маржа</span><div className="seg" role="radiogroup" aria-labelledby="l-t">{[15, 20, 25, 30].map(t => <button key={t} type="button" role="radio" aria-checked={S.target === t} disabled title={BLOCKED.target}>{t} %</button>)}</div><div className="msg">{BLOCKED.target}</div></div>
+    <div className="msg" style={{ marginTop: 14 }}>Цільова маржа: {S.target} %</div>
   </div><div>{right}</div></div></section>
 }
 function SummaryCard({ S, R }: { S: ObjectState; R: Readiness }) {
@@ -494,7 +494,7 @@ function SendCard({ S, R }: { S: ObjectState; R: Readiness }) {
 function StartCard({ S }: { S: ObjectState; R: Readiness }) {
   const p = S.project
   return <section className="card" id="sec-start" data-component="StartWorkCard"><div className="card-h"><h2>Почати роботу</h2></div>
-    <div className="kv"><div>Початок</div><div>{p.start || '—'}</div><div>Завершення</div><div>{p.end || '—'}</div></div>
+    <div className="kv"><div>Початок</div><div>{fmtDate(p.start)}</div><div>Завершення</div><div>{fmtDate(p.end)}</div></div>
     <div className="msg">Дати змінюються у відомостях про об'єкт. Бригада призначається в розділі «Бригада і графік».</div>
     <div style={{ marginTop: 12 }}><button className="btn primary" type="button" disabled title={BLOCKED.start}>Почати роботу</button><span className="msg" style={{ marginLeft: 10 }}>{S.approved ? 'Вкажіть дати.' : 'Спершу замовник має погодити кошторис.'}</span></div>
   </section>

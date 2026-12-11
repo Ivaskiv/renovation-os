@@ -29,6 +29,10 @@ export function num(v: unknown): number {
   return isFinite(n) ? n : NaN
 }
 export function toCents(n: number): number { return Math.round(n * 100) }
+/* UX-06: contact must be a real phone or email; dates read 14. 12. 2026 */
+export function validPhone(v: string): boolean { const t = String(v || '').trim(); return /^\+?[0-9\s()-]{6,}$/.test(t) && t.replace(/\D/g, '').length >= 6 }
+export function validEmail(v: string): boolean { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v || '').trim()) }
+export function fmtDate(iso: string): string { if (!iso) return '—'; const p = String(iso).split('-'); return p.length === 3 ? `${+p[2]}. ${+p[1]}. ${p[0]}` : String(iso) }
 export function fmt(c: number): string { return (c / 100).toLocaleString('cs-CZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' Kč' }
 export function pct(x: number): string { return (Math.round(x * 10) / 10).toLocaleString('cs-CZ', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' %' }
 export function esc(s: unknown): string { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as Record<string, string>)[c]) }
@@ -142,13 +146,14 @@ export type Stage = { id: number; name: string; checks: number[]; target: string
 export type Readiness = { c: Record<number, Check>; stages: Stage[]; T: Totals; C: Forecast; P: number; hasContact: boolean; datesOk: boolean; sent: boolean }
 export function readiness(s: ObjectState): Readiness {
   const T = estimateTotals(s.groups), C = costForecast(s), P = num(s.price), p = s.project
-  const hasContact = (p.phone.trim() !== '' || p.email.trim() !== '')
+  const hasContact = validPhone(p.phone) || validEmail(p.email)
+  const badContact = (p.phone.trim() !== '' && !validPhone(p.phone)) || (p.email.trim() !== '' && !validEmail(p.email))
   const datesOk = p.start !== '' && p.end !== '' && p.end >= p.start
   const sent = (s.version.status === 'sent' || s.version.status === 'approved')
   const c: Record<number, Check> = {}
   c[1] = { ok: T.total > 0, detail: T.total > 0 ? fmt(T.total) : 'немає жодної суми' }
   c[2] = { ok: T.total > 0 && T.incomplete.length === 0, detail: T.incomplete.length ? T.incomplete.length + ' рядків без суми' : (T.total > 0 ? 'усе враховано' : 'нічого перевіряти') }
-  c[3] = { ok: p.customer.trim() !== '' && hasContact, detail: hasContact ? 'контакт є' : 'немає телефону або email' }
+  c[3] = { ok: hasContact, detail: hasContact ? 'контакт є' : (badContact ? 'контакт некоректний' : 'немає телефону або email') }
   c[4] = { ok: C.complete, detail: C.complete ? fmt(C.known) + (C.customer ? ' · платить замовник не входить' : '') : (C.known > 0 ? 'частково ' + fmt(C.known) + ' · уточнити ' + (C.unknown.length + C.review.length) : 'даних про витрати ще немає') }
   c[5] = { ok: P > 0, detail: P > 0 ? fmt(toCents(P)) : 'не вказана' }
   c[6] = { ok: datesOk, detail: datesOk ? 'дати задані' : 'дати не задані' }
@@ -178,7 +183,7 @@ export function unkLabel(u: Unknown, cz: boolean): string {
 export type NextAction = { t: string; d: string; btn: string; go?: string; act?: 'takePrice' | 'newVersion' | 'approve' | 'invNext'; i?: number; done?: boolean }
 export function nextAction(s: ObjectState, R: Readiness): NextAction {
   const c = R.c
-  if (!s.project.customer.trim()) return { t: 'Вкажіть замовника', d: 'Ім\'я потрібне для кошторису й документів.', btn: 'До відомостей', go: 'f-customer' }
+  /* No "enter the customer" step: the name has no update path yet (ORDER-02A), so asking for it was a dead end. */
   if (R.T.total === 0) return { t: 'Додайте роботи в кошторис', d: 'Заповніть кількість, одиницю й ціну хоча б одного рядка.', btn: 'До кошторису', go: 'sec-estimate' }
   if (R.T.incomplete.length) return { t: 'Заповніть ' + R.T.incomplete.length + ' ' + (R.T.incomplete.length === 1 ? 'рядок' : 'рядків') + ' без суми', d: 'Вони не входять у підсумок, доки немає ціни й кількості.', btn: 'Показати рядок', go: 'r-' + R.T.incomplete[0].r + '-price' }
   if (!c[4].ok) { const Cf = R.C, u = Cf.unknown[0]

@@ -241,6 +241,7 @@ export function Dashboard({ onSignOut, identity, client }: { onSignOut: () => vo
         <div className="sidebar-label">{t.preview}</div>
         <nav className="navigation" aria-label={t.preview}>
           {sidebarSections.map((section, i) => {
+            if (section === null) return null /* UX-08: sections without a working screen stay hidden until they ship */
             const isActive = section !== null && !plansView && !accountView && active === section
             return <button key={i} type="button" className={isActive ? 'nav-item active' : 'nav-item'} disabled={section === null} title={section === null ? (language === 'ua' ? 'Поки недоступно' : 'Zatím nedostupné') : undefined} aria-current={isActive ? 'page' : undefined} onClick={() => { if (section) navigate(section) }}><span className="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{sidebarIcons[i]}</svg></span><span>{t.nav[i]}</span>{isActive && <span className="nav-dot" />}</button>
           })}
