@@ -8,6 +8,26 @@ import { CATS, type CostKey, type CostRow, type Group, type ObjectState, type Pa
 export type ProjectRecord = { id: string; name: string; customer_name: string | null }
 export type BriefValues = { customer_contact: string; project_address: string; area_m2: string; rooms: string; material_purchasing_responsibility: string; delivery_responsibility: string; requested_start_date: string; requested_end_date: string; customer_budget: string; customer_budget_currency: string }
 
+/* Brief edits: only the touched fields become a patch for the existing save_project_brief function.
+   Phone and email share one stored field (customer_contact), joined by ", " and split back by splitContact. */
+export type BriefDraft = Partial<Record<'phone' | 'email' | 'address' | 'area' | 'rooms' | 'purchase' | 'delivery' | 'start' | 'end' | 'budget', string>>
+export function briefPatchFromDraft(current: { phone: string; email: string }, draft: BriefDraft, currencySet: boolean): Partial<BriefValues> {
+  const patch: Partial<BriefValues> = {}
+  if ('phone' in draft || 'email' in draft) patch.customer_contact = [(draft.phone ?? current.phone).trim(), (draft.email ?? current.email).trim()].filter(Boolean).join(', ')
+  if ('address' in draft) patch.project_address = (draft.address ?? '').trim()
+  if ('area' in draft) patch.area_m2 = (draft.area ?? '').trim()
+  if ('rooms' in draft) patch.rooms = (draft.rooms ?? '').trim()
+  if ('purchase' in draft) patch.material_purchasing_responsibility = draft.purchase === 'customer' ? 'замовник' : 'підрядник'
+  if ('delivery' in draft) patch.delivery_responsibility = draft.delivery === 'customer' ? 'замовник' : draft.delivery === 'supplier' ? 'постачальник' : 'підрядник'
+  if ('start' in draft) patch.requested_start_date = draft.start ?? ''
+  if ('end' in draft) patch.requested_end_date = draft.end ?? ''
+  if ('budget' in draft) {
+    patch.customer_budget = (draft.budget ?? '').trim().replace(/\s/g, '').replace(',', '.')
+    if (patch.customer_budget && !currencySet) patch.customer_budget_currency = 'CZK'
+  }
+  return patch
+}
+
 export const DEFAULT_TARGET = 25
 export const COST_LABELS: Record<CostKey, string> = { materials: 'Додаткові матеріали', transport: 'Транспорт підрядника', labor: 'Праця', other: 'Інші витрати' }
 const SECTION: Record<CostKey, CostSection> = { materials: 'materials', transport: 'transport', labor: 'labor', other: 'other' }

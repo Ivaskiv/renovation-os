@@ -15,7 +15,7 @@ import {
 } from '../../domain/objectScreen'
 import {
   addCost, addGroup, addWorkRow, removeCost, removeEmptyGroup, removeWorkRow, renameGroup, restoreRow, setCost, setMaterial, setPrice, setWorkField, startManual, toScreenModel, toggleNoMaterials,
-  type BriefValues, type ProjectRecord,
+  briefPatchFromDraft, type BriefDraft, type BriefValues, type ProjectRecord,
 } from '../../domain/objectScreenAdapter'
 
 /* Short reasons for controls whose data contract does not exist yet (BLOCKED_DATA_CONTRACT). */
@@ -37,6 +37,7 @@ type ChatMsg = { who: 'me'; text: string } | ({ who: 'ai' } & Reply)
 type Props = {
   client: ReturnType<typeof createClient>; tenantId: string; project: ProjectRecord & { tenant_id: string; state: string }; language: Language
   loadBrief: () => Promise<BriefValues>
+  saveBrief: (patch: Partial<BriefValues>) => Promise<BriefValues>
   onBack: () => void
   onDelete: () => Promise<void>
   canDelete: boolean
@@ -45,13 +46,16 @@ type Props = {
 
 const ESTIMATE_COLS = ['Робота', 'Кільк.', 'Од.', 'Ціна за од.', 'Сума']
 
-export function ObjectScreen({ client, tenantId, project, language, loadBrief, onBack, onDelete, canDelete, registerLeaveGuard }: Props) {
+export function ObjectScreen({ client, tenantId, project, language, loadBrief, saveBrief, onBack, onDelete, canDelete, registerLeaveGuard }: Props) {
   const [doc, setDoc] = useState<WorkingEstimate>(() => emptyEstimate())
   const [saved, setSaved] = useState<WorkingEstimate>(() => emptyEstimate())
   const [revision, setRevision] = useState(0)
   const [status, setStatus] = useState<'loading' | 'loadError' | 'ready' | 'saving' | 'error' | 'conflict'>('loading')
   const [brief, setBrief] = useState<BriefValues | null>(null)
   const [briefError, setBriefError] = useState(false)
+  const [briefDraft, setBriefDraft] = useState<BriefDraft>({})
+  const [briefState, setBriefState] = useState<'idle' | 'saving' | 'invalid' | 'conflict' | 'error'>('idle')
+  const briefLock = useRef(false)
   const [briefOpen, setBriefOpen] = useState(true)
   const [checksOpen, setChecksOpen] = useState(true)
   const [closedGroups, setClosedGroups] = useState<Record<string, boolean>>({})
@@ -92,6 +96,26 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, o
   const notes = assistantNotes(S, R)
 
   const showToast = useCallback((text: string, undo?: () => void) => setToast({ text, undo }), [])
+  const briefDirty = Object.keys(briefDraft).length > 0
+  useEffect(() => {
+    if (!briefDirty) return
+    const guard = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = '' }
+    window.addEventListener('beforeunload', guard)
+    return () => window.removeEventListener('beforeunload', guard)
+  }, [briefDirty])
+  const editBrief = useCallback((patch: BriefDraft) => { setBriefDraft(current => ({ ...current, ...patch })); setBriefState('idle') }, [])
+  const saveBriefDraft = useCallback(async () => {
+    if (briefLock.current || !Object.keys(briefDraft).length) return
+    const patch = briefPatchFromDraft(model.state.project, briefDraft, !!brief?.customer_budget_currency)
+    briefLock.current = true; setBriefState('saving')
+    try {
+      const next = await saveBrief(patch)
+      setBrief(next); setBriefDraft({}); setBriefState('idle'); showToast('Відомості збережено')
+    } catch (error) {
+      const code = error instanceof Error ? error.message : 'error'
+      setBriefState(code === 'invalid' ? 'invalid' : code === 'conflict' ? 'conflict' : 'error')
+    } finally { briefLock.current = false }
+  }, [briefDraft, model, brief, saveBrief, showToast])
   useEffect(() => { if (!toast) return; const timer = window.setTimeout(() => setToast(null), 5200); return () => window.clearTimeout(timer) }, [toast])
   useEffect(() => {
     if (!dirty) return
@@ -194,7 +218,7 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, o
       <Header S={S} R={R} dirty={dirty} status={status} menu={menu} menuRef={menuRef} canDelete={canDelete} onBack={onBack} onSave={() => void save()} onMenu={() => setMenu(value => !value)} onAskDelete={() => { setMenu(false); setDelText(''); setDelError(false); setDialog('delete') }} go={go} />
       <div className="nextwrap"><NextBar S={S} R={R} go={go} takePrice={takePrice} /></div>
       <div className="grid"><div className="col">
-        <BriefCard S={S} open={briefOpen} onToggle={() => setBriefOpen(value => !value)} error={briefError} budgetCurrency={model.budgetCurrency} />
+        <BriefCard S={S} open={briefOpen} onToggle={() => setBriefOpen(value => !value)} error={briefError} budgetCurrency={model.budgetCurrency} draft={briefDraft} onEdit={editBrief} onSave={() => void saveBriefDraft()} onDiscard={() => { setBriefDraft({}); setBriefState('idle') }} state={briefState} />
         <EstimateCard S={S} R={R} doc={doc} edit={edit} ui={ui} showToast={showToast} setFocus={setFocusId} legacyHidden={model.legacyHidden} />
         <CostsCard S={S} R={R} edit={edit} ui={ui} showToast={showToast} setFocus={setFocusId} origin={model.costOrigin} />
         <PriceCard S={S} R={R} doc={doc} edit={edit} takePrice={takePrice} go={go} />
@@ -259,21 +283,38 @@ function ChecksPanel({ R, S, lang, open, onToggle, go, openDrawer }: { R: Readin
 }
 
 /* ---------- brief ---------- */
-function BriefCard({ S, open, onToggle, error, budgetCurrency }: { S: ObjectState; open: boolean; onToggle: () => void; error: boolean; budgetCurrency: string }) {
-  const p = S.project, bud = num(p.budget)
-  const sum = [p.area ? p.area + ' м²' : '', p.rooms ? p.rooms + ' зон' : '', p.purchase === 'we' ? 'матеріали: підрядник' : 'матеріали: замовник', p.start && p.end ? p.start + ' → ' + p.end : '', bud > 0 ? 'бюджет ' + fmt(toCents(bud)) : ''].filter(Boolean).join(' · ')
-  const field = (id: string, label: string, value: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => <div className="field ro"><label htmlFor={id}>{label}<span className="lock" aria-hidden="true" title={BLOCKED.brief}>🔒</span></label><input id={id} className="ro-input" value={value} autoComplete="off" readOnly aria-readonly="true" title={BLOCKED.brief} {...extra} placeholder="не вказано" /></div>
-  const seg = (key: 'purchase' | 'delivery', opts: [string, string][]) => <div className="seg" role="radiogroup" aria-label={key}>{opts.map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={p[key] === v} disabled title={BLOCKED.brief}>{l}</button>)}</div>
-  return <section className="card" id="sec-brief" data-component="BriefCard"><div className="card-h"><h2>Відомості про об'єкт</h2><span className="meta">{open ? '' : sum}</span><button className="btn sm" type="button" aria-expanded={open} onClick={onToggle}>{open ? 'Згорнути' : 'Показати'}</button></div>
+const BRIEF_MSG = {
+  invalid: 'Перевірте значення: площа більша за 0, кімнат ціле число, бюджет число, завершення не раніше початку.',
+  conflict: 'Відомості хтось змінив. Оновіть сторінку, щоб побачити актуальні значення.',
+  error: 'Не вдалося зберегти. Спробуйте ще раз.',
+}
+/* Brief fields are saved through the existing save_project_brief function (own save, own revision).
+   Name and customer stay read-only: the database has no update path for them yet. */
+function BriefCard({ S, open, onToggle, error, budgetCurrency, draft, onEdit, onSave, onDiscard, state }: { S: ObjectState; open: boolean; onToggle: () => void; error: boolean; budgetCurrency: string; draft: BriefDraft; onEdit: (patch: BriefDraft) => void; onSave: () => void; onDiscard: () => void; state: 'idle' | 'saving' | 'invalid' | 'conflict' | 'error' }) {
+  const p = S.project
+  const v = (k: keyof BriefDraft): string => draft[k] ?? (p as unknown as Record<string, string>)[k] ?? ''
+  const bud = num(v('budget')), foreign = !!budgetCurrency && budgetCurrency !== 'CZK'
+  const sum = [v('area') ? v('area') + ' м²' : '', v('rooms') ? v('rooms') + ' зон' : '', v('purchase') === 'we' ? 'матеріали: підрядник' : 'матеріали: замовник', v('start') && v('end') ? v('start') + ' → ' + v('end') : '', bud > 0 ? 'бюджет ' + fmt(toCents(bud)) : ''].filter(Boolean).join(' · ')
+  const dirty = Object.keys(draft).length > 0, busy = state === 'saving'
+  const locked = (id: string, label: string, value: string) => <div className="field ro"><label htmlFor={id}>{label}<span className="lock" aria-hidden="true" title={BLOCKED.identity}>🔒</span></label><input id={id} className="ro-input" value={value} autoComplete="off" readOnly aria-readonly="true" title={BLOCKED.identity} placeholder="не вказано" /></div>
+  const field = (id: string, key: keyof BriefDraft, label: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => <div className="field"><label htmlFor={id}>{label}</label><input id={id} value={v(key)} autoComplete="off" disabled={busy} onChange={event => onEdit({ [key]: event.target.value })} {...extra} /></div>
+  const seg = (key: 'purchase' | 'delivery', label: string, opts: [string, string][]) => <div className="seg" role="radiogroup" aria-label={label}>{opts.map(([val, text]) => <button key={val} type="button" role="radio" aria-checked={v(key) === val} disabled={busy} onClick={() => onEdit({ [key]: val })}>{text}</button>)}</div>
+  return <section className="card" id="sec-brief" data-component="BriefCard"><div className="card-h"><h2>Відомості про об'єкт</h2><span className="meta">{open ? '' : sum}</span><button className="btn sm" type="button" aria-expanded={open} onClick={onToggle}>{open ? 'Згорнути' : 'Редагувати'}</button></div>
     {open && <>
-      <div className="note info" role="note"><span aria-hidden="true">🔒</span><span><b>Тільки перегляд.</b> {BLOCKED.brief} {BLOCKED.identity}</span></div>
-      <div className="row">{field('f-customer', 'Клієнт', p.customer, { title: BLOCKED.identity })}{field('f-phone', 'Телефон', p.phone, { type: 'tel', inputMode: 'tel' })}{field('f-email', 'Email', p.email, { type: 'email' })}</div>
-      <div className="row">{field('f-address', 'Адреса', p.address, {})}{field('f-area', 'Площа, м²', p.area, { inputMode: 'decimal' })}{field('f-rooms', 'Кімнати / зони', p.rooms, { inputMode: 'numeric' })}</div>
-      <div className="row"><div className="field"><span className="lbl">Закупівля матеріалів</span>{seg('purchase', [['we', 'Підрядник (ми)'], ['customer', 'Замовник']])}</div><div className="field"><span className="lbl">Доставка</span>{seg('delivery', [['we', 'Підрядник (ми)'], ['customer', 'Замовник'], ['supplier', 'Постачальник']])}</div></div>
-      <div className="row">{field('f-start', 'Початок', p.start, { type: 'date' })}{field('f-end', 'Завершення', p.end, { type: 'date' })}{field('f-budget', 'Бюджет замовника, Kč', budgetCurrency && budgetCurrency !== 'CZK' ? '' : p.budget, { inputMode: 'decimal' })}</div>
-      {p.end && p.start && p.end < p.start && <div className="msg bad">Завершення раніше за початок</div>}
-      {budgetCurrency && budgetCurrency !== 'CZK' && <div className="msg warn">Бюджет вказано в {budgetCurrency}: не порівнюється з цінами в Kč.</div>}
+      <div className="row">{locked('f-customer', 'Клієнт', p.customer)}{field('f-phone', 'phone', 'Телефон', { type: 'tel', inputMode: 'tel', placeholder: '+420 777 123 456' })}{field('f-email', 'email', 'Email', { type: 'text', inputMode: 'email', autoComplete: 'email', autoCapitalize: 'none', spellCheck: false, placeholder: 'name@example.cz' })}</div>
+      <div className="row">{field('f-address', 'address', 'Адреса', { placeholder: 'Вулиця, місто, поверх' })}{field('f-area', 'area', 'Площа, м²', { inputMode: 'decimal' })}{field('f-rooms', 'rooms', 'Кімнати / зони', { inputMode: 'numeric' })}</div>
+      <div className="row"><div className="field"><span className="lbl">Закупівля матеріалів</span>{seg('purchase', 'Закупівля матеріалів', [['we', 'Підрядник (ми)'], ['customer', 'Замовник']])}</div><div className="field"><span className="lbl">Доставка</span>{seg('delivery', 'Доставка', [['we', 'Підрядник (ми)'], ['customer', 'Замовник'], ['supplier', 'Постачальник']])}</div></div>
+      <div className="row">{field('f-start', 'start', 'Початок', { type: 'date' })}{field('f-end', 'end', 'Завершення', { type: 'date' })}{foreign ? locked('f-budget', 'Бюджет замовника, Kč', '') : field('f-budget', 'budget', 'Бюджет замовника, Kč', { inputMode: 'decimal', placeholder: '350 000' })}</div>
+      {v('end') && v('start') && v('end') < v('start') && <div className="msg bad">Завершення раніше за початок</div>}
+      {foreign && <div className="msg warn">Бюджет вказано в {budgetCurrency}: не порівнюється з цінами в Kč і тут не змінюється.</div>}
       <div className="note info"><span>ℹ</span><span>Бюджет замовника не є ціною договору. Закупівля й доставка матеріалів визначаються окремо.</span></div>
+      <div className="msg">🔒 Назву й клієнта поки не можна змінити: у базі немає шляху оновлення.</div>
+      <div className="btns" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 10 }}>
+        <button className="btn primary sm" type="button" disabled={!dirty || busy} onClick={onSave}>{busy ? 'Збереження…' : 'Зберегти відомості'}</button>
+        {dirty && !busy && <button className="btn sm" type="button" onClick={onDiscard}>Скасувати зміни</button>}
+        {dirty && !busy && state === 'idle' && <span className="msg warn" role="status">Є незбережені зміни відомостей</span>}
+      </div>
+      {state !== 'idle' && state !== 'saving' && <div className="msg bad" role="alert">{BRIEF_MSG[state]}</div>}
       {error && <div className="msg bad" role="alert">Не вдалося завантажити відомості. Оновіть сторінку.</div>}
     </>}
   </section>
