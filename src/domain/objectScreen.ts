@@ -162,14 +162,14 @@ export function readiness(s: ObjectState): Readiness {
     { id: 1, name: 'Кошторис', checks: [1, 2, 4, 5], target: 'sec-estimate', done: c[1].ok && c[2].ok && c[4].ok && c[5].ok, cur: false, have: 0, lock: false },
     { id: 2, name: 'Надіслати', checks: [3, 7], target: 'sec-send', done: sent && c[3].ok, cur: false, have: 0, lock: false },
     { id: 3, name: 'Почати роботу', checks: [6], target: 'sec-start', done: !!s.started, cur: false, have: 0, lock: false },
-    { id: 4, name: 'Рахунки', checks: [], target: 'sec-invoices', done: !!s.started && s.inv.every(x => x === 'paid'), cur: false, have: 0, lock: false },
+    { id: 4, name: 'Рахунки', checks: [], target: 'sec-invoices', done: !!s.started && s.inv.length > 0 && s.inv.every(x => x === 'paid'), cur: false, have: 0, lock: false },
   ]
   let cur = -1; stages.forEach((st, i) => { if (cur < 0 && !st.done) cur = i })
   stages.forEach((st, i) => {
     st.cur = i === cur; st.have = st.checks.filter(n => c[n].ok).length
     st.lock = i > cur && cur >= 0 && !(i === 1 && stages[0].done)
   })
-  stages[1].lock = !stages[0].done; stages[2].lock = !s.approved; stages[3].lock = !s.started
+  stages[1].lock = !stages[0].done; stages[2].lock = !s.approved; stages[3].lock = !s.approved
   return { c, stages, T, C, P, hasContact, datesOk, sent }
 }
 
@@ -194,6 +194,7 @@ export function nextAction(s: ObjectState, R: Readiness): NextAction {
   if (s.version.status === 'rejected') return { t: 'Замовник відхилив версію v' + s.version.n, d: 'Внесіть правки й створіть нову версію.', btn: 'Створити v' + (s.version.n + 1), act: 'newVersion' }
   if (!R.sent) return { t: 'Надішліть кошторис замовнику', d: 'Надіслана версія фіксується й не змінюється.', btn: 'До надсилання', go: 'sec-send' }
   if (!s.approved) return { t: 'Чекаємо рішення замовника', d: 'Коли замовник погодить, позначте це тут.', btn: 'Позначити погодженим', act: 'approve' }
+  if (!s.started && s.inv.length > 0 && s.inv.every(x => x === 'draft')) return { t: 'Виставте аванс', d: 'Кошторис погоджено. Аванс на матеріали — до закупівлі.', btn: 'До рахунків', act: 'invNext', i: 0 }
   if (!R.datesOk) return { t: 'Вкажіть дати робіт', d: 'Початок і завершення потрібні для графіка.', btn: 'До дат', go: 'f-start' }
   if (!s.started) return { t: 'Почніть роботу', d: 'Після старту відкриються рахунки.', btn: 'До старту', go: 'sec-start' }
   const k = s.inv.findIndex(x => x !== 'paid')
