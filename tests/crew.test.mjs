@@ -26,10 +26,11 @@ test('authoritative project cards escape names and do not fabricate data', async
     assert.doesNotMatch(html, /<script>|год|2026/)
   } finally { await server.close() }
 })
-test('layout has a narrow-screen presentation and scheduling stays unavailable', async () => {
+test('layout has a narrow-screen presentation and the real schedule replaces the placeholder', async () => {
   const css = await readFile(new URL('../src/features/crew/crew.css', import.meta.url), 'utf8')
   const source = await readFile(new URL('../src/features/crew/CrewWorkspace.tsx', import.meta.url), 'utf8')
   assert.match(css, /@media\(max-width:600px\)/)
-  assert.match(source, /disabled title=/)
+  assert.match(source, /<CrewSchedule client=\{client\} tenantId=\{tenantId\}/)
+  assert.doesNotMatch(source, /WorkersDemoPage|Працівники та призначення недоступні/)
   assert.doesNotMatch(source, /\.rpc\(|\.insert\(|\.update\(/)
 })
