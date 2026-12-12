@@ -45,7 +45,7 @@ export function rowAmount(r: { name?: string; qty: string; unit: string; price: 
   const p = num(r.price), q = num(r.qty)
   const blank = String(r.name || '').trim() === '' && r.qty === '' && r.price === ''
   if (blank) return { kind: 'blank', cents: 0 }
-  const lump = r.unit === 'паушально' || (r.unit === '' && r.qty === '')
+  const lump = r.unit === 'паушально' || r.qty === '' /* owner's sheet: =IF(qty; price*qty; price) */
   if (lump) return p > 0 ? { kind: 'lump', cents: toCents(p) } : { kind: 'incomplete', cents: 0, why: 'немає ціни' }
   if (p > 0 && q > 0) return { kind: 'normal', cents: toCents(p * q) }
   if (q > 0) return { kind: 'incomplete', cents: 0, why: 'немає ціни' }

@@ -101,7 +101,7 @@
 .object-screen .badge.warn{background:var(--warn-soft);color:var(--warn)}
 .object-screen .badge.ok{background:var(--ok-soft);color:var(--ok)}
 .object-screen .table{border:1px solid var(--line);border-radius:var(--r-sm);overflow:hidden}
-.object-screen .thead,.object-screen .trow{display:grid;grid-template-columns:minmax(0,1fr) 92px 104px 118px 150px 34px;gap:8px;align-items:center;padding:6px 10px}
+.object-screen .thead,.object-screen .trow{display:grid;grid-template-columns:minmax(0,1fr) 118px 92px 104px 150px 34px;gap:8px;align-items:center;padding:6px 10px}
 .object-screen .thead{background:var(--surface-2);font-size:12px;font-weight:600;color:var(--ink-2);text-transform:uppercase;letter-spacing:.05em}
 .object-screen .thead .r,.object-screen .c-qty input,.object-screen .c-price input{text-align:right}
 .object-screen .thead .r{text-align:right}
@@ -270,3 +270,8 @@
 .object-screen .ro-input::placeholder{color:var(--ink-3,var(--ink-2));font-style:italic;opacity:.8}
 .object-screen .ro-input:focus{outline:2px solid var(--accent);outline-offset:1px}
 .object-screen #sec-brief .seg button:disabled{cursor:not-allowed}
+
+/* work library: suggestion + add-new under the name */
+.object-screen .c-name{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.object-screen .c-name input{width:100%}
+.object-screen .lib-add{font-size:12.5px;padding:0 2px;min-height:0}

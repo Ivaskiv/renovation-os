@@ -10,7 +10,7 @@ export type BriefValues = { customer_contact: string; project_address: string; a
 
 /* Brief edits: only the touched fields become a patch for the existing save_project_brief function.
    Phone and email share one stored field (customer_contact), joined by ", " and split back by splitContact. */
-export type BriefDraft = Partial<Record<'phone' | 'email' | 'address' | 'area' | 'rooms' | 'purchase' | 'delivery' | 'start' | 'end' | 'budget', string>>
+export type BriefDraft = Partial<Record<'customer' | 'phone' | 'email' | 'address' | 'area' | 'rooms' | 'purchase' | 'delivery' | 'start' | 'end' | 'budget', string>>
 export function briefPatchFromDraft(current: { phone: string; email: string }, draft: BriefDraft, currencySet: boolean): Partial<BriefValues> {
   const patch: Partial<BriefValues> = {}
   if ('phone' in draft || 'email' in draft) patch.customer_contact = [(draft.phone ?? current.phone).trim(), (draft.email ?? current.email).trim()].filter(Boolean).join(', ')
