@@ -86,7 +86,7 @@ export function costForecast(s: { groups: Group[]; costs: Costs }): Forecast {
     if (m.none) return
     if (amt > 0 && m.payer === 'we') { known += toCents(amt); matWorks += toCents(amt); rowsWe++ }
     else if (amt > 0 && m.payer === 'customer') { customer += toCents(amt) }
-    else unknown.push({ type: amt > 0 ? 'payer' : 'mat', id: 'm-' + r.id + '-amount', name: r.name || 'без назви' })
+    else if (amt > 0) unknown.push({ type: 'payer', id: 'm-' + r.id + '-amount', name: r.name || 'без назви' })
   }) })
   CATS.forEach(k => { const grp = s.costs[k]
     grp.rows.forEach(r => {
@@ -159,7 +159,7 @@ export function readiness(s: ObjectState): Readiness {
   c[6] = { ok: datesOk, detail: datesOk ? 'дати задані' : 'дати не задані' }
   c[7] = { ok: sent || (c[1].ok && c[2].ok && c[3].ok && c[5].ok), detail: sent ? 'надіслано v' + s.version.n : ((c[1].ok && c[2].ok && c[3].ok && c[5].ok) ? 'можна надсилати' : 'є незакриті умови') }
   const stages: Stage[] = [
-    { id: 1, name: 'Кошторис', checks: [1, 2, 4, 5], target: 'sec-estimate', done: c[1].ok && c[2].ok && c[4].ok && c[5].ok, cur: false, have: 0, lock: false },
+    { id: 1, name: 'Кошторис', checks: [1, 2, 5], target: 'sec-estimate', done: c[1].ok && c[2].ok && c[5].ok, cur: false, have: 0, lock: false },
     { id: 2, name: 'Надіслати', checks: [3, 7], target: 'sec-send', done: sent && c[3].ok, cur: false, have: 0, lock: false },
     { id: 3, name: 'Почати роботу', checks: [6], target: 'sec-start', done: !!s.started, cur: false, have: 0, lock: false },
     { id: 4, name: 'Рахунки', checks: [], target: 'sec-invoices', done: !!s.started && s.inv.length > 0 && s.inv.every(x => x === 'paid'), cur: false, have: 0, lock: false },
@@ -186,9 +186,6 @@ export function nextAction(s: ObjectState, R: Readiness): NextAction {
   /* No "enter the customer" step: the name has no update path yet (ORDER-02A), so asking for it was a dead end. */
   if (R.T.total === 0) return { t: 'Додайте роботи в кошторис', d: 'Заповніть кількість, одиницю й ціну хоча б одного рядка.', btn: 'До кошторису', go: 'sec-estimate' }
   if (R.T.incomplete.length) return { t: 'Заповніть ' + R.T.incomplete.length + ' ' + (R.T.incomplete.length === 1 ? 'рядок' : 'рядків') + ' без суми', d: 'Вони не входять у підсумок, доки немає ціни й кількості.', btn: 'Показати рядок', go: 'r-' + R.T.incomplete[0].r + '-price' }
-  if (!c[4].ok) { const Cf = R.C, u = Cf.unknown[0]
-    if (u) return { t: 'Уточніть: ' + unkLabel(u, false), d: 'Порожнє не дорівнює нулю. Вкажіть суму й хто платить, або підтвердіть, що витрат немає.' + (Cf.unknown.length > 1 ? ' Ще до уточнення: ' + (Cf.unknown.length - 1) + '.' : ''), btn: 'До поля', go: u.id }
-    const rv = Cf.review[0]; return { t: 'Перевірте старі записи матеріалів (' + Cf.review.length + ')', d: '«' + rv.name + '»: чи це не дубль матеріалів під роботами? До підтвердження сума не входить у прогноз.', btn: 'До запису', go: rv.id } }
   if (!c[5].ok) return { t: 'Вкажіть договірну ціну', d: 'Можна взяти суму кошторису одним натисканням і змінити пізніше.', btn: 'Взяти з кошторису', act: 'takePrice' }
   if (!c[3].ok) return { t: 'Додайте контакт замовника', d: 'Без телефону або email кошторис не надіслати.', btn: 'До відомостей', go: 'f-phone' }
   if (s.version.status === 'rejected') return { t: 'Замовник відхилив версію v' + s.version.n, d: 'Внесіть правки й створіть нову версію.', btn: 'Створити v' + (s.version.n + 1), act: 'newVersion' }

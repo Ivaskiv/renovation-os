@@ -287,14 +287,15 @@ function NextBar({ S, R, go, takePrice, approve }: { S: ObjectState; R: Readines
 }
 
 /* ---------- checks panel ---------- */
-const CHECK_NAMES: Record<number, string> = { 1: 'Кошторис', 2: 'Перевірка рядків', 3: 'Клієнт', 4: 'Прогноз витрат', 5: 'Ціна договору', 6: 'Дати та бригада', 7: 'Надсилання замовнику' }
+const CHECK_NAMES: Record<number, string> = { 1: 'Кошторис', 2: 'Перевірка рядків', 3: 'Клієнт', 4: 'Прогноз витрат (за бажанням)', 5: 'Ціна договору', 6: 'Дати та бригада', 7: 'Надсилання замовнику' }
 const CHECK_TARGETS: Record<number, string> = { 1: 'sec-estimate', 2: 'sec-estimate', 3: 'f-phone', 4: 'sec-costs', 5: 'sec-price', 6: 'f-start', 7: 'sec-send' }
 function ChecksPanel({ R, S, lang, open, onToggle, go, openDrawer }: { R: Readiness; S: ObjectState; lang: Lang; open: boolean; onToggle: () => void; go: (id: string) => void; openDrawer: (n: number) => void }) {
   const cz = lang === 'cz', notes = assistantNotes(S, R)
-  let have = 0; for (let n = 1; n <= 7; n++) if (R.c[n].ok) have++
-  return <aside><div className={'checks' + (open ? ' open' : '')} data-component="ChecksPanel"><h3>Перевірки · {have} з 7<button className="btn link tgl" type="button" aria-expanded={open} onClick={onToggle}>{open ? 'Сховати' : 'Показати'}</button></h3>
-    <div className="bar"><i style={{ width: (have / 7 * 100) + '%' }}></i></div><div className="body">
-      {R.stages.slice(0, 3).map(st => <Fragment key={st.id}><div className="sg">Етап {st.id} · {st.name}</div>{st.checks.map(n => {
+  /* Check 4 (cost forecast) is advice for the margin, not a gate: shown in stage 1, not counted. */
+  let have = 0; for (const n of [1, 2, 3, 5, 6, 7]) if (R.c[n].ok) have++
+  return <aside><div className={'checks' + (open ? ' open' : '')} data-component="ChecksPanel"><h3>Перевірки · {have} з 6<button className="btn link tgl" type="button" aria-expanded={open} onClick={onToggle}>{open ? 'Сховати' : 'Показати'}</button></h3>
+    <div className="bar"><i style={{ width: (have / 6 * 100) + '%' }}></i></div><div className="body">
+      {R.stages.slice(0, 3).map(st => <Fragment key={st.id}><div className="sg">Етап {st.id} · {st.name}</div>{(st.id === 1 ? [1, 2, 4, 5] : st.checks).map(n => {
         const h = HELP[n][lang], noted = notes.some(x => x.n === n)
         return <div className="ck" key={n}><button type="button" onClick={() => go(CHECK_TARGETS[n])}><span className={'dot' + (R.c[n].ok ? ' ok' : '')}>{R.c[n].ok ? '✓' : ''}</span><span><b>{n}. {CHECK_NAMES[n]}</b><small>{R.c[n].detail}</small></span></button>
           <button className="ai-btn" type="button" aria-label={(cz ? 'Nápověda asistenta: ' : 'Підказка помічника: ') + h.t + (noted ? (cz ? '. Je poznámka' : '. Є зауваження') : '')} aria-describedby={'tip-' + n} onClick={() => openDrawer(n)}><img src={checkIcon} alt="" width={30} height={30} />{noted && <span className="bell sm"><i>🔔</i></span>}</button>
@@ -435,7 +436,7 @@ function CostsCard({ S, R, edit, ui, showToast, setFocus, origin }: { S: ObjectS
     })}
     <div className="totline">{C.complete
       ? <><span>Прогноз витрат підрядника: <b className="num">{fmt(C.known)}</b></span><span className="sub">матеріали під роботами {fmt(C.matWorks)} · «Мої витрати» {fmt(other)}</span></>
-      : <><span>Відомо: <b className="num">{C.known > 0 ? fmt(C.known) : '—'}</b> <span className="badge warn">частина, не повний прогноз</span></span><span className="sub">Уточнити: {C.unknown.length}{C.review.length ? ' · старих записів на перевірку: ' + C.review.length : ''}. Порожнє не дорівнює нулю.</span></>}
+      : <><span>Відомо: <b className="num">{C.known > 0 ? fmt(C.known) : '—'}</b> <span className="badge warn">частина, не повний прогноз</span></span><span className="sub">{C.unknown.length ? 'Уточнити: ' + C.unknown.length + '. ' : ''}{C.review.length ? 'Старих записів на перевірку: ' + C.review.length + '. ' : ''}За бажанням — не блокує надсилання; маржа з’явиться, коли витрати внесено.</span></>}
       {C.customer ? <span>Платить замовник, не входить: <b className="num">{fmt(C.customer)}</b></span> : null}</div>
     <div className="msg">Прогноз = матеріали під роботами (платить підрядник) + витрати тут. Витрати замовника не входять. Прибуток і маржа зʼявляються, коли прогноз повний.</div>
   </section>

@@ -67,7 +67,9 @@ function t(name,fn){ test(name,()=>{ assert.equal(!!fn(),true) }) }
   var Z=function(){var c={};CATS.forEach(function(k){c[k]={label:k,rows:[],none:true}});return c};
   t('матеріали під роботою (платить підрядник) входять у прогноз',function(){var f=costForecast({groups:W({amount:'440',payer:'we',none:false}),costs:Z()});return f.known===44000&&f.matWorks===44000&&f.complete});
   t('матеріали, які платить замовник, не входять',function(){var f=costForecast({groups:W({amount:'440',payer:'customer',none:false}),costs:Z()});return f.known===0&&f.customer===44000&&f.complete});
-  t('порожнє не нуль: робота без відповіді про матеріали → прогноз неповний',function(){var f=costForecast({groups:W(undefined),costs:Z()});return !f.complete&&f.unknown.length===1&&f.unknown[0].type==='mat'});
+  t('робота без матеріалів не блокує: порожні матеріали під роботою не є питанням (правило 11 груд.)',function(){var f=costForecast({groups:W(undefined),costs:Z()});return f.unknown.length===0});
+  t('сума матеріалу без платника → питання «хто платить»',function(){var f=costForecast({groups:W({amount:'500',payer:'',none:false}),costs:Z()});return !f.complete&&f.unknown.length===1&&f.unknown[0].type==='payer'});
+  t('прогноз витрат не блокує етап «Кошторис» і наступну дію',function(){var s0=initial();s0.price='162105';var R=readiness(s0);return !R.C.complete&&R.stages[0].done&&!R.stages[1].lock});
   t('«Без матеріалів» — підтверджений нуль',function(){var f=costForecast({groups:W({amount:'',payer:'',none:true}),costs:Z()});return f.complete&&f.known===0});
   t('порожня група витрат без «немає» → неповно',function(){var c=Z();c.labor.none=false;var f=costForecast({groups:W({amount:'',payer:'',none:true}),costs:c});return !f.complete&&f.unknown[0].type==='group'});
   t('старий запис матеріалів без підтвердження не сумується, а йде на перевірку',function(){var c=Z();c.materials={label:'m',rows:[{id:'x',name:'Плитка',amount:'1000',payer:'we'}]};var f=costForecast({groups:W({amount:'',payer:'',none:true}),costs:c});return f.known===0&&f.review.length===1&&!f.complete&&f.legacyCents===100000});
@@ -83,7 +85,7 @@ function t(name,fn){ test(name,()=>{ assert.equal(!!fn(),true) }) }
   t('ставба за назвою: маржа Kralupy 23,4 %',function(){return chatReply('Яка маржа на Kralupy?',initial(),portfolio()).html.indexOf('23,4')>-1});
   t('покрокова підказка запускається з чату',function(){return chatReply('Покажи, як скласти кошторис',initial()).autoTour==='new-estimate'});
   t('кожен крок підказки має опис і селектор',function(){return TOURS.every(function(x){return x.steps.length>=2&&x.steps.every(function(s){return s.sel&&s.t&&s.d})})});
-  t('аналіз для власника: рішення = перша невизначена позиція',function(){var b=ownerBrief(initial());return b.decision.kind==='clarify'&&/^m-/.test(b.decision.go)});
+  t('аналіз для власника: рішення = перша невизначена позиція',function(){var b=ownerBrief(initial());return b.decision.kind==='review'&&/^c-/.test(b.decision.go)});
   
   t('рахунки 30/25/25/20 від 648 500: 194 550 / 162 125 / 162 125 / 129 700',function(){var s=invoiceSchedule(64850000).map(function(x){return x.cents});return s.join()==='19455000,16212500,16212500,12970000'});
   t('сума рахунків = ціні договору (остача в останньому)',function(){var s=invoiceSchedule(16210501);return s.reduce(function(a,x){return a+x.cents},0)===16210501});
