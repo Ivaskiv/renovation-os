@@ -98,7 +98,10 @@ function workGroups(rows: DraftRow[]): { group: Group; sectionId: string | null 
 
 export function toScreenModel(doc: WorkingEstimate, project: ProjectRecord, brief: BriefValues | null): ScreenModel {
   const groups = workGroups(doc.rows.work).map(entry => entry.group)
-  const confirmed = typeof doc.materialsReview === 'string' && doc.materialsReview === materialReviewKey(doc.rows)
+  /* Materials in «Мої витрати» are the materials list (per-work materials cancelled 11 Dec). They need the duplicate check
+     only when some work row still holds an old per-work material sum. */
+  const workMaterials = doc.rows.work.some(row => Number(String(row.costs?.materials ?? '').replace(',', '.')) > 0 || (row.materialDetail?.items?.length ?? 0) > 0)
+  const confirmed = !workMaterials || (typeof doc.materialsReview === 'string' && doc.materialsReview === materialReviewKey(doc.rows))
   const costOrigin: Record<string, CostOrigin> = {}
   const costs = Object.fromEntries(CATS.map(k => [k, { label: COST_LABELS[k], none: false, rows: [] as CostRow[] }])) as ObjectState['costs']
   for (const k of CATS) {
@@ -248,3 +251,9 @@ export function removeCost(doc: WorkingEstimate, origin: CostOrigin): { doc: Wor
   return { doc: { ...doc, costForecast: extra }, undo: current => ({ ...current, costForecast: { ...(current.costForecast as Record<string, string> | undefined), [origin.key]: previous } }) }
 }
 export function setPrice(doc: WorkingEstimate, value: string): WorkingEstimate { return { ...doc, contractPrice: value } }
+
+/* UX-09: a material line computed by the calculator lands in "Мої витрати → Матеріали" as one row. */
+export function addMaterialCost(doc: WorkingEstimate, name: string, amount: string, payer: string): WorkingEstimate {
+  const row: DraftRow = { ...newWorkRow(nextNumericId(doc)), description: name, rate: amount, quantity: '1', unit: '', purchaser: purchaserOf(payer) }
+  return withRows(doc, SECTION.materials, [...doc.rows[SECTION.materials], row])
+}

@@ -286,3 +286,33 @@
 .object-screen .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .object-screen .tiles3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 @media (max-width:640px){.object-screen .tiles3{grid-template-columns:1fr}}
+/* UI-CLEAN-01: one quiet help button per check, library action only while editing the name */
+.object-screen .ai-btn{width:24px;height:24px;border:1px solid var(--line,#d9dce3);color:var(--ink-2,#556);font-weight:700;font-size:13px;line-height:22px;text-align:center}
+.object-screen .ai-btn .dot-note{position:absolute;top:-2px;right:-2px;width:8px;height:8px;border-radius:50%;background:var(--warn,#d97706)}
+.object-screen .c-name .lib-add{display:none}
+.object-screen .c-name:focus-within .lib-add{display:inline-block}
+.object-screen button.pill{cursor:pointer;border:0;font:inherit}
+/* CALM-01: one money panel, stage view, compact costs */
+.object-screen .money .money-tiles{display:grid;grid-template-columns:1fr;gap:8px;margin-top:8px}
+.object-screen .money .tile{padding:10px 12px}
+.object-screen .money .tile b{font-size:18px}
+.object-screen .add-cost{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.object-screen .add-cost .msg{margin:0}
+.object-screen .rail .stage.lock{opacity:.55}
+/* UX-09 calculator buttons and dialogs */
+.object-screen .c-qty{position:relative}
+.object-screen .calc-btn{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:28px;height:28px;min-height:0;padding:0;display:grid;place-items:center;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--accent);cursor:pointer}
+.object-screen .calc-btn:hover{background:var(--accent-soft)}
+.object-screen .calc-btn:disabled{opacity:.35;cursor:default}
+.object-screen .c-qty input{padding-right:36px}
+.object-screen .calc-main{display:inline-flex;gap:6px;align-items:center;color:var(--accent)}
+.object-screen .calc-dialog{max-width:520px;max-height:calc(100dvh - 32px);overflow:auto;position:relative}
+.object-screen .calc-dialog h3{display:flex;gap:8px;align-items:center;margin:0 32px 12px 0}
+.object-screen .calc-dialog .room-row{display:grid;grid-template-columns:minmax(0,1.3fr) 1fr auto 1fr auto;gap:6px;align-items:center;margin-top:8px}
+.object-screen .calc-dialog .cgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
+.object-screen .calc-result{display:flex;justify-content:space-between;align-items:baseline;padding:10px 12px;margin-top:12px;border-radius:10px;background:var(--accent-soft)}
+.object-screen .calc-result.three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.object-screen .calc-result small{display:block;color:var(--ink-2)}
+.object-screen .calc-result b{font-size:18px}
+@media(max-width:560px){.object-screen .calc-dialog .cgrid{grid-template-columns:1fr 1fr}}
+.object-screen .dlg-x{position:absolute;top:10px;right:10px;width:32px;height:32px;min-height:0;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--surface);font-size:20px;line-height:1;cursor:pointer}

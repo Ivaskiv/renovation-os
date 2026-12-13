@@ -9,6 +9,7 @@ import type { DraftRow, Language, WorkingEstimate } from '../estimates/types'
 import type { EstimateLeaveGuard } from '../estimates/components/EstimateWorkspace'
 import { emptyEstimate } from '../estimates/utils/estimate'
 import { useWorkCatalog, type CatalogItem } from './useWorkCatalog'
+import { CalcIcon, MaterialCalcDialog, QtyCalcDialog } from './CalcTools'
 import { invoiceSlots, invoiceTotals, lifecycleError, useLifecycle, type Invoice, type InvoiceKind } from './useLifecycle'
 import { czDate, czk, invoiceDocKind, printInvoice } from './invoicePdf'
 import { readWorkingEstimate, saveWorkingEstimate } from '../estimates/services/estimate'
@@ -18,8 +19,7 @@ import {
 } from '../../domain/objectScreen'
 import {
   addCost, addGroup, addWorkRow, removeCost, removeEmptyGroup, removeWorkRow, renameGroup, restoreRow, setCost, setMaterial, setPrice, setWorkField, startManual, toScreenModel, toggleNoMaterials,
-  briefPatchFromDraft, type BriefDraft, type BriefValues, type ProjectRecord,
-} from '../../domain/objectScreenAdapter'
+  briefPatchFromDraft, type BriefDraft, type BriefValues, type ProjectRecord, addMaterialCost } from '../../domain/objectScreenAdapter'
 
 /* Short reasons for controls whose data contract does not exist yet (BLOCKED_DATA_CONTRACT). */
 const BLOCKED = {
@@ -61,7 +61,6 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
   const [identity, setIdentity] = useState<{ name: string; customer_name: string | null }>({ name: project.name, customer_name: project.customer_name })
   const catalog = useWorkCatalog(client, tenantId)
   const lc = useLifecycle(client, tenantId, project.id)
-  const [checksOpen, setChecksOpen] = useState(true)
   const [closedGroups, setClosedGroups] = useState<Record<string, boolean>>({})
   const [closedCosts, setClosedCosts] = useState<Record<string, boolean>>({})
   const [menu, setMenu] = useState(false)
@@ -119,7 +118,7 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
     try {
       if (customer !== undefined && customer.trim() !== (identity.customer_name ?? '')) setIdentity(await saveIdentity(identity.name, customer.trim()))
       if (Object.keys(rest).length) setBrief(await saveBrief(briefPatchFromDraft(model.state.project, rest, !!brief?.customer_budget_currency)))
-      setBriefDraft({}); setBriefState('idle'); showToast('Відомості збережено')
+      setBriefDraft({}); setBriefState('idle'); void 0
     } catch (error) {
       const code = error instanceof Error ? error.message : 'error'
       setBriefState(code === 'invalid' ? 'invalid' : code === 'conflict' ? 'conflict' : 'error')
@@ -136,6 +135,20 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
     return () => window.removeEventListener('beforeunload', guard)
   }, [dirty])
 
+  /* UX-01 autosave: ~800 ms after the last edit; a conflict or error stops it until the owner acts. */
+  const [savedAt, setSavedAt] = useState<Date | null>(null)
+  const saveRef = useRef<() => Promise<boolean>>(async () => true)
+  useEffect(() => { saveRef.current = save })
+  useEffect(() => {
+    if (!dirty || status === 'saving' || status === 'conflict' || status === 'error') return
+    const timer = window.setTimeout(() => { void saveRef.current() }, 800)
+    return () => window.clearTimeout(timer)
+  }, [doc, dirty, status])
+  useEffect(() => {
+    if (Object.keys(briefDraft).length === 0 || briefState === 'saving' || briefState === 'conflict' || briefState === 'invalid') return
+    const timer = window.setTimeout(() => { void saveBriefDraft() }, 1000)
+    return () => window.clearTimeout(timer)
+  }, [briefDraft, briefState, saveBriefDraft])
   function edit(fn: (current: WorkingEstimate) => WorkingEstimate) { setDoc(current => fn(current)); if (status === 'error') setStatus('ready') }
   async function save(): Promise<boolean> {
     if (saving.current || status === 'conflict' || status === 'loading' || status === 'loadError') return false
@@ -144,7 +157,7 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
     const snapshot = doc
     try {
       const next = await saveWorkingEstimate(client, tenantId, project.id, revision, snapshot)
-      setRevision(next); setSaved(snapshot); setStatus('ready'); showToast('Збережено')
+      setRevision(next); setSaved(snapshot); setStatus('ready'); setSavedAt(new Date())
       return true
     } catch (error) {
       setStatus(error && typeof error === 'object' && 'code' in error && error.code === '40001' ? 'conflict' : 'error')
@@ -161,7 +174,12 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
   })
 
   /* navigation inside the screen: scroll, flash the card, focus inputs */
+  /* UX-03: only the chosen stage is on screen. Default = the current stage; a jump to a field opens its stage. */
+  const [viewPick, setViewPick] = useState<number | null>(null)
+  const [calc, setCalc] = useState<{ kind: 'qty'; rowId: string; name: string; unit: string } | { kind: 'mat' } | null>(null)
   const go = useCallback((id: string) => {
+    const stageOf = /^(sec-send)$/.test(id) ? 2 : /^(sec-start)$/.test(id) ? 3 : /^sec-invoices$/.test(id) ? 4 : /^(sec-estimate|sec-costs|sec-price|f-price|r-|m-|c-|cg-)/.test(id) ? 1 : 0
+    if (stageOf) setViewPick(stageOf)
     const rowId = /^(r|m)-(.*)-(name|qty|unit|price|amount)$/.exec(id)?.[2]
     if (rowId) {
       const group = S.groups.find(g => g.rows.some(r => r.id === rowId))
@@ -228,22 +246,27 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
   if (status === 'loading') return <div className="object-screen" ref={root}><div className="wrap"><p className="msg" role="status">Завантаження…</p></div></div>
   if (status === 'loadError') return <div className="object-screen" ref={root}><div className="wrap"><div className="note bad" role="alert"><span>⚠</span><span>Не вдалося завантажити кошторис. Оновіть сторінку.</span></div></div></div>
 
+  const curStage = R.stages.find(st => st.cur)?.id ?? 4
+  const view = viewPick ?? curStage
   const ui = { closedGroups, setClosedGroups, closedCosts, setClosedCosts, go }
   return <div className="object-screen" ref={root}>
     <div className="wrap">
-      <Header S={S} R={R} dirty={dirty} status={status} menu={menu} menuRef={menuRef} canDelete={canDelete} onBack={onBack} onSave={() => void save()} onMenu={() => setMenu(value => !value)} onAskDelete={() => { setMenu(false); setDelText(''); setDelError(false); setDialog('delete') }} go={go} onRename={name => void rename(name)} />
+      <Header S={S} R={R} dirty={dirty} status={status} savedAt={savedAt} menu={menu} menuRef={menuRef} canDelete={canDelete} onBack={onBack} onSave={() => void save()} onMenu={() => setMenu(value => !value)} onAskDelete={() => { setMenu(false); setDelText(''); setDelError(false); setDialog('delete') }} view={view} onView={setViewPick} onRename={name => void rename(name)} />
       <div className="nextwrap"><NextBar S={S} R={R} go={go} takePrice={takePrice} approve={() => void lifecycle('approve', 'Позначено: замовник погодив')} /></div>
       <div className="grid"><div className="col">
-        <BriefCard S={S} open={briefOpen} onToggle={() => setBriefOpen(value => !value)} error={briefError} budgetCurrency={model.budgetCurrency} draft={briefDraft} onEdit={editBrief} onSave={() => void saveBriefDraft()} onDiscard={() => { setBriefDraft({}); setBriefState('idle') }} state={briefState} />
-        <EstimateCard S={S} R={R} doc={doc} edit={edit} ui={ui} showToast={showToast} setFocus={setFocusId} legacyHidden={model.legacyHidden} catalog={catalog} />
-        <CostsCard S={S} R={R} edit={edit} ui={ui} showToast={showToast} setFocus={setFocusId} origin={model.costOrigin} />
-        <PriceCard S={S} R={R} doc={doc} edit={edit} takePrice={takePrice} go={go} locked={priceLocked} />
-        <SummaryCard S={S} R={R} />
-        <SendCard S={S} R={R} busy={lc.busy || status === 'saving'} invoices={lc.invoices} run={lifecycle} />
-        <StartCard S={S} R={R} busy={lc.busy} finished={L.work_status === 'finished'} run={lifecycle} />
-        <InvoicesCard S={S} lc={lc} contractCents={contractCents} showToast={showToast} />
-      </div><ChecksPanel R={R} S={S} lang={lang} open={checksOpen} onToggle={() => setChecksOpen(value => !value)} go={go} openDrawer={openDrawer} /></div>
+        {view <= 3 && <BriefCard S={S} open={briefOpen} onToggle={() => setBriefOpen(value => !value)} error={briefError} budgetCurrency={model.budgetCurrency} draft={briefDraft} onEdit={editBrief} onSave={() => void saveBriefDraft()} onDiscard={() => { setBriefDraft({}); setBriefState('idle') }} state={briefState} />}
+        {view === 1 && <>
+          <EstimateCard S={S} R={R} doc={doc} edit={edit} ui={ui} showToast={showToast} setFocus={setFocusId} legacyHidden={model.legacyHidden} catalog={catalog} onQtyCalc={r => setCalc({ kind: 'qty', rowId: r.id, name: r.name, unit: r.unit })} />
+          <PriceCard S={S} R={R} doc={doc} edit={edit} takePrice={takePrice} go={go} locked={priceLocked} />
+          <CostsCard S={S} R={R} edit={edit} ui={ui} showToast={showToast} setFocus={setFocusId} origin={model.costOrigin} onMatCalc={() => setCalc({ kind: 'mat' })} />
+        </>}
+        {view === 2 && <SendCard S={S} R={R} busy={lc.busy || status === 'saving'} invoices={lc.invoices} run={lifecycle} />}
+        {view === 3 && (S.approved ? <StartCard S={S} R={R} busy={lc.busy} finished={L.work_status === 'finished'} run={lifecycle} /> : <LockedStage text="Відкриється, коли замовник погодить кошторис." />)}
+        {view === 4 && <InvoicesCard S={S} lc={lc} contractCents={contractCents} showToast={showToast} />}
+      </div><MoneyPanel S={S} R={R} invoices={lc.invoices} contractCents={contractCents} /></div>
     </div>
+    {calc?.kind === 'qty' && <QtyCalcDialog workName={calc.name} objectArea={S.project.area} onClose={() => setCalc(null)} onApply={qty => { const c0 = calc; edit(current => { const next = setWorkField(current, c0.rowId, 'qty', qty); return c0.unit ? next : setWorkField(next, c0.rowId, 'unit', 'м²') }); setCalc(null); showToast('Кількість: ' + qty + ' м²') }} />}
+    {calc?.kind === 'mat' && <MaterialCalcDialog objectArea={S.project.area} purchase={S.project.purchase} onClose={() => setCalc(null)} onApply={(name, amount, payer) => { edit(current => addMaterialCost(current, name, amount, payer)); setCalc(null); showToast('Матеріал додано в «Мої витрати»') }} />}
     {drawer && <Drawer n={drawer.n} S={S} R={R} saved={savedModel.state} dirty={dirty} lang={lang} setLang={setLang} chat={chat} chatText={chatText} setChatText={setChatText} sendChat={sendChat} close={() => setDrawer(null)} openDrawer={openDrawer} go={id => { setDrawer(null); go(id) }} startTour={startTour} />}
     {!drawer && <button className="launcher" data-component="AssistantLauncher" type="button" aria-label={(lang === 'cz' ? 'Otevřít AI asistenta' : 'Відкрити AI-помічника') + (notes.length ? (lang === 'cz' ? '. Poznámek: ' : '. Зауважень: ') + notes.length : '')} title={(lang === 'cz' ? 'Otevřít AI asistenta' : 'Відкрити AI-помічника') + (notes.length ? (lang === 'cz' ? '. Poznámek: ' : '. Зауважень: ') + notes.length : '')} onClick={() => openDrawer(0)}><img src={launcherIcon} alt="" width={64} height={64} />{notes.length > 0 && <span className="bell"><i>🔔</i><b>{notes.length}</b></span>}</button>}
     {dialog === 'leave' && <div className="overlay" onClick={event => { if (event.target === event.currentTarget) setDialog(null) }}><div className="dialog" role="dialog" aria-modal="true" aria-labelledby="dh"><h3 id="dh">Є незбережені зміни</h3><p>Якщо вийти зараз, зміни не буде збережено.</p>{(status === 'error' || status === 'conflict') && <p role="alert" className="msg bad">{status === 'conflict' ? 'Кошторис змінився в іншому місці. Оновіть сторінку.' : 'Не вдалося зберегти. Спробуйте ще раз.'}</p>}<div className="btns"><button className="btn primary" type="button" autoFocus onClick={() => setDialog(null)}>Залишитись</button><button className="btn" type="button" disabled={status === 'saving' || status === 'conflict'} onClick={() => void leaveSave()}>Зберегти і вийти</button><button className="btn" type="button" onClick={leaveOut}>Вийти без збереження</button></div></div></div>}
@@ -260,22 +283,21 @@ function TitleInput({ value, onRename }: { value: string; onRename: (name: strin
   const commit = () => { const clean = text.trim(); if (!clean) { setText(value); return } if (clean !== value) onRename(clean) }
   return <input id="f-name" className="title-input" value={text} aria-label="Назва об'єкта" autoComplete="off" maxLength={200} onChange={event => setText(event.target.value)} onBlur={commit} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); if (event.key === 'Escape') { setText(value); event.currentTarget.blur() } }} />
 }
-function Header({ S, R, dirty, status, menu, menuRef, canDelete, onBack, onSave, onMenu, onAskDelete, go, onRename }: { S: ObjectState; R: Readiness; dirty: boolean; status: string; menu: boolean; menuRef: React.RefObject<HTMLDivElement | null>; canDelete: boolean; onBack: () => void; onSave: () => void; onMenu: () => void; onAskDelete: () => void; go: (id: string) => void; onRename: (name: string) => void }) {
+function Header({ S, R, dirty, status, savedAt, menu, menuRef, canDelete, onBack, onSave, onMenu, onAskDelete, view, onView, onRename }: { S: ObjectState; R: Readiness; dirty: boolean; status: string; savedAt: Date | null; menu: boolean; menuRef: React.RefObject<HTMLDivElement | null>; canDelete: boolean; onBack: () => void; onSave: () => void; onMenu: () => void; onAskDelete: () => void; view: number; onView: (v: number) => void; onRename: (name: string) => void }) {
   const vs = S.version.status
   return <header className="top" data-component="ObjectHeader">
     <div className="top-row">
       <button className="back" type="button" onClick={onBack}>← Об'єкти</button>
       <div className="title-wrap"><TitleInput key={S.project.name} value={S.project.name} onRename={onRename} /></div>
       <span className={'pill ' + (vs === 'draft' ? 'muted' : vs === 'rejected' ? 'bad' : 'info')}>Кошторис v{S.version.n} · {({ draft: 'чернетка', sent: 'надіслано', approved: 'погоджено', rejected: 'відхилено' })[vs]}</span>
-      {status === 'error' ? <span className="pill bad">Не збережено</span> : status === 'conflict' ? <span className="pill bad">Конфлікт збереження</span> : dirty ? <span className="pill warn">Незбережені зміни</span> : <span className="pill">Збережено</span>}
-      <button className="btn primary sm" type="button" disabled={!dirty || status === 'saving' || status === 'conflict'} onClick={onSave}>{status === 'saving' ? 'Збереження…' : 'Зберегти'}</button>
+      {status === 'error' ? <button className="pill bad" type="button" onClick={onSave}>Не збережено · повторити</button> : status === 'conflict' ? <span className="pill bad" role="alert">Змінено в іншому вікні · оновіть сторінку</span> : status === 'saving' || dirty ? <span className="pill warn" role="status">Зберігаю…</span> : <span className="pill" role="status">Збережено{savedAt ? ' · ' + savedAt.toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' }) : ''}</span>}
       <div className="menu" ref={menuRef}><button className="icon" type="button" aria-haspopup="menu" aria-expanded={menu} aria-label="Інші дії" onClick={onMenu}>⋯</button>
         {menu && <div className="pop" role="menu"><button role="menuitem" className="danger" type="button" disabled={!canDelete} title={canDelete ? undefined : 'Видалити можна лише чернетку своєї компанії.'} onClick={onAskDelete}>Видалити об'єкт…</button></div>}</div>
     </div>
     <div className="subline">{S.project.customer || 'Клієнт не вказаний'} · {S.project.address || 'адреса не вказана'}</div>
     <ol className="rail" data-component="StageRail" aria-label="Шлях об'єкта">{R.stages.map(st => {
-      const sm = st.done ? 'виконано' : st.lock ? 'заблоковано' : st.checks.length ? st.have + ' з ' + st.checks.length + ' перевірок' : 'очікує'
-      return <li key={st.id}><button className={'stage' + (st.done ? ' done' : '') + (st.cur ? ' cur' : '') + (st.lock ? ' lock' : '')} type="button" aria-current={st.cur ? 'step' : undefined} onClick={() => go(st.target)}><span className="ix">{st.done ? '✓' : st.id}</span><span><b>{st.name}</b><small>{sm}</small></span></button></li>
+      const sm = st.done ? 'готово' : st.cur ? 'зараз' : ''
+      return <li key={st.id}><button className={'stage' + (st.done ? ' done' : '') + (st.id === view ? ' cur' : '') + (st.lock ? ' lock' : '')} type="button" aria-current={st.id === view ? 'step' : undefined} onClick={() => onView(st.id)}><span className="ix">{st.done ? '✓' : st.id}</span><span><b>{st.name}</b>{sm && <small>{sm}</small>}</span></button></li>
     })}</ol>
   </header>
 }
@@ -287,23 +309,6 @@ function NextBar({ S, R, go, takePrice, approve }: { S: ObjectState; R: Readines
 }
 
 /* ---------- checks panel ---------- */
-const CHECK_NAMES: Record<number, string> = { 1: 'Кошторис', 2: 'Перевірка рядків', 3: 'Клієнт', 4: 'Прогноз витрат (за бажанням)', 5: 'Ціна договору', 6: 'Дати та бригада', 7: 'Надсилання замовнику' }
-const CHECK_TARGETS: Record<number, string> = { 1: 'sec-estimate', 2: 'sec-estimate', 3: 'f-phone', 4: 'sec-costs', 5: 'sec-price', 6: 'f-start', 7: 'sec-send' }
-function ChecksPanel({ R, S, lang, open, onToggle, go, openDrawer }: { R: Readiness; S: ObjectState; lang: Lang; open: boolean; onToggle: () => void; go: (id: string) => void; openDrawer: (n: number) => void }) {
-  const cz = lang === 'cz', notes = assistantNotes(S, R)
-  /* Check 4 (cost forecast) is advice for the margin, not a gate: shown in stage 1, not counted. */
-  let have = 0; for (const n of [1, 2, 3, 5, 6, 7]) if (R.c[n].ok) have++
-  return <aside><div className={'checks' + (open ? ' open' : '')} data-component="ChecksPanel"><h3>Перевірки · {have} з 6<button className="btn link tgl" type="button" aria-expanded={open} onClick={onToggle}>{open ? 'Сховати' : 'Показати'}</button></h3>
-    <div className="bar"><i style={{ width: (have / 6 * 100) + '%' }}></i></div><div className="body">
-      {R.stages.slice(0, 3).map(st => <Fragment key={st.id}><div className="sg">Етап {st.id} · {st.name}</div>{(st.id === 1 ? [1, 2, 4, 5] : st.checks).map(n => {
-        const h = HELP[n][lang], noted = notes.some(x => x.n === n)
-        return <div className="ck" key={n}><button type="button" onClick={() => go(CHECK_TARGETS[n])}><span className={'dot' + (R.c[n].ok ? ' ok' : '')}>{R.c[n].ok ? '✓' : ''}</span><span><b>{n}. {CHECK_NAMES[n]}</b><small>{R.c[n].detail}</small></span></button>
-          <button className="ai-btn" type="button" aria-label={(cz ? 'Nápověda asistenta: ' : 'Підказка помічника: ') + h.t + (noted ? (cz ? '. Je poznámka' : '. Є зауваження') : '')} aria-describedby={'tip-' + n} onClick={() => openDrawer(n)}><img src={checkIcon} alt="" width={30} height={30} />{noted && <span className="bell sm"><i>🔔</i></span>}</button>
-          <span className="tip" role="tooltip" id={'tip-' + n}>{h.tip}</span></div>
-      })}</Fragment>)}
-      <div className="msg" style={{ marginTop: 10 }}>Один помічник, сім контекстів: кожна іконка відкриває ту саму допомогу.</div></div></div></aside>
-}
-
 /* ---------- brief ---------- */
 const BRIEF_MSG = {
   invalid: 'Перевірте значення: площа більша за 0, кімнат ціле число, бюджет число, завершення не раніше початку.',
@@ -331,9 +336,9 @@ function BriefCard({ S, open, onToggle, error, budgetCurrency, draft, onEdit, on
       {v('phone').trim() && !validPhone(v('phone')) && <div className="msg bad">Телефон: лише цифри, пробіли, дужки, дефіс і «+».</div>}
       {v('email').trim() && !validEmail(v('email')) && <div className="msg bad">Email має вигляд name@example.cz.</div>}
       <div className="btns" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 10 }}>
-        <button className="btn primary sm" type="button" disabled={!dirty || busy} onClick={onSave}>{busy ? 'Збереження…' : 'Зберегти відомості'}</button>
-        {dirty && !busy && <button className="btn sm" type="button" onClick={onDiscard}>Скасувати зміни</button>}
-        {dirty && !busy && state === 'idle' && <span className="msg warn" role="status">Є незбережені зміни відомостей</span>}
+        {(busy || (dirty && state === 'idle')) && <span className="msg" role="status">Зберігаю…</span>}
+        {state === 'error' && <button className="btn sm" type="button" onClick={onSave}>Повторити збереження</button>}
+        {dirty && (state === 'invalid' || state === 'conflict') && <button className="btn sm" type="button" onClick={onDiscard}>Скасувати зміни</button>}
       </div>
       {state !== 'idle' && state !== 'saving' && <div className="msg bad" role="alert">{BRIEF_MSG[state]}</div>}
       {error && <div className="msg bad" role="alert">Не вдалося завантажити відомості. Оновіть сторінку.</div>}
@@ -352,7 +357,7 @@ function amountCell(r: Row) {
   return <>—</>
 }
 type Catalog = { items: CatalogItem[]; find: (name: string) => CatalogItem | null; add: (name: string) => Promise<CatalogItem> }
-function EstimateCard({ S, R, doc, edit, ui, showToast, setFocus, legacyHidden, catalog }: { S: ObjectState; R: Readiness; doc: WorkingEstimate; edit: Edit; ui: UiState; showToast: (text: string, undo?: () => void) => void; setFocus: (id: string) => void; legacyHidden: number; catalog: Catalog }) {
+function EstimateCard({ S, R, doc, edit, ui, showToast, setFocus, legacyHidden, catalog, onQtyCalc }: { S: ObjectState; R: Readiness; doc: WorkingEstimate; edit: Edit; ui: UiState; showToast: (text: string, undo?: () => void) => void; setFocus: (id: string) => void; legacyHidden: number; catalog: Catalog; onQtyCalc: (r: Row) => void }) {
   const addToLibrary = (name: string) => { catalog.add(name).then(item => showToast('«' + item.name + '» додано в бібліотеку'), () => showToast('Не вдалося додати в бібліотеку')) }
   const T = R.T
   const purchase = S.project.purchase
@@ -372,23 +377,23 @@ function EstimateCard({ S, R, doc, edit, ui, showToast, setFocus, legacyHidden, 
         return <div className="group" data-component="EstimateGroup" key={g.id}><div className="ghead"><button className="icon" type="button" aria-expanded={open} aria-label={(open ? 'Згорнути' : 'Розгорнути') + ' групу'} onClick={() => ui.setClosedGroups(previous => ({ ...previous, [g.id]: open }))}>{open ? '▾' : '▸'}</button>
           <input id={'g-' + g.id + '-name'} value={g.name} aria-label="Назва групи" readOnly={!isSection} onChange={event => { const value = event.target.value; edit(current => renameGroup(current, g.id, value)) }} />
           <span className="gsum num">{fmt(sub)}</span>{g.rows.length === 0 && isSection ? <button className="icon" type="button" aria-label="Видалити порожню групу" onClick={() => edit(current => removeEmptyGroup(current, g.id))}>×</button> : <span></span>}</div>
-          {open && <>{g.rows.map(r => <Fragment key={r.id}><EstimateRow g={g} r={r} edit={edit} onDelete={() => delRow(r)} catalog={catalog} onAddToLibrary={addToLibrary} /><MaterialLine r={r} edit={edit} purchase={purchase} /></Fragment>)}<div className="gfoot"><button className="btn link" type="button" onClick={() => addRow(g)}>+ Рядок</button></div></>}
+          {open && <>{g.rows.map(r => <Fragment key={r.id}><EstimateRow g={g} r={r} edit={edit} onDelete={() => delRow(r)} catalog={catalog} onAddToLibrary={addToLibrary} onQtyCalc={() => onQtyCalc(r)} /><MaterialLine r={r} edit={edit} purchase={purchase} /></Fragment>)}<div className="gfoot"><button className="btn link" type="button" onClick={() => addRow(g)}>+ Рядок</button></div></>}
         </div>
       })}
       <div className="tfoot"><div><span className="meta">Разом за кошторисом</span><div className="tot num">{fmt(T.total)}</div></div>
         <div className={'msg ' + (T.incomplete.length ? 'warn' : 'ok')} style={{ margin: 0, alignSelf: 'center' }}>{T.incomplete.length ? 'не враховано ' + T.incomplete.length + ' ' + (T.incomplete.length === 1 ? 'рядок' : 'рядків') + ': ' + T.incomplete.map(x => x.name || 'без назви').join(', ') : 'усі рядки враховано'}</div></div></div>
     <div style={{ marginTop: 10 }}><button className="btn sm" type="button" onClick={() => { const result = addGroup(doc); edit(() => result.doc); setFocus('g-' + result.id + '-name') }}>+ Група</button></div>
-    <div className="msg">Без ПДВ, суми кінцеві. Це планові суми, а не підтверджений дохід чи оплата.{legacyHidden ? ' Підсумкові й службові рядки імпорту (' + legacyHidden + ') збережені, але в суму не входять.' : ''}</div>
+    <div className="msg">Без ПДВ.{legacyHidden ? ' Підсумкові рядки з Excel (' + legacyHidden + ') у суму не входять.' : ''}</div>
   </section>
 }
-function EstimateRow({ g, r, edit, onDelete, catalog, onAddToLibrary }: { g: Group; r: Row; edit: Edit; onDelete: () => void; catalog: Catalog; onAddToLibrary: (name: string) => void }) {
+function EstimateRow({ g, r, edit, onDelete, catalog, onAddToLibrary, onQtyCalc }: { g: Group; r: Row; edit: Edit; onDelete: () => void; catalog: Catalog; onAddToLibrary: (name: string) => void; onQtyCalc: () => void }) {
   const a = rowAmount(r), lumpish = r.unit === 'паушально'
   const units = UNITS.includes(r.unit) ? UNITS : [...UNITS, r.unit]
   const set = (field: 'name' | 'qty' | 'unit' | 'price') => (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => { const value = event.target.value; edit(current => setWorkField(current, r.id, field, value)) }
   return <div className={'trow ' + a.kind} role="row" data-group={g.id}>
     <div className="c-name" role="cell"><input id={'r-' + r.id + '-name'} value={r.name} placeholder="Почніть вводити або оберіть" aria-label="Назва роботи" list="work-catalog" autoComplete="off" onChange={event => { const value = event.target.value, hit = catalog.find(value); edit(current => { const next = setWorkField(current, r.id, 'name', value); return hit?.unit && !r.unit ? setWorkField(next, r.id, 'unit', hit.unit) : next }) }} />{r.name.trim() && !catalog.find(r.name) && <button className="btn link lib-add" type="button" onClick={() => onAddToLibrary(r.name)}>+ у бібліотеку</button>}</div>
     <div className="c-price" role="cell"><span className="c-cap">Ціна</span><input id={'r-' + r.id + '-price'} inputMode="decimal" value={r.price} aria-label="Ціна за одиницю" placeholder="0" onChange={set('price')} /></div>
-    <div className="c-qty" role="cell"><span className="c-cap">Кільк.</span><input id={'r-' + r.id + '-qty'} inputMode="decimal" value={r.qty} aria-label="Кількість" placeholder="—" title="Порожньо: ціна за всю роботу" disabled={lumpish} onChange={set('qty')} /></div>
+    <div className="c-qty" role="cell"><span className="c-cap">Кільк.</span><input id={'r-' + r.id + '-qty'} inputMode="decimal" value={r.qty} aria-label="Кількість" placeholder="—" title="Порожньо: ціна за всю роботу" disabled={lumpish} onChange={set('qty')} /><button className="calc-btn" type="button" aria-label="Порахувати кількість за площею" title="Порахувати за площею" disabled={lumpish} onClick={onQtyCalc}><CalcIcon size={16} /></button></div>
     <div className="c-unit" role="cell"><span className="c-cap">Од.</span><select id={'r-' + r.id + '-unit'} aria-label="Одиниця" value={r.unit} onChange={set('unit')}>{units.map(u => <option key={u} value={u}>{u || '—'}</option>)}</select></div>
     <div className="c-sum num" role="cell">{amountCell(r)}</div>
     <div className="c-x" role="cell"><button className="icon" type="button" aria-label="Видалити рядок" onClick={onDelete}>×</button></div></div>
@@ -396,6 +401,8 @@ function EstimateRow({ g, r, edit, onDelete, catalog, onAddToLibrary }: { g: Gro
 function MaterialLine({ r, edit, purchase }: { r: Row; edit: Edit; purchase: string }) {
   const a = rowAmount(r); if (a.kind === 'blank' || a.kind === 'incomplete') return null
   const m = matOf(r), amt = num(m.amount)
+  /* Per-work materials were cancelled (11 Dec): the line shows only for rows that already hold a material sum. */
+  if (!(amt > 0) || m.none) return null
   let st: string, cls = ''
   if (m.none) { st = 'без матеріалів'; cls = 'ok' }
   else if (amt > 0 && m.payer === 'we') { st = 'у витратах підрядника'; cls = 'ok' }
@@ -409,7 +416,7 @@ function MaterialLine({ r, edit, purchase }: { r: Row; edit: Edit; purchase: str
 }
 
 /* ---------- costs ---------- */
-function CostsCard({ S, R, edit, ui, showToast, setFocus, origin }: { S: ObjectState; R: Readiness; edit: Edit; ui: UiState; showToast: (text: string, undo?: () => void) => void; setFocus: (id: string) => void; origin: ReturnType<typeof toScreenModel>['costOrigin'] }) {
+function CostsCard({ S, R, edit, ui, showToast, setFocus, origin, onMatCalc }: { S: ObjectState; R: Readiness; edit: Edit; ui: UiState; showToast: (text: string, undo?: () => void) => void; setFocus: (id: string) => void; origin: ReturnType<typeof toScreenModel>['costOrigin']; onMatCalc: () => void }) {
   const C = R.C, legacy = new Set(C.review.map(x => x.rid))
   function del(id: string) {
     const o = origin[id]; if (!o) return
@@ -417,28 +424,24 @@ function CostsCard({ S, R, edit, ui, showToast, setFocus, origin }: { S: ObjectS
     edit(current => { const result = removeCost(current, o); undo = result.undo; return result.doc })
     showToast('Витрату видалено', () => { const fn = undo; if (fn) edit(fn) })
   }
-  const other = C.known - C.matWorks
-  return <section className="card" id="sec-costs" data-component="CostsCard"><div className="card-h"><h2>Мої витрати</h2><span className="meta">Додатково до матеріалів під роботами</span></div>
+  function addIn(k: typeof CATS[number]) { let id = ''; edit(current => { const result = addCost(current, k); id = result.id; return result.doc }); window.setTimeout(() => setFocus('c-' + id + '-name'), 0) }
+  return <section className="card" id="sec-costs" data-component="CostsCard"><div className="card-h"><h2>Мої витрати</h2><span className="meta">за бажанням · для прибутку й маржі</span></div>
     {CATS.map(k => {
       const grp = S.costs[k], open = !ui.closedCosts[k]
       let we = 0, cnt = 0
       grp.rows.forEach(r => { const a = num(r.amount); if (a > 0 && r.payer === 'we' && !(k === 'materials' && !r.checked)) { we += toCents(a); cnt++ } })
       const empty = grp.rows.length === 0
+      if (empty) return null
       const val = cnt > 0 ? fmt(we) : (grp.none ? fmt(0) : '—')
-      return <div className="cgroup" id={'cg-' + k} key={k}><div className="chead"><button className="icon" type="button" aria-expanded={open} aria-label="Згорнути або розгорнути" onClick={() => ui.setClosedCosts(previous => ({ ...previous, [k]: open }))}>{open ? '▾' : '▸'}</button><span className="nm">{grp.label}</span>{grp.none ? <span className="badge ok">витрат немає (підтверджено)</span> : empty ? <span className="badge warn">не вказано</span> : null}<span className="sm">{cnt} рядків</span><b className="num">{val}</b></div>
+      return <div className="cgroup" id={'cg-' + k} key={k}><div className="chead"><button className="icon" type="button" aria-expanded={open} aria-label="Згорнути або розгорнути" onClick={() => ui.setClosedCosts(previous => ({ ...previous, [k]: open }))}>{open ? '▾' : '▸'}</button><span className="nm">{grp.label}</span><span className="sm">{cnt} рядків</span><b className="num">{val}</b></div>
         {open && <>
-          {k === 'materials' && <div className="matnote">Тут лише <b>додаткові</b> матеріали, яких немає під роботами в кошторисі. Матеріали під роботами вносяться в самому кошторисі й уже враховані{C.matWorks ? <>: <b>{fmt(C.matWorks)}</b></> : null}. Не вносіть їх удруге.</div>}
           {grp.rows.map(r => <CostRowView key={r.id} r={r} lg={legacy.has(r.id)} o={origin[r.id]} edit={edit} onDelete={() => del(r.id)} />)}
-          <div className="gfoot"><button className="btn link" type="button" onClick={() => { let id = ''; edit(current => { const result = addCost(current, k); id = result.id; return result.doc }); window.setTimeout(() => setFocus('c-' + id + '-name'), 0) }}>+ Додати рядок</button>
-</div>
+          <div className="gfoot"><button className="btn link" type="button" onClick={() => addIn(k)}>+ Рядок</button></div>
         </>}
       </div>
     })}
-    <div className="totline">{C.complete
-      ? <><span>Прогноз витрат підрядника: <b className="num">{fmt(C.known)}</b></span><span className="sub">матеріали під роботами {fmt(C.matWorks)} · «Мої витрати» {fmt(other)}</span></>
-      : <><span>Відомо: <b className="num">{C.known > 0 ? fmt(C.known) : '—'}</b> <span className="badge warn">частина, не повний прогноз</span></span><span className="sub">{C.unknown.length ? 'Уточнити: ' + C.unknown.length + '. ' : ''}{C.review.length ? 'Старих записів на перевірку: ' + C.review.length + '. ' : ''}За бажанням — не блокує надсилання; маржа з’явиться, коли витрати внесено.</span></>}
-      {C.customer ? <span>Платить замовник, не входить: <b className="num">{fmt(C.customer)}</b></span> : null}</div>
-    <div className="msg">Прогноз = матеріали під роботами (платить підрядник) + витрати тут. Витрати замовника не входять. Прибуток і маржа зʼявляються, коли прогноз повний.</div>
+    <div className="gfoot add-cost"><button className="btn sm calc-main" type="button" onClick={onMatCalc}><CalcIcon size={16} /> Порахувати матеріал</button><span className="msg">або додати:</span>{CATS.map(k => <button key={k} className="btn sm" type="button" onClick={() => addIn(k)}>{S.costs[k].label}</button>)}</div>
+    {C.known > 0 && <div className="totline"><span>Разом витрат: <b className="num">{fmt(C.known)}</b></span>{C.customer ? <span className="sub">платить замовник, не входить: {fmt(C.customer)}</span> : null}</div>}
   </section>
 }
 function CostRowView({ r, lg, o, edit, onDelete }: { r: ObjectState['costs'][CostKey]['rows'][number]; lg: boolean; o: ReturnType<typeof toScreenModel>['costOrigin'][string] | undefined; edit: Edit; onDelete: () => void }) {
@@ -457,15 +460,14 @@ function CostRowView({ r, lg, o, edit, onDelete }: { r: ObjectState['costs'][Cos
 function PriceCard({ S, R, doc, edit, takePrice, go, locked }: { S: ObjectState; R: Readiness; doc: WorkingEstimate; edit: Edit; takePrice: () => void; go: (id: string) => void; locked: boolean }) {
   const T = R.T, F = R.C, Pn = num(S.price), Pc = Pn > 0 ? toCents(Pn) : 0, M = marginCalc(Pc, F, S.target)
   const diff = Pc > 0 && T.total > 0 && Pc !== T.total ? Pc - T.total : 0, bud = num(S.project.budget)
-  const nU = F.unknown.length + F.review.length, first = F.unknown[0] || F.review[0]
   let right: React.ReactNode
-  if (M.state === 'noPrice') right = <div className="empty">Вкажіть договірну ціну, щоб побачити маржу.</div>
-  else if (M.state === 'noCosts') right = <div className="empty">Даних про витрати ще немає, тому маржа не рахується (без витрат вона була б хибні 100 %). <button className="btn link" type="button" onClick={() => go(first ? first.id : 'sec-costs')}>Що уточнити</button></div>
+  if (M.state === 'noPrice') right = null
+  else if (M.state === 'noCosts') right = <div className="empty">Маржа з’явиться, коли внесете витрати. <button className="btn link" type="button" onClick={() => go('sec-costs')}>Мої витрати</button></div>
   else if (M.state === 'partial') right = <><div className="tiles"><div className="tile warn"><small>Маржа (не підтверджена)</small><b className="num">до {pct(M.maxM)}</b></div>
       <div className="tile"><small>Відомі витрати (частина)</small><b className="num">{fmt(M.known)}</b></div>
       <div className="tile"><small>Макс. витрати для цілі {S.target} %</small><b className="num">{fmt(M.cmax)}</b></div>
       <div className={'tile ' + (M.room < 0 ? 'bad' : 'ok')}><small>{M.room < 0 ? 'Вже понад межу цілі' : 'Ще можна на невідоме'}</small><b className="num">{fmt(Math.abs(M.room))}</b></div></div>
-    <div className="note warn"><span>⚠</span><span>Прогноз витрат неповний: уточнити {nU}. Прибуток не підтверджений, маржа лише верхня межа. {first && <button className="btn link" type="button" onClick={() => go(first.id)}>Що уточнити</button>}</span></div></>
+    </>
   else {
     const cls = M.status, width = Math.max(0, Math.min(100, M.m / 40 * 100)), mark = S.target / 40 * 100
     right = <><div className="tiles"><div className={'tile ' + cls}><small>Маржа</small><b className="num">{pct(M.m)}</b></div>
@@ -475,26 +477,29 @@ function PriceCard({ S, R, doc, edit, takePrice, go, locked }: { S: ObjectState;
       <div className="meter" aria-hidden="true"><i className={'fill ' + cls} style={{ width: width + '%' }}></i><b className="mark" style={{ left: mark + '%' }}></b></div><div className="meter-l"><span>0 %</span><span>ціль {S.target} %</span><span>40 %</span></div>
       <div className={'note ' + (cls === 'ok' ? 'ok' : cls)}><span>{cls === 'ok' ? '✓' : '⚠'}</span><span>{cls === 'ok' ? 'Маржа досягає цілі.' : 'Маржа нижче цілі на ' + pct(S.target - M.m) + '. Зменшіть витрати на ' + fmt(Math.abs(M.reserve)) + ' або підніміть ціну.'}</span></div></>
   }
-  return <section className="card" id="sec-price" data-component="ContractPriceMarginCard"><div className="card-h"><h2>Договірна ціна та маржа</h2><span className="meta">Маржа = (ціна − витрати) ÷ ціна</span></div><div className="pm"><div>
-    <div className="field"><label htmlFor="f-price">Договірна ціна, Kč</label><input id="f-price" className="num" inputMode="decimal" value={doc.contractPrice} placeholder="Вкажіть ціну" readOnly={locked} aria-readonly={locked} onChange={event => { if (locked) return; const value = event.target.value; edit(current => setPrice(current, value)) }} /><div className="msg">{locked ? 'Ціну зафіксовано у кошторисі v' + S.version.n + '. Щоб змінити — «Нова версія» в блоці надсилання.' : 'Без ПДВ, ціна кінцева.'}</div></div>
+  return <section className="card" id="sec-price" data-component="ContractPriceMarginCard"><div className="card-h"><h2>Договірна ціна</h2></div><div className="pm"><div>
+    <div className="field"><label htmlFor="f-price">Договірна ціна, Kč</label><input id="f-price" className="num" inputMode="decimal" value={doc.contractPrice} placeholder="Вкажіть ціну" readOnly={locked} aria-readonly={locked} onChange={event => { if (locked) return; const value = event.target.value; edit(current => setPrice(current, value)) }} /><div className="msg">{locked ? 'Зафіксовано у v' + S.version.n + '. Змінити — «Нова версія» на етапі «Надіслати».' : 'Без ПДВ.'}</div></div>
     {T.total > 0 && !locked && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}><button className="btn sm" type="button" onClick={takePrice}>Взяти з кошторису ({fmt(T.total)})</button></div>}
     {diff ? <div className={'msg ' + (diff < 0 ? 'warn' : 'ok')}>{diff < 0 ? 'Знижка до кошторису: ' : 'Надбавка до кошторису: '}{fmt(Math.abs(diff))}</div> : null}
     {Pc > 0 && bud > 0 && Pc > toCents(bud) && <div className="note warn"><span>⚠</span><span>Ціна вища за бюджет замовника на {fmt(Pc - toCents(bud))}. Підготуйте обґрунтування.</span></div>}
-    <div className="msg" style={{ marginTop: 14 }}>Цільова маржа: {S.target} %</div>
   </div><div>{right}</div></div></section>
 }
-function SummaryCard({ S, R }: { S: ObjectState; R: Readiness }) {
-  const T = R.T, F = R.C, Pn = num(S.price), Pc = Pn > 0 ? toCents(Pn) : 0, M = marginCalc(Pc, F, S.target), bud = num(S.project.budget)
-  const row = (a: string, b: string, sub: string) => <Fragment key={a}><div>{a}{sub && <span className="sub">{sub}</span>}</div><div className="num">{b}</div></Fragment>
-  return <section className="card" id="sec-summary" data-component="FinancialSummaryCard"><div className="card-h"><h2>Фінансовий підсумок</h2></div><div className="kv">
-    {row('Разом за кошторисом', fmt(T.total), 'сума рядків')}
-    {row('Договірна ціна', Pc > 0 ? fmt(Pc) : '—', 'без ПДВ')}
-    {row('Прогноз витрат', F.complete ? fmt(F.known) : (F.known > 0 ? fmt(F.known) + ' (частково)' : '—'), F.complete ? 'платить підрядник' : 'неповний, уточнити ' + (F.unknown.length + F.review.length))}
-    {row('Прибуток', M.state === 'ok' ? fmt(M.profit) : '—', M.state === 'ok' ? 'ціна − витрати' : 'потрібен повний прогноз витрат')}
-    {row('Маржа', M.state === 'ok' ? pct(M.m) : (M.state === 'partial' ? 'до ' + pct(M.maxM) : '—'), M.state === 'partial' ? 'не підтверджена, лише верхня межа' : 'ціль ' + S.target + ' %')}
-    {row('Бюджет замовника', bud > 0 ? fmt(toCents(bud)) : '—', 'орієнтир замовника, не ціна договору')}
-    {row('Запас до бюджету', (bud > 0 && Pc > 0) ? fmt(toCents(bud) - Pc) : ((bud > 0 && T.total > 0) ? fmt(toCents(bud) - T.total) + ' (за кошторисом)' : '—'), 'бюджет − ціна договору')}
-  </div><div className="msg">Кошторисні суми не є підтвердженим доходом або оплатою. Реальні надходження з'являться після рахунків.</div></section>
+/* ---------- money panel (UX-04): the only place with the figures; no second summary card ---------- */
+function MoneyPanel({ S, R, invoices, contractCents }: { S: ObjectState; R: Readiness; invoices: Invoice[]; contractCents: number }) {
+  const F = R.C, Pn = num(S.price), Pc = Pn > 0 ? toCents(Pn) : 0, M = marginCalc(Pc, F, S.target), bud = num(S.project.budget)
+  const T = invoiceTotals(invoices, contractCents)
+  const tile = (label: string, value: string, cls = '') => <div className={'tile ' + cls} key={label}><small>{label}</small><b className="num">{value}</b></div>
+  return <aside><div className="checks money" data-component="MoneyPanel"><h3>Гроші</h3><div className="money-tiles">
+    {tile('Ціна договору', Pc > 0 ? fmt(Pc) : '—')}
+    {tile('Витрати', F.known > 0 ? fmt(F.known) + (F.complete ? '' : '+') : '—')}
+    {tile(M.state === 'ok' ? 'Прибуток · маржа' : 'Прибуток', M.state === 'ok' ? fmt(M.profit) + ' · ' + pct(M.m) : '—', M.state === 'ok' ? M.status : '')}
+    {tile('Бюджет замовника', bud > 0 ? fmt(toCents(bud)) : '—', bud > 0 && Pc > toCents(bud) ? 'warn' : '')}
+    {S.approved && tile('Отримано', fmt(T.paid), 'ok')}
+    {S.approved && T.open > 0 && tile('Очікуємо', fmt(T.open), T.overdue.length ? 'bad' : '')}
+  </div>{M.state !== 'ok' && Pc > 0 && <p className="msg">Прибуток з’явиться, коли внесете витрати.</p>}</div></aside>
+}
+function LockedStage({ text }: { text: string }) {
+  return <section className="card"><div className="empty">{text}</div></section>
 }
 
 /* ---------- send, start, invoices ---------- */
@@ -510,7 +515,7 @@ function SendCard({ S, R, busy, invoices, run }: { S: ObjectState; R: Readiness;
   const st = S.version.status, hasInvoices = invoices.some(i => i.status !== 'cancelled')
   return <section className="card" id="sec-send" data-component="SendCard"><div className="card-h"><h2>Кошторис для замовника</h2><span className="meta">v{S.version.n} · {STATUS_UA[st]}{S.version.sentAt ? ' · ' + fmtDate(S.version.sentAt.slice(0, 10)) : ''}</span></div>
     {(st === 'draft' || st === 'rejected') && <>
-      <Req ok={c[1].ok && c[2].ok}>Кошторис заповнений, усі рядки враховані</Req><Req ok={c[3].ok}>Є контакт замовника</Req><Req ok={c[5].ok}>Вказана договірна ціна</Req><Req ok={c[4].ok}>Прогноз витрат повний <span className="hint">· бажано</span></Req>
+      <Req ok={c[1].ok && c[2].ok}>Кошторис заповнений, усі рядки враховані</Req><Req ok={c[3].ok}>Є контакт замовника</Req><Req ok={c[5].ok}>Вказана договірна ціна</Req>
       {st === 'rejected' && <div className="note warn"><span>⚠</span><span>Замовник відхилив v{S.version.n}. Внесіть правки — наступне надсилання створить v{S.version.n + 1}.</span></div>}
       {M.state === 'ok' && M.status !== 'ok' && <div className="note warn"><span>⚠</span><span>Маржа {pct(M.m)} нижче цілі {S.target} %. Надсилання не блокується, але перегляньте ціну або витрати.</span></div>}
       {Pc > 0 && bud > 0 && Pc > toCents(bud) && <div className="note warn"><span>⚠</span><span>Ціна вища за бюджет замовника на {fmt(Pc - toCents(bud))}. Підготуйте розмову про збільшення бюджету.</span></div>}
@@ -529,7 +534,6 @@ function StartCard({ S, busy, finished, run }: { S: ObjectState; R: Readiness; b
   const p = S.project
   return <section className="card" id="sec-start" data-component="StartWorkCard"><div className="card-h"><h2>Роботи</h2><span className="meta">{finished ? 'завершено' : S.started ? 'в роботі' : 'не почато'}</span></div>
     <div className="kv"><div>Початок</div><div>{fmtDate(p.start) || '—'}</div><div>Завершення</div><div>{fmtDate(p.end) || '—'}</div></div>
-    <div className="msg">Дати змінюються у відомостях про об'єкт. Людей на дні призначають у розділі «Бригада і графік».</div>
     <div className="btn-row">{!S.started && <button className="btn primary" type="button" disabled={busy || !S.approved} onClick={() => void run('start', 'Роботи почато')}>Почати роботу</button>}
       {S.started && !finished && <button className="btn primary" type="button" disabled={busy} onClick={() => void run('finish', 'Роботи завершено')}>Роботи завершено</button>}
       {!S.approved && <span className="msg" style={{ margin: 0 }}>Спершу замовник має погодити кошторис.</span>}</div>
