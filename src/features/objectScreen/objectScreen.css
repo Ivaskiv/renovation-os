@@ -286,3 +286,9 @@
 .object-screen .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .object-screen .tiles3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 @media (max-width:640px){.object-screen .tiles3{grid-template-columns:1fr}}
+/* UI-CLEAN-01: one quiet help button per check, library action only while editing the name */
+.object-screen .ai-btn{width:24px;height:24px;border:1px solid var(--line,#d9dce3);color:var(--ink-2,#556);font-weight:700;font-size:13px;line-height:22px;text-align:center}
+.object-screen .ai-btn .dot-note{position:absolute;top:-2px;right:-2px;width:8px;height:8px;border-radius:50%;background:var(--warn,#d97706)}
+.object-screen .c-name .lib-add{display:none}
+.object-screen .c-name:focus-within .lib-add{display:inline-block}
+.object-screen button.pill{cursor:pointer;border:0;font:inherit}
