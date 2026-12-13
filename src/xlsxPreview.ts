@@ -47,7 +47,7 @@ export function previewSheet(sheets: Sheet[], selected: string): ImportPreview {
   const common = ['Kategorie', 'Druh práce', 'Cena za jednotku', 'Mn.', 'Jednotky měření', 'Cena']
   const isSeven = head.length === 7 && head[2] === 'mat' && [head[0], head[1], ...head.slice(3)].every((x, i) => x === common[i])
   const isSix = head.length === 6 && common.every((x, i) => head[i] === x)
-  if (!isSeven && !isSix) return { kind: 'unsupported', name: selected, estimate: '', customer: '', contract: '', rows: [], issues: ['unsupported'] }
+  if (!isSeven && !isSix) return flexibleLegacy(sheet.data, selected)
   const p = isSeven ? 3 : 2, q = p + 1, u = p + 2, t = p + 3
   const rows: PreviewRow[] = []
   for (const [i, row] of sheet.data.entries()) {
@@ -62,4 +62,54 @@ export function previewSheet(sheets: Sheet[], selected: string): ImportPreview {
     rows.push({ number: i + 1, type, description: description || category, quantity, unit, price, total, payer: '', additional: '', issues: errors })
   }
   return { kind: 'legacy', name: selected, estimate: text(sheet.data[1]?.[t]), customer: '', contract: '', rows, issues: ['legacy', 'cached', 'missingCustomer'] }
+}
+
+/* Owner sheets that are not the exact 6/7-column template: columns are found by their header names.
+   Covers an empty A1 (no "Kategorie") and the 10-column layout with a "Materiály" block before the work price,
+   where the row total = material sum + work. Such rows become lump-sum lines at the source total, flagged for review,
+   so the imported estimate always reconciles with the sheet total. */
+const norm = (value: unknown) => text(value).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ')
+export type SheetLayout = { header: number; category: number; description: number; price: number; quantity: number; unit: number; total: number; material: number }
+export function detectLayout(data: Row[]): SheetLayout | null {
+  for (let h = 0; h < Math.min(3, data.length); h++) {
+    const head = (data[h] ?? []).map(norm)
+    const description = head.indexOf('druh prace')
+    const total = head.lastIndexOf('cena')
+    if (description < 0 || total <= description) continue
+    let price = head.indexOf('cena za jednotku')
+    if (price < 0) price = head.findIndex((x, i) => x === 'cena' && i > description && i < total)
+    const quantity = head.findIndex((x, i) => x === 'mn.' && i > Math.max(description, price))
+    const unit = head.findIndex((x, i) => x.startsWith('jednotk') && i > description)
+    if (price < 0 || quantity < 0 || unit < 0) continue
+    const materialsAt = head.findIndex((x, i) => (x === 'materialy' || x === 'mat') && i > description && i < price)
+    const material = materialsAt < 0 ? -1 : head[materialsAt] === 'mat' ? materialsAt : price - 1
+    return { header: h, category: description > 0 ? 0 : -1, description, price, quantity, unit, total, material }
+  }
+  return null
+}
+function flexibleLegacy(data: Row[], selected: string): ImportPreview {
+  const layout = detectLayout(data)
+  if (!layout) return { kind: 'unsupported', name: selected, estimate: '', customer: '', contract: '', rows: [], issues: ['unsupported'] }
+  const rows: PreviewRow[] = []
+  let estimate = '', seenData = false
+  for (const [i, row] of data.entries()) {
+    if (i <= layout.header) continue
+    const cell = (c: number) => c < 0 ? '' : text(row[c])
+    const description = cell(layout.description), category = cell(layout.category), total = cell(layout.total), material = cell(layout.material)
+    let price = cell(layout.price), quantity = cell(layout.quantity), unit = cell(layout.unit)
+    if (!description && !price && !quantity && !total && !material && !category) continue
+    let type = 'NOTE'; const errors: string[] = []
+    if (!seenData && total && !description && !price && !category) { type = 'TOTAL'; errors.push('cached'); estimate = total }
+    else if (!description && !price && !quantity && total) { type = 'SUBTOTAL'; errors.push('reviewType', 'cached') }
+    else if (price || quantity || (material && material !== '0')) {
+      type = 'ITEM'
+      if (material && material !== '0' && total) { price = total; quantity = ''; unit = ''; errors.push('materialUnknown') }
+      if (!description) errors.push('missingDescription')
+      if (!quantity || !unit || !price) errors.push('missingValues')
+      errors.push('reviewType')
+    } else errors.push('reviewType')
+    seenData = true
+    rows.push({ number: i + 1, type, description: description || category, quantity, unit, price, total, payer: '', additional: '', issues: errors })
+  }
+  return { kind: 'legacy', name: selected, estimate, customer: '', contract: '', rows, issues: ['legacy', 'cached', 'missingCustomer'] }
 }

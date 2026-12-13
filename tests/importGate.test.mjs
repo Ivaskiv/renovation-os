@@ -209,7 +209,7 @@ try {
       const xlsx = renderToStaticMarkup(createElement(ImportPreviewPanel, { language, mode: 'xlsx' }))
       assert.match(url, /type="url"/); assert.doesNotMatch(url, /type="file"/)
       assert.match(url, /<button[^>]*disabled=""[^>]*>\s*(?:ЗНАЙТИ STAVBY|NAJÍT STAVBY)<\/button>/)
-      assert.match(url, /Підключення Google поки недоступне|Připojení Google zatím není dostupné/)
+      assert.match(url, /Усі, хто має посилання|Kdokoli s odkazem/)
       const label = language === 'ua' ? 'Посилання Google Sheets або файлу Google Drive' : 'Odkaz Google Sheets nebo souboru Google Drive'
       assert.equal(url.split(label).length - 1, 1)
       assert.match(xlsx, /type="file"/); assert.doesNotMatch(xlsx, /type="url"|import-gate-button/)
