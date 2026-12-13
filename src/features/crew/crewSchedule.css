@@ -1,0 +1,25 @@
+.cs{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,320px);gap:12px;margin-top:18px;align-items:start}
+.cs-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.cs-head h2{margin:0}
+.cs-scroll{overflow-x:auto;border:1px solid var(--border);border-radius:8px}
+.cs-grid{width:100%;border-collapse:collapse;min-width:760px;font-size:13px}
+.cs-grid th,.cs-grid td{border-bottom:1px solid var(--border);padding:6px;text-align:left;vertical-align:middle}
+.cs-grid thead th{background:var(--surface-soft);font-weight:700;text-align:center}.cs-grid thead th small{display:block;font-weight:400;color:var(--text-muted)}
+.cs-grid thead th.today{background:var(--info-soft);color:var(--text)}
+.cs-grid th[scope=row]{min-width:140px}.cs-grid th[scope=row] small{display:block;color:var(--text-muted);font-weight:400}
+.cs-grid td.off,.cs-grid th.off{background:var(--surface-soft)}
+.cs-grid td.bad{background:var(--danger-soft,#fde8e8)}
+.cs-grid select{width:100%;min-width:92px;padding:5px 4px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);font:inherit;font-size:12px}
+.cs-grid tfoot td,.cs-grid tfoot th{background:var(--surface-soft)}.cs-grid tfoot td{text-align:center;font-variant-numeric:tabular-nums}
+.cs-grid td.gap{color:var(--danger,#b42318);font-weight:700}
+.cs-grid tr.inactive{opacity:.55}
+.cs-link{background:none;border:0;border-left:4px solid;padding:0 0 0 6px;color:var(--text);font:inherit;font-weight:700;cursor:pointer;text-align:left}
+.cs-acts select{min-width:96px}
+.cs-msg{margin:10px 0 0;font-size:13px}
+.cs-side{display:grid;gap:12px}
+.cs-signals{margin:0;padding:0;list-style:none;display:grid;gap:6px;font-size:13px}.cs-signals li{padding:6px 8px;border-radius:6px;background:var(--surface-soft)}
+.cs-signals li.no_crew,.cs-signals li.finished,.cs-signals li.not_approved{background:var(--danger-soft,#fde8e8)}
+.cs-form{display:grid;gap:6px}.cs-form input,.cs-form button,.cs-members button{padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit}
+.cs-members{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:6px;font-size:13px}.cs-members li{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.cs-members button{padding:4px 8px;font-size:12px}.cs-check{display:flex;gap:6px;align-items:center;font-size:13px;margin-top:8px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(max-width:1050px){.cs{grid-template-columns:minmax(0,1fr)}}

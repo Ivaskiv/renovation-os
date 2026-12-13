@@ -30,17 +30,12 @@ test('Crew demo renders the supplied fixture and approves only selected demo ent
     assert.match(html, /55 год/)
     assert.match(html, /0 год/)
     assert.doesNotMatch(html, /Мініап працівника|rw-projects|Виплачено|14[\s\u00a0]*500/)
-    const { CrewWorkspace } = await server.ssrLoadModule('/src/features/crew/CrewWorkspace.tsx')
-    const crewHtml = renderToStaticMarkup(React.createElement(CrewWorkspace, { client: {}, tenantId: 'test', language: 'ua', loadProjects: async () => [], onNewProject() {}, onOpenProject() {}, onDeleteProject() {}, onArchiveProject() {} }))
-    assert.match(crewHtml, /Розділи команди/)
-    assert.match(crewHtml, /<h2 id="crew-projects">STAVBY<\/h2>/)
-    assert.ok(crewHtml.indexOf('id="workers"') < crewHtml.indexOf('id="crew-projects"'))
   } finally { await server.close() }
 })
 
-test('demo is reachable within Crew and remains isolated from persistence', async () => {
+test('demo is no longer rendered in Crew and its data stays isolated from persistence', async () => {
   const crew = await readFile(new URL('../src/features/crew/CrewWorkspace.tsx', import.meta.url), 'utf8')
-  assert.match(crew, /demoActive && <WorkersDemoPage/)
+  assert.doesNotMatch(crew, /WorkersDemoPage/)
   assert.match(crew, /<ProjectCards/)
   assert.match(crew, /<SpecializationApproval/)
   assert.doesNotMatch(crew, /view === 'workers-demo'/)

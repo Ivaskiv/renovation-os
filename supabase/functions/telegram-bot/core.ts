@@ -1,12 +1,67 @@
+/* Owner bot (TELEGRAM-01). One bot, one event stream: project_events → owner chats; a daily digest at 7:00 Prague.
+   Everything that touches data goes through the Store (service-role RPCs), so this file stays testable. */
 type TelegramUpdate = { update_id?: unknown; message?: { text?: unknown; chat?: { id?: unknown; type?: unknown } } }
 type Settings = { secret: string; miniAppUrl: string }
 type TelegramCall = (method: string, body: Record<string, unknown>) => Promise<void>
 
-const INTRO = "Вітаємо в RENOVATION OS. Оберіть потрібний розділ у меню."
-const FALLBACK = "Оберіть розділ у меню або скористайтеся /start."
-const KEYBOARD = { keyboard: [[{ text: 'Калькулятор' }, { text: "Мій об'єкт" }], [{ text: 'Рахунки' }, { text: 'Власнику' }]], resize_keyboard: true }
+export type Digest = { company: string; date: string; overdue: Inv[]; due_soon: Inv[]; waiting_approval: { project: string; sent_at: string }[]; crew_today: { project: string; people: string }[]; no_crew: string[]; idle: string[] }
+type Inv = { number: string; project: string; amount_cents: number; due_on: string }
+export type PendingEvent = { event_id: number; chat_id: number; kind: string; payload: Record<string, unknown>; created_at: string }
+export type Store = {
+  consumeLink: (code: string, chatId: number) => Promise<string | null>
+  unlink: (chatId: number) => Promise<number>
+  digest: (chatId: number) => Promise<Digest[]>
+}
+export type NotifyStore = {
+  pending: () => Promise<PendingEvent[]>
+  markNotified: (ids: number[]) => Promise<void>
+  linkedChats: () => Promise<number[]>
+  digest: (chatId: number) => Promise<Digest[]>
+}
 
-export function createWebhookHandler(settings: Settings, call: TelegramCall) {
+const KEYBOARD = { keyboard: [[{ text: 'Сьогодні' }]], resize_keyboard: true }
+const INTRO = 'RENOVATION OS — бот власника.\nЩоб отримувати сповіщення, відкрийте застосунок → Профіль компанії → «Підключити Telegram» і натисніть посилання.'
+const LINKED = (company: string) => `Підключено: ${company}.\nСюди приходитимуть погодження кошторисів, рахунки, оплати й прострочки, а щодня о 7:00 — зведення дня.\nСьогодні — зведення зараз · /stop — відключити.`
+const NOT_LINKED = 'Цей чат ще не підключено. Відкрийте застосунок → Профіль компанії → «Підключити Telegram».'
+const FALLBACK = 'Команди: «Сьогодні» — зведення дня, /stop — відключити сповіщення.'
+
+export const kc = (cents: unknown) => typeof cents === 'number' && Number.isFinite(cents) ? Math.round(cents / 100).toLocaleString('cs-CZ').replace(/ /g, ' ') + ' Kč' : '—'
+export const dm = (iso: unknown) => typeof iso === 'string' && /^\d{4}-\d{2}-\d{2}/.test(iso) ? Number(iso.slice(8, 10)) + '. ' + Number(iso.slice(5, 7)) + '.' : ''
+const name = (p: Record<string, unknown>) => typeof p.name === 'string' && p.name ? '«' + p.name + '»' : 'об\'єкт'
+
+/* One line per event; unknown kinds are skipped (null) rather than sent raw. */
+export function formatEvent(kind: string, p: Record<string, unknown>): string | null {
+  switch (kind) {
+    case 'lifecycle.send': return `📤 ${name(p)}: кошторис v${p.version} надіслано замовнику (${kc(p.price_cents)}).`
+    case 'lifecycle.approve': return `✅ ${name(p)}: замовник погодив кошторис v${p.version} — ${kc(p.price_cents)}. Наступне: аванс і закупівля.`
+    case 'lifecycle.reject': return `❌ ${name(p)}: замовник відхилив кошторис v${p.version}. Потрібна нова версія.`
+    case 'lifecycle.reopen': return `✏️ ${name(p)}: відкрито нову версію кошторису v${p.version}.`
+    case 'lifecycle.start': return `🔨 ${name(p)}: роботи почато.`
+    case 'lifecycle.finish': return `🏁 ${name(p)}: роботи завершено. Не забудьте фінальний рахунок.`
+    case 'invoice.issued': return `🧾 ${name(p)}: виставлено рахунок ${p.number} на ${kc(p.amount_cents)}, строк до ${dm(p.due_on)}.`
+    case 'invoice.paid': return `💰 ${name(p)}: оплачено рахунок ${p.number} — ${kc(p.amount_cents)}.`
+    case 'invoice.unpaid': return `↩️ ${name(p)}: рахунок ${p.number} знову очікує оплату.`
+    case 'invoice.cancel': return `🚫 ${name(p)}: рахунок ${p.number} скасовано.`
+    default: return null
+  }
+}
+
+export function formatDigest(list: Digest[]): string {
+  if (!list.length) return NOT_LINKED
+  return list.map(d => {
+    const out: string[] = [`☀️ ${d.company} · ${dm(d.date)}`]
+    if (d.overdue.length) out.push('🔴 Прострочені рахунки:\n' + d.overdue.map(i => `• ${i.number} ${i.project} — ${kc(i.amount_cents)} (строк ${dm(i.due_on)})`).join('\n'))
+    if (d.due_soon.length) out.push('🟡 Строк оплати до 3 днів:\n' + d.due_soon.map(i => `• ${i.number} ${i.project} — ${kc(i.amount_cents)} (до ${dm(i.due_on)})`).join('\n'))
+    if (d.waiting_approval.length) out.push('⏳ Кошторис без відповіді понад 3 дні:\n' + d.waiting_approval.map(w => `• ${w.project} (надіслано ${dm(w.sent_at)})`).join('\n'))
+    if (d.no_crew.length) out.push('⚠️ Об\'єкти в роботі без людей сьогодні:\n' + d.no_crew.map(n => '• ' + n).join('\n'))
+    if (d.crew_today.length) out.push('👷 Сьогодні на об\'єктах:\n' + d.crew_today.map(c => `• ${c.project}: ${c.people}`).join('\n'))
+    if (d.idle.length) out.push('💤 Без призначення: ' + d.idle.join(', '))
+    if (out.length === 1) out.push('Сьогодні без сигналів. Гарного дня!')
+    return out.join('\n\n')
+  }).join('\n\n———\n\n')
+}
+
+export function createWebhookHandler(settings: Settings, call: TelegramCall, store?: Store) {
   // Best effort only: isolates don't share memory; eviction or restart permits replay.
   const seen = new Map<number, Promise<void>>()
   const limit = 2048
@@ -22,19 +77,29 @@ export function createWebhookHandler(settings: Settings, call: TelegramCall) {
     const processing = (async () => {
       const message = update.message
       if (!message || typeof message.text !== 'string' || typeof message.chat?.id !== 'number' || !Number.isSafeInteger(message.chat.id)) return
-      const text = message.text.trim()
+      const chatId = message.chat.id, text = message.text.trim(), privateChat = message.chat.type === 'private'
+      const send = (body: string, extra: Record<string, unknown> = {}) => call('sendMessage', { chat_id: chatId, text: body, ...extra })
       const start = /^\/start(?:@[A-Za-z0-9_]+)?(?:\s+(\S+))?$/.exec(text)
       if (start) {
-        const companyToken = start[1]?.match(/^c_([A-Za-z0-9_-]+)$/)?.[1]
-        if (message.chat.type === 'private') {
-          let url: URL
-          try { url = new URL(settings.miniAppUrl) } catch { throw new Error('Invalid MINIAPP_URL') }
-          if (url.protocol !== 'https:' || !url.hostname || url.username || url.password) throw new Error('Invalid MINIAPP_URL')
-          await call('setChatMenuButton', { chat_id: message.chat.id, menu_button: { type: 'web_app', text: 'Відкрити', web_app: { url: url.href } } })
+        const code = start[1]?.match(/^link_([A-Za-z0-9]{16,64})$/)?.[1]
+        if (code && store && privateChat) {
+          const company = await store.consumeLink(code, chatId)
+          await send(company ? LINKED(company) : 'Посилання недійсне або застаріло (діє 10 хвилин). Створіть нове в застосунку.', { reply_markup: KEYBOARD })
+          return
         }
-        await call('sendMessage', { chat_id: message.chat.id, text: companyToken ? 'Це бот компанії Тестова компанія.' : INTRO, reply_markup: KEYBOARD })
+        if (privateChat && settings.miniAppUrl) {
+          let url: URL | null = null
+          try { url = new URL(settings.miniAppUrl) } catch { url = null }
+          if (url && url.protocol === 'https:' && url.hostname && !url.username && !url.password) await call('setChatMenuButton', { chat_id: chatId, menu_button: { type: 'web_app', text: 'Відкрити', web_app: { url: url.href } } })
+        }
+        await send(INTRO, { reply_markup: KEYBOARD })
+      } else if (/^(\/today(?:@[A-Za-z0-9_]+)?|сьогодні)$/i.test(text)) {
+        await send(store ? formatDigest(await store.digest(chatId)) : NOT_LINKED)
+      } else if (/^\/stop(?:@[A-Za-z0-9_]+)?$/.test(text)) {
+        const n = store ? await store.unlink(chatId) : 0
+        await send(n ? 'Сповіщення відключено. Підключити знову можна в застосунку.' : NOT_LINKED, { reply_markup: { remove_keyboard: true } })
       } else {
-        await call('sendMessage', { chat_id: message.chat.id, text: FALLBACK })
+        await send(FALLBACK)
       }
     })()
     seen.set(id, processing)
@@ -46,11 +111,46 @@ export function createWebhookHandler(settings: Settings, call: TelegramCall) {
   }
 }
 
+/* Called by pg_cron: mode "events" every minute, mode "digest" at 7:00 Prague. Marks an event only after every chat got it;
+   a chat that blocked the bot (403) does not hold the queue. */
+export function createNotifier(cronSecret: string, call: TelegramCall, store: NotifyStore) {
+  return async (request: Request): Promise<Response> => {
+    if (!cronSecret || request.headers.get('x-cron-secret') !== cronSecret) return new Response('Unauthorized', { status: 401 })
+    if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 })
+    let mode = 'events'
+    try { const body = await request.json() as { mode?: unknown }; if (body && body.mode === 'digest') mode = 'digest' } catch { /* default: events */ }
+    let sent = 0, failed = 0
+    if (mode === 'digest') {
+      for (const chat of await store.linkedChats()) {
+        try { await call('sendMessage', { chat_id: chat, text: formatDigest(await store.digest(chat)) }); sent++ } catch { failed++ }
+      }
+      return Response.json({ mode, sent, failed })
+    }
+    const events = await store.pending()
+    const byEvent = new Map<number, PendingEvent[]>()
+    for (const e of events) byEvent.set(e.event_id, [...(byEvent.get(e.event_id) ?? []), e])
+    const done: number[] = []
+    for (const [eventId, rows] of byEvent) {
+      const text = formatEvent(rows[0].kind, rows[0].payload ?? {})
+      let ok = true
+      if (text) for (const r of rows) {
+        try { await call('sendMessage', { chat_id: r.chat_id, text }); sent++ }
+        catch (error) { if (!(error instanceof TelegramError && error.status === 403)) { ok = false; failed++ } }
+      }
+      if (ok) done.push(eventId)
+    }
+    if (done.length) await store.markNotified(done)
+    return Response.json({ mode, sent, failed, marked: done.length })
+  }
+}
+
+export class TelegramError extends Error { status: number; constructor(status: number) { super('Telegram request failed'); this.status = status } }
+
 export function createTelegramCall(token: string, fetchImpl: typeof fetch = fetch): TelegramCall {
   return async (method, body) => {
     if (!token) throw new Error('TELEGRAM_BOT_TOKEN not configured')
     const response = await fetchImpl(`https://api.telegram.org/bot${token}/${method}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
     const result = await response.json() as { ok?: boolean }
-    if (!response.ok || result.ok !== true) throw new Error('Telegram request failed')
+    if (!response.ok || result.ok !== true) throw new TelegramError(response.status)
   }
 }
