@@ -19,7 +19,7 @@ try {
     for (const button of tree.props.children) button.props.onClick()
     assert.deepEqual(chosen, ['manual', 'url', 'xlsx'])
     const html = renderToStaticMarkup(createElement(CreationChoices, { language: 'ua', selected: null, onSelect() {} }))
-    assert.match(html, /Підключення поки недоступне/)
+    assert.match(html, /Вставте посилання на Google Sheets/)
     assert.match(html, /data-method="xlsx"/)
   })
   test('selector closes without mutation and has no standalone cancel control', () => {
