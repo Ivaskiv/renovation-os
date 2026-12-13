@@ -14,9 +14,20 @@ test('autosave: no Save buttons for the estimate or the brief, one status pill',
 test('no per-row material line unless the row already holds a material sum', () => {
   assert.match(screen, /if \(!\(amt > 0\) \|\| m\.none\) return null/)
 })
-test('checks panel: one quiet "?" per check, no repeated assistant avatars; library action only while editing', () => {
-  const checks = screen.slice(screen.indexOf('data-component="ChecksPanel"'), screen.indexOf('function BriefCard'))
-  assert.doesNotMatch(checks, /<img src=\{checkIcon\}/)
+test('one money panel instead of checks panel + summary card; library action only while editing', () => {
+  assert.doesNotMatch(screen, /data-component="ChecksPanel"|data-component="FinancialSummaryCard"/)
+  assert.match(screen, /data-component="MoneyPanel"/)
   assert.match(css, /\.c-name \.lib-add\{display:none\}/)
   assert.match(css, /\.c-name:focus-within \.lib-add\{display:inline-block\}/)
+})
+
+test('only the chosen stage is on screen; locked stages show one line, not cards', () => {
+  assert.match(screen, /\{view === 1 && <>/); assert.match(screen, /\{view === 2 && <SendCard/); assert.match(screen, /\{view === 4 && <InvoicesCard/)
+  assert.doesNotMatch(screen, /'заблоковано'/)
+  assert.doesNotMatch(screen, /Без ПДВ, суми кінцеві\. Це планові суми/)
+  assert.doesNotMatch(screen, /Тут лише <b>додаткові<\/b> матеріали/)
+})
+test('calculator icon: on every quantity field and «Порахувати матеріал» in my costs', () => {
+  assert.match(screen, /aria-label="Порахувати кількість за площею"[^>]*><CalcIcon/)
+  assert.match(screen, /<CalcIcon size=\{16\} \/> Порахувати матеріал/)
 })

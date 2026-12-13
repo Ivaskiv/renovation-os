@@ -404,3 +404,31 @@ export function assistantContext(s: ObjectState, R: Readiness, n: number, projec
 }
 
 export function helpFor(n: number, lang: Lang) { return HELP[n][lang] }
+
+/* UX-09 calculators (approved preview «Екран об'єкта» v1797029442-d4ab).
+   Area by rooms: Σ length × width, rounded to 0.01 m²; valid only when every room has both sizes > 0.
+   Material: need = area × rate × (1 + waste %); packs = ceil(need ÷ pack) — you cannot buy part of a bag;
+   amount = packs × pack price. No result (null, not 0) while area, rate, pack or price is missing. */
+export type Room = { name: string; l: string; w: string }
+export function roomsArea(rooms: Room[]): { ok: boolean; total: number } {
+  let total = 0, ok = rooms.length > 0
+  for (const r of rooms) { const l = num(r.l), w = num(r.w); if (l > 0 && w > 0) total += l * w; else ok = false }
+  return { ok, total: Math.round(total * 100) / 100 }
+}
+export function matCalc(c: { area: string; rate: string; waste: string; pack: string; price: string }): { need: number; packs: number; cents: number } | null {
+  const a = num(c.area), r = num(c.rate), k = num(c.pack), pr = num(c.price)
+  let w = num(c.waste); if (!(w >= 0)) w = 0
+  if (!(a > 0 && r > 0 && k > 0 && pr > 0)) return null
+  const need = a * r * (1 + w / 100), packs = Math.ceil(need / k - 1e-9)
+  return { need: Math.round(need * 10) / 10, packs, cents: toCents(packs * pr) }
+}
+/* Demo presets from the preview: the owner changes rate, pack and price in the dialog (TZ: «у превʼю вони демонстраційні»). */
+export const MAT_PRESETS: { n: string; rate: number | ''; ru: string; pack: number | ''; pu: string; price: number | '' }[] = [
+  { n: 'Плитковий клей', rate: 5, ru: 'кг/м²', pack: 25, pu: 'кг', price: 220 },
+  { n: 'Затірка для швів', rate: 0.4, ru: 'кг/м²', pack: 5, pu: 'кг', price: 260 },
+  { n: 'Шпаклівка фінішна', rate: 1.2, ru: 'кг/м²', pack: 20, pu: 'кг', price: 390 },
+  { n: 'Фарба інтер\'єрна, 2 шари', rate: 0.3, ru: 'л/м²', pack: 10, pu: 'л', price: 1450 },
+  { n: 'Ґрунтовка', rate: 0.15, ru: 'л/м²', pack: 10, pu: 'л', price: 520 },
+  { n: 'Наливна підлога 10 мм', rate: 15, ru: 'кг/м²', pack: 25, pu: 'кг', price: 310 },
+  { n: 'Своє значення', rate: '', ru: 'на м²', pack: '', pu: 'од.', price: '' },
+]
