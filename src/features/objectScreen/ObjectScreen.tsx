@@ -119,7 +119,7 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
     try {
       if (customer !== undefined && customer.trim() !== (identity.customer_name ?? '')) setIdentity(await saveIdentity(identity.name, customer.trim()))
       if (Object.keys(rest).length) setBrief(await saveBrief(briefPatchFromDraft(model.state.project, rest, !!brief?.customer_budget_currency)))
-      setBriefDraft({}); setBriefState('idle'); showToast('Відомості збережено')
+      setBriefDraft({}); setBriefState('idle'); void 0
     } catch (error) {
       const code = error instanceof Error ? error.message : 'error'
       setBriefState(code === 'invalid' ? 'invalid' : code === 'conflict' ? 'conflict' : 'error')
@@ -136,6 +136,20 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
     return () => window.removeEventListener('beforeunload', guard)
   }, [dirty])
 
+  /* UX-01 autosave: ~800 ms after the last edit; a conflict or error stops it until the owner acts. */
+  const [savedAt, setSavedAt] = useState<Date | null>(null)
+  const saveRef = useRef<() => Promise<boolean>>(async () => true)
+  useEffect(() => { saveRef.current = save })
+  useEffect(() => {
+    if (!dirty || status === 'saving' || status === 'conflict' || status === 'error') return
+    const timer = window.setTimeout(() => { void saveRef.current() }, 800)
+    return () => window.clearTimeout(timer)
+  }, [doc, dirty, status])
+  useEffect(() => {
+    if (Object.keys(briefDraft).length === 0 || briefState === 'saving' || briefState === 'conflict' || briefState === 'invalid') return
+    const timer = window.setTimeout(() => { void saveBriefDraft() }, 1000)
+    return () => window.clearTimeout(timer)
+  }, [briefDraft, briefState, saveBriefDraft])
   function edit(fn: (current: WorkingEstimate) => WorkingEstimate) { setDoc(current => fn(current)); if (status === 'error') setStatus('ready') }
   async function save(): Promise<boolean> {
     if (saving.current || status === 'conflict' || status === 'loading' || status === 'loadError') return false
@@ -144,7 +158,7 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
     const snapshot = doc
     try {
       const next = await saveWorkingEstimate(client, tenantId, project.id, revision, snapshot)
-      setRevision(next); setSaved(snapshot); setStatus('ready'); showToast('Збережено')
+      setRevision(next); setSaved(snapshot); setStatus('ready'); setSavedAt(new Date())
       return true
     } catch (error) {
       setStatus(error && typeof error === 'object' && 'code' in error && error.code === '40001' ? 'conflict' : 'error')
@@ -231,7 +245,7 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
   const ui = { closedGroups, setClosedGroups, closedCosts, setClosedCosts, go }
   return <div className="object-screen" ref={root}>
     <div className="wrap">
-      <Header S={S} R={R} dirty={dirty} status={status} menu={menu} menuRef={menuRef} canDelete={canDelete} onBack={onBack} onSave={() => void save()} onMenu={() => setMenu(value => !value)} onAskDelete={() => { setMenu(false); setDelText(''); setDelError(false); setDialog('delete') }} go={go} onRename={name => void rename(name)} />
+      <Header S={S} R={R} dirty={dirty} status={status} savedAt={savedAt} menu={menu} menuRef={menuRef} canDelete={canDelete} onBack={onBack} onSave={() => void save()} onMenu={() => setMenu(value => !value)} onAskDelete={() => { setMenu(false); setDelText(''); setDelError(false); setDialog('delete') }} go={go} onRename={name => void rename(name)} />
       <div className="nextwrap"><NextBar S={S} R={R} go={go} takePrice={takePrice} approve={() => void lifecycle('approve', 'Позначено: замовник погодив')} /></div>
       <div className="grid"><div className="col">
         <BriefCard S={S} open={briefOpen} onToggle={() => setBriefOpen(value => !value)} error={briefError} budgetCurrency={model.budgetCurrency} draft={briefDraft} onEdit={editBrief} onSave={() => void saveBriefDraft()} onDiscard={() => { setBriefDraft({}); setBriefState('idle') }} state={briefState} />
@@ -260,15 +274,14 @@ function TitleInput({ value, onRename }: { value: string; onRename: (name: strin
   const commit = () => { const clean = text.trim(); if (!clean) { setText(value); return } if (clean !== value) onRename(clean) }
   return <input id="f-name" className="title-input" value={text} aria-label="Назва об'єкта" autoComplete="off" maxLength={200} onChange={event => setText(event.target.value)} onBlur={commit} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); if (event.key === 'Escape') { setText(value); event.currentTarget.blur() } }} />
 }
-function Header({ S, R, dirty, status, menu, menuRef, canDelete, onBack, onSave, onMenu, onAskDelete, go, onRename }: { S: ObjectState; R: Readiness; dirty: boolean; status: string; menu: boolean; menuRef: React.RefObject<HTMLDivElement | null>; canDelete: boolean; onBack: () => void; onSave: () => void; onMenu: () => void; onAskDelete: () => void; go: (id: string) => void; onRename: (name: string) => void }) {
+function Header({ S, R, dirty, status, savedAt, menu, menuRef, canDelete, onBack, onSave, onMenu, onAskDelete, go, onRename }: { S: ObjectState; R: Readiness; dirty: boolean; status: string; savedAt: Date | null; menu: boolean; menuRef: React.RefObject<HTMLDivElement | null>; canDelete: boolean; onBack: () => void; onSave: () => void; onMenu: () => void; onAskDelete: () => void; go: (id: string) => void; onRename: (name: string) => void }) {
   const vs = S.version.status
   return <header className="top" data-component="ObjectHeader">
     <div className="top-row">
       <button className="back" type="button" onClick={onBack}>← Об'єкти</button>
       <div className="title-wrap"><TitleInput key={S.project.name} value={S.project.name} onRename={onRename} /></div>
       <span className={'pill ' + (vs === 'draft' ? 'muted' : vs === 'rejected' ? 'bad' : 'info')}>Кошторис v{S.version.n} · {({ draft: 'чернетка', sent: 'надіслано', approved: 'погоджено', rejected: 'відхилено' })[vs]}</span>
-      {status === 'error' ? <span className="pill bad">Не збережено</span> : status === 'conflict' ? <span className="pill bad">Конфлікт збереження</span> : dirty ? <span className="pill warn">Незбережені зміни</span> : <span className="pill">Збережено</span>}
-      <button className="btn primary sm" type="button" disabled={!dirty || status === 'saving' || status === 'conflict'} onClick={onSave}>{status === 'saving' ? 'Збереження…' : 'Зберегти'}</button>
+      {status === 'error' ? <button className="pill bad" type="button" onClick={onSave}>Не збережено · повторити</button> : status === 'conflict' ? <span className="pill bad" role="alert">Змінено в іншому вікні · оновіть сторінку</span> : status === 'saving' || dirty ? <span className="pill warn" role="status">Зберігаю…</span> : <span className="pill" role="status">Збережено{savedAt ? ' · ' + savedAt.toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' }) : ''}</span>}
       <div className="menu" ref={menuRef}><button className="icon" type="button" aria-haspopup="menu" aria-expanded={menu} aria-label="Інші дії" onClick={onMenu}>⋯</button>
         {menu && <div className="pop" role="menu"><button role="menuitem" className="danger" type="button" disabled={!canDelete} title={canDelete ? undefined : 'Видалити можна лише чернетку своєї компанії.'} onClick={onAskDelete}>Видалити об'єкт…</button></div>}</div>
     </div>
@@ -298,7 +311,7 @@ function ChecksPanel({ R, S, lang, open, onToggle, go, openDrawer }: { R: Readin
       {R.stages.slice(0, 3).map(st => <Fragment key={st.id}><div className="sg">Етап {st.id} · {st.name}</div>{(st.id === 1 ? [1, 2, 4, 5] : st.checks).map(n => {
         const h = HELP[n][lang], noted = notes.some(x => x.n === n)
         return <div className="ck" key={n}><button type="button" onClick={() => go(CHECK_TARGETS[n])}><span className={'dot' + (R.c[n].ok ? ' ok' : '')}>{R.c[n].ok ? '✓' : ''}</span><span><b>{n}. {CHECK_NAMES[n]}</b><small>{R.c[n].detail}</small></span></button>
-          <button className="ai-btn" type="button" aria-label={(cz ? 'Nápověda asistenta: ' : 'Підказка помічника: ') + h.t + (noted ? (cz ? '. Je poznámka' : '. Є зауваження') : '')} aria-describedby={'tip-' + n} onClick={() => openDrawer(n)}><img src={checkIcon} alt="" width={30} height={30} />{noted && <span className="bell sm"><i>🔔</i></span>}</button>
+          <button className="ai-btn" type="button" aria-label={(cz ? 'Nápověda asistenta: ' : 'Підказка помічника: ') + h.t + (noted ? (cz ? '. Je poznámka' : '. Є зауваження') : '')} aria-describedby={'tip-' + n} onClick={() => openDrawer(n)}>?{noted && <span className="dot-note" aria-hidden="true" />}</button>
           <span className="tip" role="tooltip" id={'tip-' + n}>{h.tip}</span></div>
       })}</Fragment>)}
       <div className="msg" style={{ marginTop: 10 }}>Один помічник, сім контекстів: кожна іконка відкриває ту саму допомогу.</div></div></div></aside>
@@ -331,9 +344,9 @@ function BriefCard({ S, open, onToggle, error, budgetCurrency, draft, onEdit, on
       {v('phone').trim() && !validPhone(v('phone')) && <div className="msg bad">Телефон: лише цифри, пробіли, дужки, дефіс і «+».</div>}
       {v('email').trim() && !validEmail(v('email')) && <div className="msg bad">Email має вигляд name@example.cz.</div>}
       <div className="btns" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 10 }}>
-        <button className="btn primary sm" type="button" disabled={!dirty || busy} onClick={onSave}>{busy ? 'Збереження…' : 'Зберегти відомості'}</button>
-        {dirty && !busy && <button className="btn sm" type="button" onClick={onDiscard}>Скасувати зміни</button>}
-        {dirty && !busy && state === 'idle' && <span className="msg warn" role="status">Є незбережені зміни відомостей</span>}
+        {(busy || (dirty && state === 'idle')) && <span className="msg" role="status">Зберігаю…</span>}
+        {state === 'error' && <button className="btn sm" type="button" onClick={onSave}>Повторити збереження</button>}
+        {dirty && (state === 'invalid' || state === 'conflict') && <button className="btn sm" type="button" onClick={onDiscard}>Скасувати зміни</button>}
       </div>
       {state !== 'idle' && state !== 'saving' && <div className="msg bad" role="alert">{BRIEF_MSG[state]}</div>}
       {error && <div className="msg bad" role="alert">Не вдалося завантажити відомості. Оновіть сторінку.</div>}
@@ -396,6 +409,8 @@ function EstimateRow({ g, r, edit, onDelete, catalog, onAddToLibrary }: { g: Gro
 function MaterialLine({ r, edit, purchase }: { r: Row; edit: Edit; purchase: string }) {
   const a = rowAmount(r); if (a.kind === 'blank' || a.kind === 'incomplete') return null
   const m = matOf(r), amt = num(m.amount)
+  /* Per-work materials were cancelled (11 Dec): the line shows only for rows that already hold a material sum. */
+  if (!(amt > 0) || m.none) return null
   let st: string, cls = ''
   if (m.none) { st = 'без матеріалів'; cls = 'ok' }
   else if (amt > 0 && m.payer === 'we') { st = 'у витратах підрядника'; cls = 'ok' }
