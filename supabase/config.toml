@@ -428,5 +428,9 @@ enabled = true
 [functions.telegram-bot]
 verify_jwt = false
 
+[functions.billing]
+# Checkout and portal check the user token themselves; the Stripe webhook is verified by its signature.
+verify_jwt = false
+
 [functions.import-google-sheet]
 verify_jwt = true

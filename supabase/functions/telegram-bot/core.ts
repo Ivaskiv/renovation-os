@@ -42,6 +42,7 @@ export function formatEvent(kind: string, p: Record<string, unknown>): string | 
     case 'invoice.paid': return `💰 ${name(p)}: оплачено рахунок ${p.number} — ${kc(p.amount_cents)}.`
     case 'invoice.unpaid': return `↩️ ${name(p)}: рахунок ${p.number} знову очікує оплату.`
     case 'invoice.cancel': return `🚫 ${name(p)}: рахунок ${p.number} скасовано.`
+    case 'billing.subscription': return p.status === 'past_due' || p.status === 'unpaid' ? `💳 Оплата тарифу ${p.plan ?? ''} не пройшла. Перевірте картку в «Тарифи → Керувати оплатою».` : p.status === 'canceled' ? `💳 Тариф ${p.plan ?? ''} скасовано.` : p.status === 'active' ? `💳 Тариф ${p.plan}: оплачено${p.period_end ? ', діє до ' + dm(String(p.period_end).slice(0, 10)) : ''}.` : null
     default: return null
   }
 }

@@ -212,3 +212,8 @@
 /* Shared assistant drawer, retaining the existing dialog and analysis flow. */
 .ai-panel{inset:0 0 0 auto;width:min(380px,100vw);max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0;overflow:auto;padding:calc(18px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom))}
 @media(max-width:680px){.ai-panel{inset:0 0 0 auto;max-height:100dvh}}
+
+/* BILLING-01 */
+.billing-panel { margin-top: 12px; display: grid; gap: 8px; }
+.billing-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.billing-tests { margin: 0; padding-left: 18px; font-size: 14px; }
