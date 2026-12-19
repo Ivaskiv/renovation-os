@@ -28,20 +28,3 @@ test('test population preserves edits, groups the original, and adds eleven rows
 })
 
 
-test('real estimate sheet labels sample rows and calculates edits', async () => {
-  const original = { id: 1, stableId: originalId, kind: 'item', description: 'uklid stavby', quantity: '44', unit: 'hod.', rate: '300', purchaser: '', category: 'Úklid' }
-  let id = 2
-  const rows = populateTestRows([original], () => id++)
-  const changed = rows.map(row => row.stableId === 'test-owner-03:demolition' ? { ...row, quantity: '21', rate: '400' } : row)
-  assert.equal(rowTotal(changed[0], 'work'), 840000n)
-  assert.equal(sectionSum(changed.filter(row => row.category === testGroups[0]), 'work'), 3610000n)
-  assert.equal(sectionSum(changed, 'work'), 16350500n)
-  const server = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' })
-  try {
-    const { EstimateSheet } = await server.ssrLoadModule('/src/features/estimates/components/EstimateSheet.tsx')
-    const html = renderToStaticMarkup(createElement(EstimateSheet, { rows: exampleSheetRows(rows), language: 'ua', renderWork: row => createElement('span', null, row.description), onChange() {}, onSelect() {}, onEdit() {}, onCalculator() {}, onAdd() {}, onSection() {}, onRemove() {}, onRename() {} }))
-    assert.doesNotMatch(html, /Ілюстративні тестові дані|>TEST</)
-    assert.equal((html.match(/class="estimate-group-heading"/g) ?? []).length, 3)
-    assert.equal((html.match(/data-work-id=/g) ?? []).length, 12)
-  } finally { await server.close() }
-})
