@@ -234,6 +234,7 @@ export function Calculator({ onEstimateAnalysis, stickySaveTarget, registerLeave
   }
   const [reload, setReload] = useState(0)
   const [revision, setRevision] = useState(0)
+  const [estimateVersion, setEstimateVersion] = useState<number | null>(null)
   const [document, setDocument] = useState<WorkingEstimate>(() => emptyEstimate())
   const [status, setStatus] = useState<'loading' | 'loadError' | 'dirty' | 'saving' | 'saved' | 'error' | 'conflict'>('loading')
   const [saveToast, setSaveToast] = useState(false)
@@ -271,7 +272,7 @@ export function Calculator({ onEstimateAnalysis, stickySaveTarget, registerLeave
     const current = ++tracker.current
     readWorkingEstimate(client, tenantId, projectId).then(result => {
       if (generation.current !== current) return
-      setDocument(result.document); setMaterialsReview(typeof result.document.materialsReview === 'string' ? result.document.materialsReview : ''); setCostReviews(result.document.costReviews && typeof result.document.costReviews === 'object' && !Array.isArray(result.document.costReviews) ? Object.fromEntries(Object.entries(result.document.costReviews).filter((entry): entry is [string, string] => typeof entry[1] === 'string')) : {}); setTaxMode(result.document.taxMode ?? null); setTaxSelectorOpen(!!result.document.taxMode); setForecastInputs(result.document.costForecast && typeof result.document.costForecast === 'object' && !Array.isArray(result.document.costForecast) ? Object.fromEntries(Object.entries(result.document.costForecast).filter((entry): entry is [string, string] => typeof entry[1] === 'string')) : {}); setRows(result.document.rows); setContractPrice(result.document.contractPrice); setPriceUndo(null); setRevision(result.revision)
+      setDocument(result.document); setMaterialsReview(typeof result.document.materialsReview === 'string' ? result.document.materialsReview : ''); setCostReviews(result.document.costReviews && typeof result.document.costReviews === 'object' && !Array.isArray(result.document.costReviews) ? Object.fromEntries(Object.entries(result.document.costReviews).filter((entry): entry is [string, string] => typeof entry[1] === 'string')) : {}); setTaxMode(result.document.taxMode ?? null); setTaxSelectorOpen(!!result.document.taxMode); setForecastInputs(result.document.costForecast && typeof result.document.costForecast === 'object' && !Array.isArray(result.document.costForecast) ? Object.fromEntries(Object.entries(result.document.costForecast).filter((entry): entry is [string, string] => typeof entry[1] === 'string')) : {}); setRows(result.document.rows); setContractPrice(result.document.contractPrice); setPriceUndo(null); setRevision(result.revision); setEstimateVersion(result.estimateVersion)
       nextId.current = Math.max(-1, ...costSections.flatMap(section => result.document.rows[section].map(row => row.id))) + 1
       newWorkIds.current.clear(); editVersion.current = 0; setStatus(result.revision ? 'saved' : 'dirty')
     }).catch(() => { if (generation.current === current) setStatus('loadError') })
@@ -280,13 +281,13 @@ export function Calculator({ onEstimateAnalysis, stickySaveTarget, registerLeave
   function markDirty() { setSaveToast(false); editVersion.current++; setStatus(previous => previous === 'conflict' ? previous : saving.current ? 'saving' : 'dirty') }
   async function save() {
     if (status === 'saved' && !saving.current) return true
-    if (saving.current || status === 'conflict') return false
+    if (saving.current || status === 'conflict' || estimateVersion === null) return false
     saving.current = true
     const current = generation.current, edits = editVersion.current
     const snapshot = { ...document, contractPrice, rows, costForecast: forecastInputs, materialsReview, costReviews, taxMode }
     setStatus('saving')
     try {
-      const updated = await saveWorkingEstimate(client, tenantId, projectId, revision, snapshot)
+      const updated = await saveWorkingEstimate(client, tenantId, projectId, revision, snapshot, estimateVersion)
       if (generation.current !== current) return false
       snapshot.rows.work.forEach(row => newWorkIds.current.delete(row.id)); setRevision(updated); setDocument(snapshot); setStatus(editVersion.current === edits ? 'saved' : 'dirty'); setSaveToast(true)
       return editVersion.current === edits

@@ -45,7 +45,7 @@ try {
       { number: 3, type: 'ITEM', description: 'Second', quantity: '2', unit: 'm', price: '50', total: '100' },
     ] }, rows: [{ sheet: 'Sheet', row_number: 2, values: ['', 'First'] }, { sheet: 'Sheet', row_number: 3, values: ['', 'Second'] }] }
     const original = structuredClone(payload); let saved = null
-    const client = { from: table => ({ select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: table === 'project_source_imports' ? { sheet_name: 'Sheet', source_payload: payload } : saved, error: null }) }) }) }) }), rpc: async (_name, args) => { saved = { revision: 1, document: JSON.parse(JSON.stringify(args.p_document)) }; return { data: [{ revision: 1 }], error: null } } }
+    const client = { from: table => ({ select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: table === 'projects' ? { estimate_version: 1 } : table === 'project_source_imports' ? { sheet_name: 'Sheet', source_payload: payload } : saved, error: null }) }) }) }) }), rpc: async (_name, args) => { saved = { revision: 1, document: JSON.parse(JSON.stringify(args.p_document)) }; return { data: [{ revision: 1 }], error: null } } }
     const loaded = await readWorkingEstimate(client, 'tenant', 'project')
     let rows = updateRowCost(loaded.document.rows.work, 0, 'materials', '10.25')
     rows = updateRowCost(rows, 1, 'labor', '20')
@@ -54,7 +54,7 @@ try {
     for (const key of ['delivery', 'labor', 'other']) rows = updateRowCost(rows, 0, key, '0')
     assert.equal(linkedRowCost(rows[0]), null)
     assert.equal(linkedRowCost({ ...rows[0], materialPayer: 'contractor' }), 1025n)
-    await saveWorkingEstimate(client, 'tenant', 'project', loaded.revision, { ...loaded.document, rows: { ...loaded.document.rows, work: rows } })
+    await saveWorkingEstimate(client, 'tenant', 'project', loaded.revision, { ...loaded.document, rows: { ...loaded.document.rows, work: rows } }, loaded.estimateVersion)
     const reopened = await readWorkingEstimate(client, 'tenant', 'project')
     assert.deepEqual(reopened.document.rows.work.map(row => row.costs), [{ materials: '10.25', delivery: '0', labor: '0', other: '0' }, { labor: '20' }])
     assert.deepEqual(reopened.document.rows.work.map(row => row.source.row), [2, 3]); assert.deepEqual(payload, original)
@@ -159,7 +159,7 @@ try {
     const original = structuredClone(baseline), sourceSnapshot = structuredClone(source)
     let saved = { revision: 3, document: structuredClone(baseline) }, calls = 0
     const client = {
-      from: table => ({ select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: table === 'project_source_imports' ? { sheet_name: 'Original', source_payload: structuredClone(source) } : structuredClone(saved), error: null }) }) }) }) }),
+      from: table => ({ select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: table === 'projects' ? { estimate_version: 1 } : table === 'project_source_imports' ? { sheet_name: 'Original', source_payload: structuredClone(source) } : structuredClone(saved), error: null }) }) }) }) }),
       rpc: async (name, args) => {
         assert.equal(name, 'save_project_working_estimate'); calls++
         assert.equal(args.p_tenant_id, 'tenant'); assert.equal(args.p_project_id, 'project')
@@ -177,7 +177,7 @@ try {
     assert.deepEqual(opened.document, openedSnapshot)
     assert.deepEqual(editedRows[1], opened.document.rows.work[1])
     assert.equal(materialsTotal(detail), 650n); assert.equal(editedRows[0].costs.materials, '6.50')
-    assert.equal(await saveWorkingEstimate(client, 'tenant', 'project', opened.revision, draft), 4)
+    assert.equal(await saveWorkingEstimate(client, 'tenant', 'project', opened.revision, draft, opened.estimateVersion), 4)
     assert.equal(saved.revision, 4)
     assert.deepEqual(saved.document.rows.work[0].materialDetail, { ...detail, manual: '9.00' })
     const reopened = await readWorkingEstimate(client, 'tenant', 'project')
@@ -189,7 +189,7 @@ try {
     assert.match(html, /Material &lt;untrusted&gt;/); assert.doesNotMatch(html, /Material <untrusted>/)
     assert.match(html, /value="3.25"/); assert.match(html, /value="9.00"/); assert.match(html, /6,50/)
     const beforeConflict = structuredClone(saved)
-    await assert.rejects(saveWorkingEstimate(client, 'tenant', 'project', 3, opened.document), error => error.code === '40001')
+    await assert.rejects(saveWorkingEstimate(client, 'tenant', 'project', 3, opened.document, opened.estimateVersion), error => error.code === '40001')
     assert.deepEqual(saved, beforeConflict); assert.equal(calls, 2)
     assert.deepEqual(source, sourceSnapshot); assert.deepEqual(reopened.document.source, sourceSnapshot); assert.deepEqual(baseline, original)
   })
@@ -242,7 +242,7 @@ try {
   test('loading legacy saved data does not write and explicit save retains new fields', async () => {
     const legacy = { version: 1, source: { untouched: 'source' }, contractPrice: '', rows: { work: [{ id: 7, description: 'work', quantity: '1', unit: 'm', rate: '2', purchaser: '' }], labor: [], materials: [], transport: [], other: [] } }
     const original = structuredClone(legacy); let saved = { revision: 3, document: legacy }, writes = 0
-    const client = { from: table => ({ select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: table === 'project_source_imports' ? null : saved, error: null }) }) }) }) }), rpc: async (name, args) => {
+    const client = { from: table => ({ select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: table === 'projects' ? { estimate_version: 1 } : table === 'project_source_imports' ? null : saved, error: null }) }) }) }) }), rpc: async (name, args) => {
       assert.equal(name, 'save_project_working_estimate'); assert.equal(args.p_expected_revision, 3); writes++
       saved = { revision: 4, document: structuredClone(args.p_document) }; return { data: [{ revision: 4 }], error: null }
     } }
@@ -251,7 +251,7 @@ try {
     loaded.document.customColumns = [{ id: 'extra', name: 'Extra' }]
     loaded.document.rows.work[0].costs = { materials: '10' }
     loaded.document.rows.work[0].customValues = { extra: '5' }
-    assert.equal(await saveWorkingEstimate(client, 'tenant', 'project', loaded.revision, loaded.document), 4)
+    assert.equal(await saveWorkingEstimate(client, 'tenant', 'project', loaded.revision, loaded.document, loaded.estimateVersion), 4)
     const reopened = await readWorkingEstimate(client, 'tenant', 'project')
     assert.equal(writes, 1); assert.equal(reopened.document.rows.work[0].costs.materials, '10')
     assert.equal(reopened.document.rows.work[0].customValues.extra, '5'); assert.deepEqual(reopened.document.source, original.source)
