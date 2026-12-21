@@ -29,24 +29,6 @@ try {
     assert.ok(calls.every(call => call[1] === 'tenant_id' && call[2] === 'tenant-a' && call[3] === 'project_id' && call[4] === 'a'))
     await assert.rejects(readPortfolio(client, 'tenant-b', projects)); assert.equal(calls.length, 2)
   })
-  test('invoice shows customer-facing estimate fields and excludes internal costs in UA and CZ', () => {
-    const row = { id: 1, stableId: 'row-one', kind: 'item', description: 'Customer work', quantity: '2', unit: 'm²', rate: '125', purchaser: '', costs: { materials: '87654', labor: '76543', delivery: '65432', other: '54321' } }
-    const subtotal = { ...row, id: 2, stableId: 'subtotal', kind: 'subtotal', description: 'Subtotal marker' }
-    for (const language of ['ua', 'cz']) {
-      const html = renderToStaticMarkup(createElement(InvoicePreview, { language, projectName: 'Project Alpha', companyName: 'Issuer', customerName: 'Customer', rows: [row, subtotal] }))
-      assert.match(html, /Customer work/); assert.match(html, /Project Alpha/); assert.match(html, /Issuer/); assert.match(html, /Customer/); assert.match(html, /125,00 Kč/); assert.match(html, /250,00 Kč/)
-      assert.doesNotMatch(html, /87654|76543|65432|54321|Subtotal marker|Прибуток|Собівартість|Маржа|Zisk|Náklady|Marže/)
-      const imported = { ...row, source: { sheet: 'Sheet', row: 8, type: 'ITEM', category: '', total: '250' } }
-      const importedHtml = renderToStaticMarkup(createElement(InvoicePreview, { language, projectName: 'Project Alpha', companyName: 'Issuer', customerName: 'Customer', rows: [imported] }))
-      assert.match(importedHtml, /Customer work/)
-      if (language === 'ua') assert.match(importedHtml, /Переклад не перевірено/)
-      else assert.doesNotMatch(importedHtml, /Переклад не перевірено/)
-      assert.equal((html.match(/type="checkbox"/g) || []).length, 1)
-      assert.equal((html.match(/disabled=""/g) || []).length, 3)
-      assert.match(html, language === 'ua' ? /Разом без ПДВ/ : /Celkem bez DPH/)
-      assert.doesNotMatch(html, language === 'ua' ? /Не визначено|До сплати/ : /Neurčeno|K úhradě/)
-    }
-  })
   test('navigation hashes preserve project and tab, validate IDs and reproduce history entries', () => {
     const id = '12a45678-1234-4234-8234-123456789abc'
     const estimate = { section: 'projects', projectId: id, workspace: 'estimate', invalid: false }

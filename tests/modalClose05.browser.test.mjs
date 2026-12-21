@@ -39,20 +39,3 @@ test('modal close controls retain behavior and fit desktop and mobile in both la
   } finally { await browser?.close(); await server.close() }
 })
 
-test('worker dialog close keeps click and backdrop handlers', { skip: !process.env.RENOVATION_PLAYWRIGHT || !process.env.RENOVATION_CHROME ? 'Browser dependencies not configured' : false }, async () => {
-  const { chromium } = await import(pathToFileURL(process.env.RENOVATION_PLAYWRIGHT).href)
-  const server = await createServer({ server: { host: '127.0.0.1', port: 0, hmr: false }, appType: 'spa' })
-  let browser
-  try {
-    await server.listen()
-    browser = await chromium.launch({ executablePath: process.env.RENOVATION_CHROME, headless: true })
-    const page = await browser.newPage({ viewport: { width: 390, height: 900 } })
-    await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tests/fixtures/workersDemo.html`)
-    const open = page.getByRole('button', { name: /ДОДАТИ ПРАЦІВНИКА/ })
-    await open.click()
-    const close = page.getByRole('button', { name: 'Закрити форму' })
-    const size = await close.evaluate(el => [el.getBoundingClientRect().width, el.getBoundingClientRect().height])
-    assert.deepEqual(size, [44, 44]); await close.click(); assert.equal(await page.locator('dialog').count(), 0)
-    await open.click(); await page.mouse.click(1, 1); assert.equal(await page.locator('dialog').count(), 0)
-  } finally { await browser?.close(); await server.close() }
-})

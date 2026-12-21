@@ -1,4 +1,7 @@
 export type Language = 'ua' | 'cz'
+import type { analysisFinancialSnapshot } from '../utils/estimate'
+export type EstimateAnalysisRequest = { projectId: string; revision: number; dirty: boolean; rows: { id: string; name: string }[]; financial: ReturnType<typeof analysisFinancialSnapshot>; origin: HTMLButtonElement | null; reviewRows: { id: string; name: string }[]; openNext: (target: string, rowId?: string) => void }
+export type EstimateLeaveGuard = (continueLeaving: () => void) => boolean
 export type WorkspaceView = 'estimate' | 'invoice' | 'overview' | 'schedule' | 'risks'
 export type CostSection = 'work' | 'labor' | 'materials' | 'transport' | 'other'
 export type WorkingRowKind = 'item' | 'section' | 'subtotal' | 'total' | 'note' | 'unresolved'

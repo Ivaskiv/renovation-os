@@ -8,8 +8,8 @@ import readXlsxFile from 'read-excel-file/universal'
 import type { Sheet } from 'read-excel-file/universal'
 import { previewSheet } from '../../xlsxPreview'
 import type { ImportPreview } from '../../xlsxPreview'
-import { Calculator, CalculatorDialogActions, calculatorCopy, expectedProfit, hundredths, linkedCostKeys, money, readWorkingEstimate } from '../estimates'
-import type { EstimateAnalysisRequest, EstimateLeaveGuard, Language, RowCosts, WorkingEstimate, WorkspaceView } from '../estimates'
+import { CalculatorDialogActions, expectedProfit, hundredths, linkedCostKeys, money, readWorkingEstimate } from '../estimates'
+import type { EstimateAnalysisRequest, EstimateLeaveGuard, Language, RowCosts, WorkingEstimate } from '../estimates'
 import type { NavigationState } from '../../app/navigation'
 import { verifiedUserId } from '../auth/verifiedUserId'
 import { ObjectScreen } from '../objectScreen/ObjectScreen'
@@ -445,24 +445,8 @@ function portfolioFigures(document: WorkingEstimate): PortfolioFigures {
   const cost = linkedCostKeys.every(key => amounts[key] !== null) ? linkedCostKeys.reduce((sum, key) => sum + (amounts[key] ?? 0n), 0n) : null
   return { price, materials: amounts.materials, delivery: amounts.delivery, labor: amounts.labor, other: amounts.other, cost, profit: expectedProfit(price, cost) }
 }
-function ProjectHeader({ project, brief, archived, language, view, calculatorOpen, onBack, onToggle, onDelete, onPreparationTarget, onReadinessTarget, onStickySaveTarget }: { onStickySaveTarget: (node: HTMLDivElement | null) => void; onReadinessTarget: (node: HTMLDivElement | null) => void; onPreparationTarget: (node: HTMLDivElement | null) => void; brief?: ProjectBriefSummary | null; project: Project; archived: boolean; language: Language; view: WorkspaceView; calculatorOpen: boolean; onBack: () => void; onToggle: () => void; onDelete: () => void }) {
-  const ua = language === 'ua'
-  const copy = ua
-    ? { projects: 'Об’єкти', working: "Активні об'єкти", completed: 'Завершені', archive: 'Архів', draft: 'ПІДГОТОВКА', active: 'Активний', done: 'Завершено', unknown: 'Недоступно', missing: 'Не вказано', fields: ['Клієнт', 'Адреса', 'Здача', 'Прораб'], views: { estimate: 'Кошторис', invoice: 'Фактура клієнту', overview: 'Зведення', schedule: 'Графік', risks: 'Гроші та ризики' }, delete: 'ВИДАЛИТИ STAVBU' }
-    : { projects: 'Stavby', working: 'Aktivní stavby', completed: 'Dokončené', archive: 'Archiv', draft: 'PŘÍPRAVA', active: 'Aktivní', done: 'Dokončeno', unknown: 'Nedostupné', missing: 'Neuvedeno', fields: ['Klient', 'Adresa', 'Termín dokončení', 'Stavbyvedoucí'], views: { estimate: 'Rozpočet', invoice: 'Faktura zákazníkovi', overview: 'Přehled', schedule: 'Harmonogram', risks: 'Peníze a rizika' }, delete: 'SMAZAT STAVBU' }
-  const status = project.state === 'DRAFT' ? copy.draft : project.state === 'ACTIVE' ? copy.active : project.state === 'COMPLETED' ? copy.done : copy.unknown
-  return <><div className="workspace-sticky-bar"><strong className="workspace-sticky-title" title={project.name}>{project.name}</strong><span className="workspace-sticky-step" title={copy.views[view]}>{copy.views[view]}</span>{calculatorOpen && <div className="workspace-sticky-save" ref={onStickySaveTarget} />}</div><header className="fanda-project-header">
-    <div className="fanda-project-identity">
-      <nav className="fanda-breadcrumb" aria-label={ua ? 'Навігація сторінкою' : 'Drobečková navigace'}><button type="button" onClick={onBack}>{copy.projects}</button><span aria-hidden="true">/</span><span>{archived ? copy.archive : project.state === 'COMPLETED' ? copy.completed : copy.working}</span><span aria-hidden="true">/</span><span aria-current="page">{copy.views[view]}</span></nav>
-      <h1>{project.name}</h1>
-      <div className="fanda-project-meta">{project.state !== 'DRAFT' && <span className="fanda-project-status">{status}</span>}{[[copy.fields[0], project.customer_name], [copy.fields[1], brief?.address], [copy.fields[2], brief?.end]].filter(([, value]) => value?.trim()).map(([label, value]) => <span className="fanda-project-field" key={label}>{label}: <strong>{value}</strong></span>)}</div>
-    </div>
-    <div className="fanda-project-actions"><button type="button" className="details-button" aria-expanded={calculatorOpen} onClick={onToggle}>{calculatorOpen ? calculatorCopy[language].close : calculatorCopy[language].open}</button>{project.state === 'DRAFT' && <button type="button" className="delete-project-button" onClick={onDelete}>{copy.delete}</button>}</div>
-    {calculatorOpen && <div className="project-preparation-slot" ref={onPreparationTarget} />}
-  </header>{calculatorOpen && <div className="project-preparation-slot" ref={onReadinessTarget} />}</>
-}
 
-export function ProjectsPanel({ client, tenantId, userId, companyName, language, openForm, closeForm, route, onRoute, onDeleted, externalAction, clearExternalAction, onStepHelp, onSelectedProject, onEstimateGuard, onEstimateAnalysis }: { onEstimateAnalysis?: (request: EstimateAnalysisRequest) => void; onEstimateGuard?: (guard: EstimateLeaveGuard | null) => void; onSelectedProject?: (id: string | null) => void; onStepHelp?: (title: string, description: string, origin: HTMLButtonElement, context: { projectId: string; checkId: number; status: 'done' | 'current' | 'pending' }) => void; client: ReturnType<typeof createClient>; tenantId: string; userId: string; companyName: string; language: Language; openForm: boolean; closeForm: () => void; route: NavigationState; onRoute: (route: NavigationState) => boolean; onDeleted: (projectId: string) => void; externalAction?: { project: Project; action: 'delete' | 'archive' } | null; clearExternalAction?: () => void }) {
+export function ProjectsPanel({ client, tenantId, userId, language, openForm, closeForm, route, onRoute, onDeleted, externalAction, clearExternalAction, onSelectedProject, onEstimateGuard }: { onEstimateAnalysis?: (request: EstimateAnalysisRequest) => void; onEstimateGuard?: (guard: EstimateLeaveGuard | null) => void; onSelectedProject?: (id: string | null) => void; onStepHelp?: (title: string, description: string, origin: HTMLButtonElement, context: { projectId: string; checkId: number; status: 'done' | 'current' | 'pending' }) => void; client: ReturnType<typeof createClient>; tenantId: string; userId: string; companyName: string; language: Language; openForm: boolean; closeForm: () => void; route: NavigationState; onRoute: (route: NavigationState) => boolean; onDeleted: (projectId: string) => void; externalAction?: { project: Project; action: 'delete' | 'archive' } | null; clearExternalAction?: () => void }) {
   const c = language === 'ua'
     ? { name: 'Назва об’єкта', customer: 'Клієнт (необов’язково)', create: 'СТВОРИТИ ОБ’ЄКТ', cancel: 'СКАСУВАТИ', loading: 'Завантаження…', empty: 'Об’єктів ще немає.', error: 'Не вдалося завантажити об’єкти. Перевірте з’єднання та спробуйте ще раз.', retry: 'ОНОВИТИ СПИСОК', uncertain: 'Не вдалося підтвердити створення. Оновіть список і перевірте, чи об’єкт уже збережено, перш ніж повторити.', success: 'Об’єкт збережено.', detail: 'ВІДКРИТИ', back: 'ДО СПИСКУ', missing: 'Не вказано', detailError: 'Не вдалося відкрити об’єкт. Спробуйте ще раз.' }
     : { name: 'Název stavby', customer: 'Zákazník (nepovinné)', create: 'VYTVOŘIT STAVBU', cancel: 'ZRUŠIT', loading: 'Načítání…', empty: 'Zatím nemáte žádné stavby.', error: 'Stavby se nepodařilo načíst. Zkontrolujte připojení a zkuste to znovu.', retry: 'OBNOVIT SEZNAM', uncertain: 'Vytvoření se nepodařilo potvrdit. Obnovte seznam a před opakováním ověřte, zda už je stavba uložená.', success: 'Stavba byla uložena.', detail: 'OTEVŘÍT', back: 'ZPĚT NA SEZNAM', missing: 'Neuvedeno', detailError: 'Stavbu se nepodařilo otevřít. Zkuste to znovu.' }
@@ -479,20 +463,12 @@ export function ProjectsPanel({ client, tenantId, userId, companyName, language,
   useEffect(() => { onSelectedProject?.(!route.invalid && selected?.id === route.projectId ? selected.id : null) }, [onSelectedProject, route.invalid, route.projectId, selected?.id])
   const [detailError, setDetailError] = useState(false)
   const [method, setMethod] = useState<CreationMethod | null>(null)
-  const [calculatorOpen, setCalculatorOpen] = useState(true)
   const estimateGuard = useRef<EstimateLeaveGuard | null>(null)
   const registerEstimateGuard = useCallback((guard: EstimateLeaveGuard | null) => { estimateGuard.current = guard; onEstimateGuard?.(guard) }, [onEstimateGuard])
-  function guardEstimateExit(next: () => void) { if (estimateGuard.current) return estimateGuard.current(next); next(); return true }
-  const [preparationTarget, setPreparationTarget] = useState<HTMLDivElement | null>(null)
-  const [readinessTarget, setReadinessTarget] = useState<HTMLDivElement | null>(null)
-  const [checksTarget, setChecksTarget] = useState<HTMLElement | null>(null)
-  const [stickySaveTarget, setStickySaveTarget] = useState<HTMLDivElement | null>(null)
-  const [briefBudget, setBriefBudget] = useState<ProjectBriefSummary | null>(null)
   const [projectTab, setProjectTab] = useState<'working' | 'completed' | 'archive'>('working')
   const [lifecycleError, setLifecycleError] = useState<string | null>(null)
   const lifecycleBusy = useRef(false)
   const consumedExternalAction = useRef<typeof externalAction>(null)
-  const workspaceView = route.workspace
   const [deleteTarget, setDeleteTarget] = useState<Project | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [deleted, setDeleted] = useState<{ id: string; name: string } | null>(null)
@@ -525,7 +501,7 @@ export function ProjectsPanel({ client, tenantId, userId, companyName, language,
     const current = generation.current
     try {
       const saved = await createProject(client, tenantId, name, customer)
-      if (generation.current === current) { setProjects(previous => [saved, ...previous]); setStatus('ready'); setName(''); setCustomer(''); setMethod(null); setSuccess(true); closeForm(); if (onRoute({ section: 'projects', projectId: saved.id, workspace: 'estimate', invalid: false })) { setSelected(saved); setCalculatorOpen(true) } }
+      if (generation.current === current) { setProjects(previous => [saved, ...previous]); setStatus('ready'); setName(''); setCustomer(''); setMethod(null); setSuccess(true); closeForm(); if (onRoute({ section: 'projects', projectId: saved.id, workspace: 'estimate', invalid: false })) { setSelected(saved); } }
     } catch { if (generation.current === current) setUncertain(true) }
     finally { submitting.current = false; if (generation.current === current) setBusy(false) }
   }
@@ -538,7 +514,7 @@ export function ProjectsPanel({ client, tenantId, userId, companyName, language,
       const projects = await listProjects(client, tenantId, true)
       const project = await readProject(client, tenantId, result.id)
       if (await verifiedUserId(client) !== userId || generation.current !== current) throw new Error('Session changed')
-      setProjects(projects); setStatus('ready'); setUncertain(false); setDetailError(false); setMethod(null); closeForm(); if (onRoute({ section: 'projects', projectId: project.id, workspace: 'estimate', invalid: false })) { setSelected(project); setCalculatorOpen(true) }
+      setProjects(projects); setStatus('ready'); setUncertain(false); setDetailError(false); setMethod(null); closeForm(); if (onRoute({ section: 'projects', projectId: project.id, workspace: 'estimate', invalid: false })) { setSelected(project); }
     } finally { importing.current = false }
   }
   useEffect(() => {
@@ -547,7 +523,7 @@ export function ProjectsPanel({ client, tenantId, userId, companyName, language,
     let live = true
     setDetailError(false); setBusy(true)
     readProject(client, tenantId, route.projectId).then(result => {
-      if (live) { setSelected(result); setCalculatorOpen(true); setBusy(false) }
+      if (live) { setSelected(result); setBusy(false) }
     }).catch(() => { if (live) { setSelected(null); setDetailError(true); setBusy(false) } })
     return () => { live = false }
   }, [client, tenantId, route.projectId, route.invalid, selected?.id])
@@ -559,7 +535,7 @@ export function ProjectsPanel({ client, tenantId, userId, companyName, language,
       await deleteProject(client, tenantId, userId, target)
       if (generation.current === current) {
         setDeleteTarget(null); setSuccess(false)
-        if (selected?.id === target.id) { setSelected(null); setCalculatorOpen(false) }
+        if (selected?.id === target.id) { setSelected(null); }
         onDeleted(target.id)
         await refresh(current)
         if (generation.current === current) setDeleted({ id: target.id, name: target.name })
@@ -618,7 +594,7 @@ export function ProjectsPanel({ client, tenantId, userId, companyName, language,
     {status === 'error' && <p role="alert">{c.error}</p>}
     {(status === 'error' || uncertain) && <button type="button" className="details-button" disabled={busy} onClick={() => void refresh(++generation.current)}>{c.retry}</button>}
     {(detailError || route.invalid) && <p role="alert">{c.detailError}</p>}
-    {selected && selected.id === route.projectId && !route.invalid && workspaceView === 'estimate' ? <ObjectScreen key={`object:${selected.id}`} client={client} tenantId={tenantId} project={selected} language={language} loadBrief={loadSelectedBrief} saveBrief={patch => saveProjectBriefPatch(client, selected, patch)} saveIdentity={async (name, customer) => { const saved = await saveProjectIdentity(client, selected, name, customer); setProjects(previous => previous.map(item => item.id === selected.id ? { ...item, ...saved } : item)); return saved }} canDelete={selected.state === 'DRAFT' && selected.tenant_id === tenantId} onBack={() => onRoute({ section: 'projects', projectId: null, workspace: 'estimate', invalid: false })} onDelete={() => runProjectDelete(selected, true)} registerLeaveGuard={registerEstimateGuard} /> : selected && selected.id === route.projectId && !route.invalid ? <><ProjectHeader onStickySaveTarget={setStickySaveTarget} onReadinessTarget={setReadinessTarget} onPreparationTarget={setPreparationTarget} project={selected} brief={briefBudget?.projectId === selected.id ? briefBudget : null} archived={!!projects.find(project => project.id === selected.id)?.archived_at} language={language} view={workspaceView} calculatorOpen={calculatorOpen} onBack={() => onRoute({ section: 'projects', projectId: null, workspace: 'estimate', invalid: false })} onToggle={() => { if (calculatorOpen) guardEstimateExit(() => setCalculatorOpen(false)); else setCalculatorOpen(true) }} onDelete={() => guardEstimateExit(() => { setDeleteError(null); setDeleted(null); setDeleteTarget(selected) })} />{calculatorOpen && <div className="project-workspace-layout"><div className="project-workspace-main"><OrderDetails key={`brief:${selected.id}`} project={selected} language={language} client={client} onBudget={setBriefBudget} /><Calculator onEstimateAnalysis={onEstimateAnalysis} stickySaveTarget={stickySaveTarget} registerLeaveGuard={registerEstimateGuard} readinessTarget={readinessTarget} checksTarget={checksTarget} preparationTarget={preparationTarget} onWorkspaceView={view => onRoute({ section: 'projects', projectId: selected.id, workspace: view, invalid: false })} onStepHelp={onStepHelp} key={`estimate:${selected.id}`} language={language} client={client} tenantId={tenantId} projectId={selected.id} projectName={selected.name} customerBudget={briefBudget?.projectId === selected.id ? briefBudget : null} customerName={selected.customer_name} companyName={companyName} workspaceView={workspaceView} />{workspaceView !== 'estimate' && workspaceView !== 'invoice' && workspaceView !== 'overview' && <section className="workspace-unavailable" role="status"><h2>{(language === 'ua' ? { invoice: 'Фактура клієнту', overview: 'Зведення', schedule: 'Графік', risks: 'Гроші та ризики' } : { invoice: 'Faktura zákazníkovi', overview: 'Přehled', schedule: 'Harmonogram', risks: 'Peníze a rizika' })[workspaceView]}</h2><p>{language === 'ua' ? 'Цей розділ поки недоступний.' : 'Tato sekce zatím není dostupná.'}</p></section>}</div><aside className="project-workspace-checks project-preparation-slot" aria-label={language === 'ua' ? 'Перевірки' : 'Kontroly'} ref={setChecksTarget} /></div>}</> : status === 'ready' && (visibleProjects.length === 0 ? <p className="projects-no-results">{c.empty}</p> : <div className="saved-project-list">{visibleProjects.map(project => <ProjectCard key={project.id} project={project} language={language} client={client} tenantId={tenantId} color={projectColors.get(project.id) ?? archivedColors.get(project.id)} busy={busy} onOpen={open} onDelete={project => { setDeleteError(null); setDeleted(null); setDeleteTarget(project) }} onArchive={project => void lifecycle(project, 'archive')}><div className="project-lifecycle-actions">{project.archived_at === undefined ? null : project.archived_at ? <button type="button" disabled={busy || project.archive_revision === undefined} onClick={() => void lifecycle(project, 'restore')}>{language === 'ua' ? 'ВІДНОВИТИ' : 'OBNOVIT'}</button> : null}</div></ProjectCard>)}</div>)}
+    {selected && selected.id === route.projectId && !route.invalid ? <ObjectScreen key={`object:${selected.id}`} client={client} tenantId={tenantId} project={selected} language={language} loadBrief={loadSelectedBrief} saveBrief={patch => saveProjectBriefPatch(client, selected, patch)} saveIdentity={async (name, customer) => { const saved = await saveProjectIdentity(client, selected, name, customer); setProjects(previous => previous.map(item => item.id === selected.id ? { ...item, ...saved } : item)); return saved }} canDelete={selected.state === 'DRAFT' && selected.tenant_id === tenantId} onBack={() => onRoute({ section: 'projects', projectId: null, workspace: 'estimate', invalid: false })} onDelete={() => runProjectDelete(selected, true)} registerLeaveGuard={registerEstimateGuard} /> : status === 'ready' && (visibleProjects.length === 0 ? <p className="projects-no-results">{c.empty}</p> : <div className="saved-project-list">{visibleProjects.map(project => <ProjectCard key={project.id} project={project} language={language} client={client} tenantId={tenantId} color={projectColors.get(project.id) ?? archivedColors.get(project.id)} busy={busy} onOpen={open} onDelete={project => { setDeleteError(null); setDeleted(null); setDeleteTarget(project) }} onArchive={project => void lifecycle(project, 'archive')}><div className="project-lifecycle-actions">{project.archived_at === undefined ? null : project.archived_at ? <button type="button" disabled={busy || project.archive_revision === undefined} onClick={() => void lifecycle(project, 'restore')}>{language === 'ua' ? 'ВІДНОВИТИ' : 'OBNOVIT'}</button> : null}</div></ProjectCard>)}</div>)}
     {deleteTarget && <DeleteProjectDialog project={deleteTarget} language={language} busy={busy} error={deleteError} eligible={deleteTarget.tenant_id === tenantId && deleteTarget.state === 'DRAFT'} onCancel={() => setDeleteTarget(null)} onConfirm={() => void confirmProjectDelete()} />}
   </section>
 }
