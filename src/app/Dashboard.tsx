@@ -11,6 +11,8 @@ import { ProjectsPanel, ProjectCard, listProjects } from '../features/projects/P
 import type { Project } from '../features/projects/ProjectsPanel'
 import { OwnerAccount } from '../features/account/OwnerAccount'
 import { Plans } from '../features/subscriptions/Plans'
+import { BillingPanel } from '../features/subscriptions/BillingPanel'
+import { takeBillingReturn } from '../features/subscriptions/billing'
 import { useDeveloperPlan } from '../features/subscriptions/useDeveloperPlan'
 import type { AccountTab } from '../features/account/OwnerAccount'
 import { navigationHash, parseNavigation } from './navigation'
@@ -159,7 +161,8 @@ export function Dashboard({ onSignOut, identity, client }: { onSignOut: () => vo
   const [projectsMounted, setProjectsMounted] = useState(route.section === 'projects')
   const [active, setActive] = useState<Section>(route.section)
   const [projectsView, setProjectsView] = useState(route.section === 'projects')
-  const [plansView, setPlansView] = useState(false)
+  const [billingReturn] = useState(() => takeBillingReturn())
+  const [plansView, setPlansView] = useState(billingReturn !== null)
   const [accountView, setAccountView] = useState(false)
   const [accountTab, setAccountTab] = useState<AccountTab>('profile')
   const { selectedPlan, selectPlan, approvedUser, activePlan, activationBusy, activationError, activatePlan } = useDeveloperPlan(client, identity.tenantId)
@@ -268,8 +271,8 @@ export function Dashboard({ onSignOut, identity, client }: { onSignOut: () => vo
           <footer><span>RENOVATION OS <b> / </b> {t.footer}</span></footer>
         </div>
         {active === 'shifts' && !projectsView && !plansView && !accountView && <CrewWorkspace key={identity.tenantId} client={client} tenantId={identity.tenantId} language={language} loadProjects={listProjects} onOpenProject={openProject} onDeleteProject={item => projectCardAction(item, 'delete')} onArchiveProject={item => projectCardAction(item, 'archive')} onNewProject={() => { setProjectAction(true); navigate('projects') }} />}
-        {accountView && <div className="content"><OwnerAccount identity={identity} language={language} client={client} tab={accountTab} onTab={setAccountTab} plans={<Plans language={language} selected={selectedPlan} onSelect={selectPlan} authorized={!!approvedUser} busy={activationBusy} active={activePlan} error={activationError} onActivate={() => void activatePlan()} />} /></div>}
-        {plansView && !accountView && <div className="content"><Plans language={language} selected={selectedPlan} onSelect={selectPlan} authorized={!!approvedUser} busy={activationBusy} active={activePlan} error={activationError} onActivate={() => void activatePlan()} /></div>}
+        {accountView && <div className="content"><OwnerAccount identity={identity} language={language} client={client} tab={accountTab} onTab={setAccountTab} plans={<Plans language={language} selected={selectedPlan} onSelect={selectPlan} authorized={!!approvedUser} busy={activationBusy} active={activePlan} error={activationError} onActivate={() => void activatePlan()} billing={<BillingPanel client={client} tenantId={identity.tenantId} language={language} selected={selectedPlan} developer={!!approvedUser} returned={billingReturn} />} />} /></div>}
+        {plansView && !accountView && <div className="content"><Plans language={language} selected={selectedPlan} onSelect={selectPlan} authorized={!!approvedUser} busy={activationBusy} active={activePlan} error={activationError} onActivate={() => void activatePlan()} billing={<BillingPanel client={client} tenantId={identity.tenantId} language={language} selected={selectedPlan} developer={!!approvedUser} returned={billingReturn} />} /></div>}
         {projectsMounted && <div id="projects" className="content projects-view" hidden={!projectsView || plansView || accountView}>
           <div className="projects-view-header">
             <div><h1>{t.listTitle}</h1></div>
