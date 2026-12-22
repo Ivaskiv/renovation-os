@@ -3,10 +3,11 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { invoiceSlots, invoiceTotals, lifecycleError } from '../src/features/objectScreen/useLifecycle.ts'
 import { invoiceDocKind, invoiceHtml, czk } from '../src/features/objectScreen/invoicePdf.ts'
+import { objectScreenSource } from './helpers/objectScreenSource.mjs'
 
 const sql = readFileSync(new URL('../supabase/migrations/20261212200000_project_lifecycle_invoices.sql', import.meta.url), 'utf8')
 const freeze = readFileSync(new URL('../supabase/migrations/20261212201000_freeze_approved_price.sql', import.meta.url), 'utf8')
-const screen = readFileSync(new URL('../src/features/objectScreen/ObjectScreen.tsx', import.meta.url), 'utf8')
+const screen = objectScreenSource()
 
 const snap = (vat = 'NON_PAYER') => ({ supplier: { legal_name: 'Stavby <s.r.o.>', ico: '12345678', vat_status: vat, bank_account: '123/0100', street: 'Hlavní 1', city: 'Praha', postal_code: '11000' }, customer: { name: 'Jana', address: 'Čakovice' }, project: { name: '3+kk', estimate_version: 2 }, contract_cents: 23350000, invoiced_before_cents: 9340000 })
 const inv = (o = {}) => ({ id: 'i1', number: '2026-0001', kind: 'advance', title: 'Záloha', amount_cents: 9340000, issued_on: '2026-12-12', due_on: '2026-12-26', paid_on: null, status: 'issued', variable_symbol: '20260001', snapshot: snap(), ...o })

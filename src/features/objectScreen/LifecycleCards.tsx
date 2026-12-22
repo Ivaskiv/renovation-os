@@ -1,0 +1,89 @@
+import { useState } from 'react'
+import { invoiceTotals, lifecycleError, useLifecycle, type Invoice, type InvoiceKind } from './useLifecycle'
+import { czDate, czk, invoiceDocKind, printInvoice } from './invoicePdf'
+import { fmtDate, fmt, marginCalc, num, pct, toCents, type ObjectState, type Readiness } from '../../domain/objectScreen'
+import type { Run } from './types'
+
+function Req({ ok, children }: { ok: boolean; children: React.ReactNode }) {
+  return <div className="ck" style={{ gridTemplateColumns: '1fr' }}><span style={{ display: 'flex', gap: 9, padding: '4px 0' }}><span style={{ width: 16, height: 16, borderRadius: '50%', border: '2px solid ' + (ok ? 'var(--ok)' : 'var(--line)'), background: ok ? 'var(--ok)' : 'transparent', flex: 'none', marginTop: 3 }}></span><span>{children}</span></span></div>
+}
+
+const STATUS_UA = { draft: 'чернетка', sent: 'надіслано', approved: 'погоджено', rejected: 'відхилено' } as const
+
+export function SendCard({ S, R, busy, invoices, run }: { S: ObjectState; R: Readiness; busy: boolean; invoices: Invoice[]; run: Run }) {
+  const c = R.c, gate = c[1].ok && c[2].ok && c[3].ok && c[5].ok, missing: string[] = []
+  if (!c[1].ok || !c[2].ok) missing.push('повний кошторис'); if (!c[3].ok) missing.push('контакт замовника'); if (!c[5].ok) missing.push('договірна ціна')
+  const Pn = num(S.price), Pc = Pn > 0 ? toCents(Pn) : 0, M = marginCalc(Pc, R.C, S.target), bud = num(S.project.budget)
+  const st = S.version.status, hasInvoices = invoices.some(i => i.status !== 'cancelled')
+  return <section className="card" id="sec-send" data-component="SendCard"><div className="card-h"><h2>Кошторис для замовника</h2><span className="meta">v{S.version.n} · {STATUS_UA[st]}{S.version.sentAt ? ' · ' + fmtDate(S.version.sentAt.slice(0, 10)) : ''}</span></div>
+    {(st === 'draft' || st === 'rejected') && <>
+      <Req ok={c[1].ok && c[2].ok}>Кошторис заповнений, усі рядки враховані</Req><Req ok={c[3].ok}>Є контакт замовника</Req><Req ok={c[5].ok}>Вказана договірна ціна</Req>
+      {st === 'rejected' && <div className="note warn"><span>⚠</span><span>Замовник відхилив v{S.version.n}. Внесіть правки — наступне надсилання створить v{S.version.n + 1}.</span></div>}
+      {M.state === 'ok' && M.status !== 'ok' && <div className="note warn"><span>⚠</span><span>Маржа {pct(M.m)} нижче цілі {S.target} %. Надсилання не блокується, але перегляньте ціну або витрати.</span></div>}
+      {Pc > 0 && bud > 0 && Pc > toCents(bud) && <div className="note warn"><span>⚠</span><span>Ціна вища за бюджет замовника на {fmt(Pc - toCents(bud))}. Підготуйте розмову про збільшення бюджету.</span></div>}
+      <div className="btn-row"><button className="btn primary" type="button" disabled={!gate || busy} onClick={() => void run('send', 'Кошторис позначено надісланим')}>Позначити: надіслано v{st === 'rejected' ? S.version.n + 1 : S.version.n}</button>
+        <span className="msg" style={{ margin: 0 }}>{gate ? 'Ціна фіксується в цій версії.' : 'Не вистачає: ' + missing.join(', ') + '.'}</span></div>
+    </>}
+    {st === 'sent' && <><div className="note"><span>✉</span><span>Чекаємо рішення замовника. Коли відповість — позначте тут.</span></div>
+      <div className="btn-row"><button className="btn primary" type="button" disabled={busy} onClick={() => void run('approve', 'Позначено: замовник погодив')}>Замовник погодив</button>
+        <button className="btn" type="button" disabled={busy} onClick={() => void run('reject', 'Позначено: замовник відхилив')}>Відхилив</button>
+        <button className="btn link" type="button" disabled={busy} onClick={() => void run('reopen', 'Відкрито нову версію для правок')}>Нова версія</button></div></>}
+    {st === 'approved' && <><div className="note ok"><span>✓</span><span>Погоджено{S.version.sentAt ? '' : ''}. Ціна договору зафіксована: {fmt(Pc)}.</span></div>
+      {!S.started && <div className="btn-row"><button className="btn link" type="button" disabled={busy || hasInvoices} title={hasInvoices ? 'Спершу скасуйте виставлені рахунки.' : undefined} onClick={() => void run('reopen', 'Відкрито нову версію для правок')}>Змінити ціну (нова версія)</button></div>}</>}
+  </section>
+}
+
+export function StartCard({ S, busy, finished, run }: { S: ObjectState; R: Readiness; busy: boolean; finished: boolean; run: Run }) {
+  const p = S.project
+  return <section className="card" id="sec-start" data-component="StartWorkCard"><div className="card-h"><h2>Роботи</h2><span className="meta">{finished ? 'завершено' : S.started ? 'в роботі' : 'не почато'}</span></div>
+    <div className="kv"><div>Початок</div><div>{fmtDate(p.start) || '—'}</div><div>Завершення</div><div>{fmtDate(p.end) || '—'}</div></div>
+    <div className="btn-row">{!S.started && <button className="btn primary" type="button" disabled={busy || !S.approved} onClick={() => void run('start', 'Роботи почато')}>Почати роботу</button>}
+      {S.started && !finished && <button className="btn primary" type="button" disabled={busy} onClick={() => void run('finish', 'Роботи завершено')}>Роботи завершено</button>}
+      {!S.approved && <span className="msg" style={{ margin: 0 }}>Спершу замовник має погодити кошторис.</span>}</div>
+  </section>
+}
+
+const KIND_UA: Record<InvoiceKind, string> = { advance: 'Аванс', progress: 'Проміжний', final: 'Фінальний' }
+
+export function InvoicesCard({ S, lc, contractCents, showToast }: { S: ObjectState; lc: ReturnType<typeof useLifecycle>; contractCents: number; showToast: (text: string) => void }) {
+  const [kind, setKind] = useState<InvoiceKind>('advance')
+  const [amount, setAmount] = useState('')
+  const [due, setDue] = useState('14')
+  const [paidOn, setPaidOn] = useState<Record<string, string>>({})
+  if (!S.approved) return <section className="card" id="sec-invoices" data-component="InvoicesCard"><div className="card-h"><h2>Рахунки й гроші</h2></div><div className="empty">Рахунки відкриються після погодження кошторису.</div></section>
+  const T = invoiceTotals(lc.invoices, contractCents), today = new Date().toISOString().slice(0, 10)
+  const amountCents = kind === 'final' ? T.left : toCents(num(amount))
+  const valid = T.left > 0 && !T.hasFinal && amountCents > 0 && amountCents <= T.left && Number(due) >= 0 && Number(due) <= 90
+  async function issue() {
+    try { const inv = await lc.issue(kind, kind === 'final' ? null : amountCents, '', Number(due)); setAmount(''); showToast('Виставлено ' + inv.number + ' на ' + fmt(inv.amount_cents)) } catch (error) { showToast(lifecycleError(error)) }
+  }
+  async function mark(inv: Invoice, action: 'paid' | 'unpaid' | 'cancel') {
+    try { await lc.setInvoice(inv.id, action, action === 'paid' ? (paidOn[inv.id] || today) : null); showToast(action === 'paid' ? inv.number + ': оплачено' : action === 'cancel' ? inv.number + ' скасовано' : inv.number + ': знову очікує оплату') } catch (error) { showToast(lifecycleError(error)) }
+  }
+  function pdf(inv: Invoice) {
+    if (invoiceDocKind(inv) === 'blocked') { showToast('Ви платник ПДВ (або статус не вказано): податкову фактуру зі ставкою ПДВ узгодьте з бухгалтером. Аванс друкується як «Výzva k platbě».'); return }
+    try { printInvoice(inv) } catch { showToast('Не вдалося відкрити друк. Дозвольте спливні вікна й спробуйте ще раз.') }
+  }
+  const presets = [[30, 'Аванс 30 %'], [40, 'Аванс 40 %'], [50, '50 %']] as const
+  return <section className="card" id="sec-invoices" data-component="InvoicesCard"><div className="card-h"><h2>Рахунки й гроші</h2><span className="meta">договір {fmt(contractCents)}</span></div>
+    <div className="tiles3"><div className="tile ok"><small>Отримано</small><b className="num">{fmt(T.paid)}</b></div><div className={'tile ' + (T.overdue.length ? 'bad' : '')}><small>Очікуємо{T.overdue.length ? ' · прострочено ' + T.overdue.length : ''}</small><b className="num">{fmt(T.open)}</b></div><div className="tile"><small>Ще не виставлено</small><b className="num">{fmt(T.left)}</b></div></div>
+    {lc.invoices.length > 0 && <div className="scroll-x"><table className="inv"><thead><tr><th>№</th><th>Вид</th><th className="r">Сума</th><th>Строк</th><th>Стан</th><th></th></tr></thead><tbody>{lc.invoices.map(inv => {
+      const late = inv.status === 'issued' && inv.due_on < today
+      return <tr key={inv.id} className={inv.status === 'cancelled' ? 'muted' : ''}><td>{inv.number}</td><td>{KIND_UA[inv.kind]}</td><td className="num">{czk(inv.amount_cents)}</td><td>{czDate(inv.due_on)}</td>
+        <td>{inv.status === 'paid' ? <span className="badge ok">оплачено {czDate(inv.paid_on)}</span> : inv.status === 'cancelled' ? <span className="badge">скасовано</span> : <span className={'badge ' + (late ? 'bad' : 'warn')}>{late ? 'прострочено' : 'очікує'}</span>}</td>
+        <td className="inv-acts">{inv.status !== 'cancelled' && <button className="btn sm" type="button" onClick={() => pdf(inv)}>PDF</button>}
+          {inv.status === 'issued' && <><input type="date" aria-label={'Дата оплати ' + inv.number} value={paidOn[inv.id] ?? today} min={inv.issued_on} max={today} onChange={event => { const value = event.target.value; setPaidOn(previous => ({ ...previous, [inv.id]: value })) }} /><button className="btn sm primary" type="button" disabled={lc.busy} onClick={() => void mark(inv, 'paid')}>Оплачено</button><button className="btn link" type="button" disabled={lc.busy} onClick={() => void mark(inv, 'cancel')}>Скасувати</button></>}
+          {inv.status === 'paid' && <button className="btn link" type="button" disabled={lc.busy} onClick={() => void mark(inv, 'unpaid')}>Не оплачено</button>}</td></tr>
+    })}</tbody></table></div>}
+    {T.left > 0 && !T.hasFinal ? <div className="inv-new"><div className="seg" role="radiogroup" aria-label="Вид рахунку">{(['advance', 'progress', 'final'] as InvoiceKind[]).map(k => <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => setKind(k)}>{KIND_UA[k]}</button>)}</div>
+      {kind !== 'final' ? <div className="field"><label htmlFor="f-inv-amount">Сума, Kč</label><input id="f-inv-amount" className="num" inputMode="decimal" value={amount} placeholder="0" onChange={event => setAmount(event.target.value)} />
+        <div className="chips">{presets.map(([p, label]) => <button key={p} type="button" className="btn sm" onClick={() => setAmount(String(Math.min(T.left, Math.round(contractCents * p / 100)) / 100))}>{label}</button>)}</div></div>
+        : <div className="msg">Фінальний рахунок = весь невиставлений залишок: <b>{fmt(T.left)}</b>.</div>}
+      <div className="field"><label htmlFor="f-inv-due">Строк оплати, днів</label><input id="f-inv-due" inputMode="numeric" value={due} onChange={event => setDue(event.target.value.replace(/\D/g, ''))} /></div>
+      {amountCents > T.left && <div className="msg bad">Більше за залишок {fmt(T.left)}.</div>}
+      <div className="btn-row"><button className="btn primary" type="button" disabled={!valid || lc.busy} onClick={() => void issue()}>Виставити {kind === 'final' ? 'фінальний' : ''} рахунок {amountCents > 0 ? fmt(amountCents) : ''}</button></div></div>
+      : <div className="note ok"><span>✓</span><span>Уся сума договору виставлена.</span></div>}
+    {lc.status === 'error' && <div className="msg bad" role="alert">Не вдалося завантажити рахунки. Оновіть сторінку.</div>}
+    <div className="msg">Номер, змінний символ і реквізити фіксуються в момент виставлення. PDF: кнопка відкриває друк → «Зберегти як PDF».</div>
+  </section>
+}
