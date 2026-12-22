@@ -2,7 +2,7 @@ import { createRoot } from 'react-dom/client'
 import { Dashboard } from '../../src/app/Dashboard'
 import '../../src/index.css'
 import '../../src/App.css'
-const project = { id: '11111111-1111-4111-8111-111111111111', tenant_id: 'test', name: 'Object', customer_name: 'Client', state: 'DRAFT', archived_at: null, archive_revision: 0 }
+const project = { id: '11111111-1111-4111-8111-111111111111', tenant_id: 'test', name: 'Object', estimate_version: 1, customer_name: 'Client', state: 'DRAFT', archived_at: null, archive_revision: 0 }
 let estimate = { revision: 1, document: { version: 1, source: null, contractPrice: '', rows: { work: [{ id: 1, stableId: 'work:1', description: 'Work', quantity: '2', unit: 'm2', rate: '100', purchaser: '' }], labor: [], materials: [], transport: [], other: [] } } }
 const client = {
   from: (table: string) => ({ select: () => { const chain = { eq: () => chain, or: async () => ({ data: [], error: null }), order: async () => ({ data: table === 'projects' ? [project] : [], error: null }), maybeSingle: async () => ({ data: table === 'projects' ? project : table === 'project_working_estimates' ? estimate : null, error: null }) }; return chain } }),

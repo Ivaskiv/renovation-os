@@ -51,6 +51,7 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
   const [doc, setDoc] = useState<WorkingEstimate>(() => emptyEstimate())
   const [saved, setSaved] = useState<WorkingEstimate>(() => emptyEstimate())
   const [revision, setRevision] = useState(0)
+  const [estimateVersion, setEstimateVersion] = useState<number | null>(null)
   const [status, setStatus] = useState<'loading' | 'loadError' | 'ready' | 'saving' | 'error' | 'conflict'>('loading')
   const [brief, setBrief] = useState<BriefValues | null>(null)
   const [briefError, setBriefError] = useState(false)
@@ -77,6 +78,7 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
   const [focusId, setFocusId] = useState<string | null>(null)
   const leaveNext = useRef<(() => void) | null>(null)
   const saving = useRef(false)
+  const editSequence = useRef(0)
   const root = useRef<HTMLDivElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
 
@@ -85,7 +87,7 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
     setStatus('loading')
     readWorkingEstimate(client, tenantId, project.id).then(result => {
       if (!live) return
-      setDoc(result.document); setSaved(result.revision ? result.document : emptyEstimate(result.document.source)); setRevision(result.revision); setStatus('ready')
+      setDoc(result.document); setSaved(result.revision ? result.document : emptyEstimate(result.document.source)); setRevision(result.revision); setEstimateVersion(result.estimateVersion); setStatus('ready')
     }).catch(() => { if (live) setStatus('loadError') })
     loadBrief().then(value => { if (live) setBrief(value) }).catch(() => { if (live) setBriefError(true) })
     return () => { live = false }
@@ -98,6 +100,9 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
   const contractCents = L.approved_contract_cents ?? toCents(num(doc.contractPrice))
   const S: ObjectState = { ...model.state, version: { n: L.estimate_version, status: L.estimate_status, sentAt: L.estimate_sent_at }, approved: L.estimate_status === 'approved', started: L.work_status !== 'not_started', inv: L.estimate_status === 'approved' ? invoiceSlots(lc.invoices, contractCents) : [] }
   const priceLocked = L.estimate_status === 'sent' || L.estimate_status === 'approved'
+  /* P1a: the server saves only a draft estimate; a sent, approved or rejected one changes only through a new version (before work starts) or, later, an addendum. */
+  const estimateLocked = lc.status === 'ready' && L.estimate_status !== 'draft'
+  const lockText = L.work_status !== 'not_started' ? 'Роботи вже йдуть: кошторис зафіксовано. Зміни — окремим додатком.' : `Кошторис v${L.estimate_version} ${L.estimate_status === 'approved' ? 'погоджено' : L.estimate_status === 'rejected' ? 'відхилено' : 'надіслано'}: правки лише в новій версії (крок 2 → «Нова версія»).`
   const R = readiness(S)
   const dirty = status !== 'loading' && status !== 'loadError' && JSON.stringify(doc) !== JSON.stringify(saved)
   const notes = assistantNotes(S, R)
@@ -149,14 +154,15 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
     const timer = window.setTimeout(() => { void saveBriefDraft() }, 1000)
     return () => window.clearTimeout(timer)
   }, [briefDraft, briefState, saveBriefDraft])
-  function edit(fn: (current: WorkingEstimate) => WorkingEstimate) { setDoc(current => fn(current)); if (status === 'error') setStatus('ready') }
+  function edit(fn: (current: WorkingEstimate) => WorkingEstimate) { if (estimateLocked) { showToast(lockText); return } editSequence.current++; setDoc(current => fn(current)); if (status === 'error') setStatus('ready') }
   async function save(): Promise<boolean> {
     if (saving.current || status === 'conflict' || status === 'loading' || status === 'loadError') return false
     if (!dirty) return true
+    if (estimateVersion === null) return false
     saving.current = true; setStatus('saving')
     const snapshot = doc
     try {
-      const next = await saveWorkingEstimate(client, tenantId, project.id, revision, snapshot)
+      const next = await saveWorkingEstimate(client, tenantId, project.id, revision, snapshot, estimateVersion)
       setRevision(next); setSaved(snapshot); setStatus('ready'); setSavedAt(new Date())
       return true
     } catch (error) {
@@ -220,7 +226,15 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
 
   async function lifecycle(action: Parameters<typeof lc.act>[0], ok: string) {
     if (action === 'send' && dirty && !(await save())) return
-    try { await lc.act(action); showToast(ok) } catch (error) { showToast(lifecycleError(error)) }
+    const editsAtTransition = editSequence.current
+    try {
+      await lc.act(action)
+      if (action === 'reopen' && !dirty && editSequence.current === editsAtTransition) {
+        const result = await readWorkingEstimate(client, tenantId, project.id)
+        if (editSequence.current === editsAtTransition) { setDoc(result.document); setSaved(result.document); setRevision(result.revision); setEstimateVersion(result.estimateVersion) }
+      }
+      showToast(ok)
+    } catch (error) { showToast(lifecycleError(error)) }
   }
   function takePrice() {
     const previous = doc.contractPrice, total = estimateTotals(S.groups).total
@@ -256,6 +270,7 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
       <div className="grid"><div className="col">
         {view <= 3 && <BriefCard S={S} open={briefOpen} onToggle={() => setBriefOpen(value => !value)} error={briefError} budgetCurrency={model.budgetCurrency} draft={briefDraft} onEdit={editBrief} onSave={() => void saveBriefDraft()} onDiscard={() => { setBriefDraft({}); setBriefState('idle') }} state={briefState} />}
         {view === 1 && <>
+          {estimateLocked && <LockedStage text={lockText} />}
           <EstimateCard S={S} R={R} doc={doc} edit={edit} ui={ui} showToast={showToast} setFocus={setFocusId} legacyHidden={model.legacyHidden} catalog={catalog} onQtyCalc={r => setCalc({ kind: 'qty', rowId: r.id, name: r.name, unit: r.unit })} />
           <PriceCard S={S} R={R} doc={doc} edit={edit} takePrice={takePrice} go={go} locked={priceLocked} />
           <CostsCard S={S} R={R} edit={edit} ui={ui} showToast={showToast} setFocus={setFocusId} origin={model.costOrigin} onMatCalc={() => setCalc({ kind: 'mat' })} />
