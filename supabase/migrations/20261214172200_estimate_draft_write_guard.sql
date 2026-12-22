@@ -1,4 +1,4 @@
--- Serialize estimate writes with lifecycle transitions; only drafts are editable.
+-- Serialize estimate writes with lifecycle transitions; only a draft or a rejected estimate is editable.
 create or replace function public.save_project_working_estimate(
   p_tenant_id uuid, p_project_id uuid, p_expected_revision integer, p_document jsonb
 ) returns table (revision integer, updated_at timestamptz)
@@ -30,7 +30,8 @@ begin
   if not found then
     raise exception 'Not authorized' using errcode = '42501';
   end if;
-  if v_estimate_status is distinct from 'draft' then
+  -- A rejected estimate stays editable: the next send creates v+1 (set_project_lifecycle).
+  if v_estimate_status is null or v_estimate_status not in ('draft', 'rejected') then
     raise exception 'Working estimate is read-only' using errcode = '55000';
   end if;
 

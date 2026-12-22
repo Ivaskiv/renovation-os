@@ -2,7 +2,14 @@ import type { createClient } from '@supabase/supabase-js'
 import type { WorkingEstimate } from '../types'
 import { emptyEstimate, initialEstimate, normalizeWorkingEstimate, validWorkingEstimate } from '../utils/estimate'
 
+/* The estimate version is read before and after the document; if it moved in between (send/reopen in another tab), read once more. */
 export async function readWorkingEstimate(client: ReturnType<typeof createClient>, tenantId: string, projectId: string): Promise<{ document: WorkingEstimate; revision: number; estimateVersion: number }> {
+  try { return await readWorkingEstimateOnce(client, tenantId, projectId) } catch (error) {
+    if (error && typeof error === 'object' && 'code' in error && error.code === '40001') return readWorkingEstimateOnce(client, tenantId, projectId)
+    throw error
+  }
+}
+async function readWorkingEstimateOnce(client: ReturnType<typeof createClient>, tenantId: string, projectId: string): Promise<{ document: WorkingEstimate; revision: number; estimateVersion: number }> {
   type ReadTable = { select: (columns: string) => { eq: (column: string, value: string) => { eq: (column: string, value: string) => { maybeSingle: () => PromiseLike<{ data: unknown; error: unknown }> } } } }
   const readVersion = async () => {
     const result = await (client.from('projects') as unknown as ReadTable).select('estimate_version').eq('tenant_id', tenantId).eq('id', projectId).maybeSingle()

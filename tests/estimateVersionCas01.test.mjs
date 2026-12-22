@@ -12,6 +12,10 @@ test('estimate reads bind a stable lifecycle version and save sends it', async (
   const loaded=await readWorkingEstimate(client,'tenant','project');assert.equal(loaded.estimateVersion,1)
   assert.equal(await saveWorkingEstimate(client,'tenant','project',loaded.revision,loaded.document,loaded.estimateVersion),2)
   assert.equal(savedArgs.p_expected_version,1)
-  flip=true;reads=0;await assert.rejects(readWorkingEstimate(client,'tenant','project'),e=>e.code==='40001')
+  // One race between the two version reads is retried once and succeeds with the settled version.
+  flip=true;reads=0;version=1;const retried=await readWorkingEstimate(client,'tenant','project');assert.equal(reads,4);assert.equal(retried.estimateVersion,1)
+  // A version that keeps moving still fails with 40001.
+  flip=false;let n=0;client.from=(table)=>{const chain={select(){return chain},eq(){return chain},async maybeSingle(){ if(table==='projects')return {data:{estimate_version:++n},error:null}; if(table==='project_source_imports')return {data:null,error:null};return {data:{revision:1,document:emptyEstimate()},error:null} }};return chain}
+  await assert.rejects(readWorkingEstimate(client,'tenant','project'),e=>e.code==='40001')
  } finally { await server.close() }
 })
