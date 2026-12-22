@@ -109,3 +109,6 @@ code {
   padding: 4px 8px;
   background: var(--code-bg);
 }
+
+/* BUILD-STAMP (temporary) */
+.build-stamp { position: sticky; top: 0; z-index: 9999; padding: 3px 12px; font: 12px/1.4 system-ui, sans-serif; color: #5b4300; background: #fff4cc; border-bottom: 1px solid #f0d27a; text-align: center; }
