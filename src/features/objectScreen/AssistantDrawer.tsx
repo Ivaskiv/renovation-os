@@ -1,7 +1,7 @@
 import checkIcon from '../../../references/renovation-ai-assistant-png.png'
 import { useEffect, useRef } from 'react'
 import { HELP, STAGE_CZ, TOURS, assistantNotes, facts, ownerBrief, ownerBriefText, type Lang, type ObjectState, type Readiness } from '../../domain/objectScreen'
-import { BLOCKED } from './ObjectScreen'
+import { BLOCKED } from './constants'
 import type { ChatMsg } from './types'
 
 export function Drawer({ n, S, R, saved, dirty, lang, setLang, chat, chatText, setChatText, sendChat, close, openDrawer, go, startTour }: { n: number; S: ObjectState; R: Readiness; saved: ObjectState; dirty: boolean; lang: Lang; setLang: (lang: Lang) => void; chat: ChatMsg[]; chatText: string; setChatText: (value: string) => void; sendChat: (q?: string) => void; close: () => void; openDrawer: (n: number) => void; go: (id: string) => void; startTour: (id: string) => void }) {

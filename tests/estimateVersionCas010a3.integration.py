@@ -77,7 +77,7 @@ create table public.project_invoices(project_id uuid,status text);
     sql(f"insert into auth.users values ('{USER}'); insert into public.tenants values ('{TENANT}'),('{OTHER}'); insert into public.tenant_members values ('{TENANT}','{USER}','OWNER'); insert into public.projects(id,tenant_id,name,estimate_status) values ('{PROJECT}','{TENANT}','test','draft');")
     setup_project()
     # Full matrix, asserting database state and revision on both rejected insert and update.
-    for status in ('sent','approved','rejected','unknown',None):
+    for status in ('sent','approved','unknown',None):
         val='null' if status is None else "'"+status+"'"
         sql(f"update public.projects set estimate_status={val} where id='{PROJECT}';")
         q=auth()+f"select * from public.save_project_working_estimate('{TENANT}','{PROJECT}',1,'{{\"contractPrice\":\"999\"}}',1);"

@@ -9,7 +9,7 @@ export function CostsCard({ S, R, edit, ui, showToast, setFocus, origin, onMatCa
   function del(id: string) {
     const o = origin[id]; if (!o) return
     let undo: ((current: WorkingEstimate) => WorkingEstimate) | null = null
-    edit(current => { const result = removeCost(current, o); undo = result.undo; return result.doc })
+    if (!edit(current => { const result = removeCost(current, o); undo = result.undo; return result.doc })) return
     showToast('Витрату видалено', () => { const fn = undo; if (fn) edit(fn) })
   }
   function addIn(k: typeof CATS[number]) { let id = ''; edit(current => { const result = addCost(current, k); id = result.id; return result.doc }); window.setTimeout(() => setFocus('c-' + id + '-name'), 0) }

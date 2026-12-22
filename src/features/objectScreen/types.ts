@@ -9,7 +9,7 @@ export type ChatMsg = { who: 'me'; text: string } | ({ who: 'ai' } & Reply)
 
 export type UiState = { closedGroups: Record<string, boolean>; setClosedGroups: React.Dispatch<React.SetStateAction<Record<string, boolean>>>; closedCosts: Record<string, boolean>; setClosedCosts: React.Dispatch<React.SetStateAction<Record<string, boolean>>>; go: (id: string) => void }
 
-export type Edit = (fn: (current: WorkingEstimate) => WorkingEstimate) => void
+export type Edit = (fn: (current: WorkingEstimate) => WorkingEstimate) => boolean
 
 export type Catalog = { items: CatalogItem[]; find: (name: string) => CatalogItem | null; add: (name: string) => Promise<CatalogItem> }
 

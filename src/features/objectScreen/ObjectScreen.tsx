@@ -23,15 +23,6 @@ import { TourOverlay } from './TourOverlay'
 import type { ChatMsg, Toast } from './types'
 
 /* Short reasons for controls whose data contract does not exist yet (BLOCKED_DATA_CONTRACT). */
-export const BLOCKED = {
-  brief: 'Редагування цих полів чекає на ORDER-02A.',
-  none: 'ще не зберігається',
-  noneTitle: 'Підтвердження «Витрат немає» ще не зберігається: у кошторисі немає такого поля.',
-  legacy: 'Рішення щодо запису ще не зберігається: у кошторисі немає такого поля.',
-  target: 'Ціль маржі ще не зберігається: використовується 25 %.',
-  importXlsx: 'Імпорт у наявний об\'єкт ще недоступний: імпорт створює новий об\'єкт.',
-  support: 'Канал підтримки ще не підключено.',
-}
 
 type Props = {
   client: ReturnType<typeof createClient>; tenantId: string; project: ProjectRecord & { tenant_id: string; state: string }; language: Language
@@ -44,7 +35,6 @@ type Props = {
   registerLeaveGuard?: (guard: EstimateLeaveGuard | null) => void
 }
 
-export const ESTIMATE_COLS = ['Робота', 'Ціна за од.', 'К-сть', 'Од.', 'Сума'] /* the owner's sheet order */
 
 export function ObjectScreen({ client, tenantId, project, language, loadBrief, saveBrief, saveIdentity, onBack, onDelete, canDelete, registerLeaveGuard }: Props) {
   const [doc, setDoc] = useState<WorkingEstimate>(() => emptyEstimate())
@@ -100,8 +90,8 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
   const S: ObjectState = { ...model.state, version: { n: L.estimate_version, status: L.estimate_status, sentAt: L.estimate_sent_at }, approved: L.estimate_status === 'approved', started: L.work_status !== 'not_started', inv: L.estimate_status === 'approved' ? invoiceSlots(lc.invoices, contractCents) : [] }
   const priceLocked = L.estimate_status === 'sent' || L.estimate_status === 'approved'
   /* P1a: the server saves only a draft estimate; a sent, approved or rejected one changes only through a new version (before work starts) or, later, an addendum. */
-  const estimateLocked = lc.status === 'ready' && L.estimate_status !== 'draft'
-  const lockText = L.work_status !== 'not_started' ? 'Роботи вже йдуть: кошторис зафіксовано. Зміни — окремим додатком.' : `Кошторис v${L.estimate_version} ${L.estimate_status === 'approved' ? 'погоджено' : L.estimate_status === 'rejected' ? 'відхилено' : 'надіслано'}: правки лише в новій версії (крок 2 → «Нова версія»).`
+  const estimateLocked = lc.status === 'loading' || (lc.status === 'ready' && L.estimate_status !== 'draft' && L.estimate_status !== 'rejected')
+  const lockText = L.work_status !== 'not_started' ? 'Роботи вже йдуть: кошторис зафіксовано. Зміни — окремим додатком.' : lc.status === 'loading' ? 'Завантажуємо стан кошторису…' : `Кошторис v${L.estimate_version} ${L.estimate_status === 'approved' ? 'погоджено' : 'надіслано'}: правки лише в новій версії (крок 2 → «Нова версія»).`
   const R = readiness(S)
   const dirty = status !== 'loading' && status !== 'loadError' && JSON.stringify(doc) !== JSON.stringify(saved)
   const notes = assistantNotes(S, R)
@@ -153,7 +143,7 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
     const timer = window.setTimeout(() => { void saveBriefDraft() }, 1000)
     return () => window.clearTimeout(timer)
   }, [briefDraft, briefState, saveBriefDraft])
-  function edit(fn: (current: WorkingEstimate) => WorkingEstimate) { if (estimateLocked) { showToast(lockText); return } editSequence.current++; setDoc(current => fn(current)); if (status === 'error') setStatus('ready') }
+  function edit(fn: (current: WorkingEstimate) => WorkingEstimate): boolean { if (estimateLocked) { showToast(lockText); return false } editSequence.current++; setDoc(current => fn(current)); if (status === 'error') setStatus('ready'); return true }
   async function save(): Promise<boolean> {
     if (saving.current || status === 'conflict' || status === 'loading' || status === 'loadError') return false
     if (!dirty) return true
@@ -165,7 +155,13 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
       setRevision(next); setSaved(snapshot); setStatus('ready'); setSavedAt(new Date())
       return true
     } catch (error) {
-      setStatus(error && typeof error === 'object' && 'code' in error && error.code === '40001' ? 'conflict' : 'error')
+      const code = error && typeof error === 'object' && 'code' in error ? error.code : null
+      if (code === '55000') {
+        // Sent or approved meanwhile (e.g. in another tab): these edits cannot be saved; show the saved estimate and the new state.
+        setDoc(saved); setStatus('ready'); showToast('Кошторис уже надіслано або погоджено — ці правки не збережено.'); void lc.reload()
+        return false
+      }
+      setStatus(code === '40001' ? 'conflict' : 'error')
       return false
     } finally { saving.current = false }
   }
@@ -228,16 +224,20 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
     const editsAtTransition = editSequence.current
     try {
       await lc.act(action)
-      if (action === 'reopen' && !dirty && editSequence.current === editsAtTransition) {
+    } catch (error) { showToast(lifecycleError(error)); return }
+    showToast(ok)
+    if (action === 'reopen') {
+      // Always take the new version; replace the document only when nothing was edited meanwhile.
+      try {
         const result = await readWorkingEstimate(client, tenantId, project.id)
-        if (editSequence.current === editsAtTransition) { setDoc(result.document); setSaved(result.document); setRevision(result.revision); setEstimateVersion(result.estimateVersion) }
-      }
-      showToast(ok)
-    } catch (error) { showToast(lifecycleError(error)) }
+        setEstimateVersion(result.estimateVersion)
+        if (!dirty && editSequence.current === editsAtTransition) { setDoc(result.document); setSaved(result.document); setRevision(result.revision) }
+      } catch { showToast('Нову версію відкрито. Оновіть сторінку, щоб продовжити правки.') }
+    }
   }
   function takePrice() {
     const previous = doc.contractPrice, total = estimateTotals(S.groups).total
-    edit(current => setPrice(current, String(total / 100)))
+    if (!edit(current => setPrice(current, String(total / 100)))) return
     showToast('Ціну договору встановлено: ' + fmt(total), () => edit(current => setPrice(current, previous)))
   }
   function sendChat(question?: string) {
@@ -271,7 +271,7 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
         {view === 1 && <>
           {estimateLocked && <LockedStage text={lockText} />}
           <EstimateCard S={S} R={R} doc={doc} edit={edit} ui={ui} showToast={showToast} setFocus={setFocusId} legacyHidden={model.legacyHidden} catalog={catalog} onQtyCalc={r => setCalc({ kind: 'qty', rowId: r.id, name: r.name, unit: r.unit })} />
-          <PriceCard S={S} R={R} doc={doc} edit={edit} takePrice={takePrice} go={go} locked={priceLocked} />
+          <PriceCard S={S} R={R} doc={doc} edit={edit} takePrice={takePrice} go={go} locked={priceLocked || estimateLocked} />
           <CostsCard S={S} R={R} edit={edit} ui={ui} showToast={showToast} setFocus={setFocusId} origin={model.costOrigin} onMatCalc={() => setCalc({ kind: 'mat' })} />
         </>}
         {view === 2 && <SendCard S={S} R={R} busy={lc.busy || status === 'saving'} invoices={lc.invoices} run={lifecycle} />}
@@ -279,8 +279,8 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
         {view === 4 && <InvoicesCard S={S} lc={lc} contractCents={contractCents} showToast={showToast} />}
       </div><MoneyPanel S={S} R={R} invoices={lc.invoices} contractCents={contractCents} /></div>
     </div>
-    {calc?.kind === 'qty' && <QtyCalcDialog workName={calc.name} objectArea={S.project.area} onClose={() => setCalc(null)} onApply={qty => { const c0 = calc; edit(current => { const next = setWorkField(current, c0.rowId, 'qty', qty); return c0.unit ? next : setWorkField(next, c0.rowId, 'unit', 'м²') }); setCalc(null); showToast('Кількість: ' + qty + ' м²') }} />}
-    {calc?.kind === 'mat' && <MaterialCalcDialog objectArea={S.project.area} purchase={S.project.purchase} onClose={() => setCalc(null)} onApply={(name, amount, payer) => { edit(current => addMaterialCost(current, name, amount, payer)); setCalc(null); showToast('Матеріал додано в «Мої витрати»') }} />}
+    {calc?.kind === 'qty' && <QtyCalcDialog workName={calc.name} objectArea={S.project.area} onClose={() => setCalc(null)} onApply={qty => { const c0 = calc; const ok = edit(current => { const next = setWorkField(current, c0.rowId, 'qty', qty); return c0.unit ? next : setWorkField(next, c0.rowId, 'unit', 'м²') }); setCalc(null); if (ok) showToast('Кількість: ' + qty + ' м²') }} />}
+    {calc?.kind === 'mat' && <MaterialCalcDialog objectArea={S.project.area} purchase={S.project.purchase} onClose={() => setCalc(null)} onApply={(name, amount, payer) => { const ok = edit(current => addMaterialCost(current, name, amount, payer)); setCalc(null); if (ok) showToast('Матеріал додано в «Мої витрати»') }} />}
     {drawer && <Drawer n={drawer.n} S={S} R={R} saved={savedModel.state} dirty={dirty} lang={lang} setLang={setLang} chat={chat} chatText={chatText} setChatText={setChatText} sendChat={sendChat} close={() => setDrawer(null)} openDrawer={openDrawer} go={id => { setDrawer(null); go(id) }} startTour={startTour} />}
     {!drawer && <button className="launcher" data-component="AssistantLauncher" type="button" aria-label={(lang === 'cz' ? 'Otevřít AI asistenta' : 'Відкрити AI-помічника') + (notes.length ? (lang === 'cz' ? '. Poznámek: ' : '. Зауважень: ') + notes.length : '')} title={(lang === 'cz' ? 'Otevřít AI asistenta' : 'Відкрити AI-помічника') + (notes.length ? (lang === 'cz' ? '. Poznámek: ' : '. Зауважень: ') + notes.length : '')} onClick={() => openDrawer(0)}><img src={launcherIcon} alt="" width={64} height={64} />{notes.length > 0 && <span className="bell"><i>🔔</i><b>{notes.length}</b></span>}</button>}
     {dialog === 'leave' && <div className="overlay" onClick={event => { if (event.target === event.currentTarget) setDialog(null) }}><div className="dialog" role="dialog" aria-modal="true" aria-labelledby="dh"><h3 id="dh">Є незбережені зміни</h3><p>Якщо вийти зараз, зміни не буде збережено.</p>{(status === 'error' || status === 'conflict') && <p role="alert" className="msg bad">{status === 'conflict' ? 'Кошторис змінився в іншому місці. Оновіть сторінку.' : 'Не вдалося зберегти. Спробуйте ще раз.'}</p>}<div className="btns"><button className="btn primary" type="button" autoFocus onClick={() => setDialog(null)}>Залишитись</button><button className="btn" type="button" disabled={status === 'saving' || status === 'conflict'} onClick={() => void leaveSave()}>Зберегти і вийти</button><button className="btn" type="button" onClick={leaveOut}>Вийти без збереження</button></div></div></div>}

@@ -3,7 +3,7 @@ import type { DraftRow, WorkingEstimate } from '../estimates/types'
 import { CalcIcon } from './CalcTools'
 import { UNITS, fmt, matOf, num, rowAmount, type Group, type ObjectState, type Readiness, type Row } from '../../domain/objectScreen'
 import { addGroup, addWorkRow, removeEmptyGroup, removeWorkRow, renameGroup, restoreRow, setMaterial, setWorkField, startManual, toggleNoMaterials } from '../../domain/objectScreenAdapter'
-import { BLOCKED, ESTIMATE_COLS } from './ObjectScreen'
+import { BLOCKED, ESTIMATE_COLS } from './constants'
 import type { Catalog, Edit, UiState } from './types'
 
 function amountCell(r: Row) {
@@ -22,7 +22,7 @@ export function EstimateCard({ S, R, doc, edit, ui, showToast, setFocus, legacyH
     const removed = removeWorkRow(doc, r.id)
     if (!removed.row) return
     const row: DraftRow = removed.row, index = removed.index
-    edit(current => removeWorkRow(current, r.id).doc)
+    if (!edit(current => removeWorkRow(current, r.id).doc)) return
     showToast('Рядок «' + (r.name || 'без назви') + '» видалено', () => edit(current => restoreRow(current, 'work', row, index)))
   }
   function addRow(g: Group) { const result = addWorkRow(doc, g.id); edit(() => result.doc); ui.setClosedGroups(previous => ({ ...previous, [g.id]: false })); setFocus('r-' + result.id + '-name') }
