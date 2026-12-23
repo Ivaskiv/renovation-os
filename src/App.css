@@ -149,6 +149,7 @@
 .app-shell .nav-item.active{background:rgba(255,255,255,.12);color:#fff}
 .app-shell .nav-item:disabled{color:#91a99a;cursor:not-allowed}
 .app-shell .nav-item:disabled:hover{background:transparent;color:#91a99a}
+.app-shell .nav-soon{margin-left:auto;padding:2px 7px;border:1px solid #496b5b;border-radius:999px;font-size:11px;font-weight:600;color:#b7cbb9}
 .app-shell .nav-icon{display:flex;align-items:center;justify-content:center;flex:none;width:18px}
 .app-shell .nav-icon svg{width:18px;height:18px}
 .app-shell .nav-dot{width:8px;height:8px;background:#b9d94c}
