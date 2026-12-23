@@ -15,17 +15,18 @@ async function render(status, projects = [], language = 'ua') {
     return renderToStaticMarkup(createElement(Dashboard, { identity: { tenantId: 't', companyName: 'Company' }, onSignOut() {} }))
   } finally { await server.close() }
 }
-test('tenant project data renders its name and known state without fabricated financial data', async () => {
+test('home lists tenant objects as dense rows without fabricated figures before facts load', async () => {
   const html = await render('ready', [{ id: '1', tenant_id: 't', name: '<Site>', customer_name: null, state: 'DRAFT' }])
-  assert.match(html, /&lt;Site&gt;/); assert.doesNotMatch(html, /Чернетка/); assert.match(html, /unified-project-card/)
-  assert.match(html, /Призначення недоступні/); assert.match(html, /Підтверджені дані недоступні/)
-  assert.doesNotMatch(html, /<Site>|Kč|Годин: 0/)
+  assert.match(html, /&lt;Site&gt;/); assert.match(html, /class="home-row"/); assert.doesNotMatch(html, /<Site>/)
+  assert.match(html, /Активні об’єкти/); assert.match(html, /Потребує уваги/); assert.match(html, /Сьогодні/)
+  assert.doesNotMatch(html, /unified-project-card|Kč/)
+  assert.match(html, /aria-pressed="true"[^>]*>Активні/)
 })
 test('loading, error, empty and Czech states are distinct', async () => {
   assert.match(await render('loading'), /Завантаження об’єктів/)
   assert.match(await render('error'), /Не вдалося завантажити об’єкти/)
   assert.match(await render('ready'), /Об’єктів ще немає/)
-  const cz = await render('ready', [], 'cz'); assert.match(cz, /Zatím nemáte žádné stavby/); assert.match(cz, /Dnešní plán/)
+  const cz = await render('ready', [], 'cz'); assert.match(cz, /Zatím nemáte žádné stavby/); assert.match(cz, /Vyžaduje pozornost/); assert.match(cz, /Přehled/)
 })
 test('dashboard reuses tenant project loader and guarded hash navigation', async () => {
   const source = await readFile(new URL('../src/app/Dashboard.tsx', import.meta.url), 'utf8')

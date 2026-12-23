@@ -7,7 +7,7 @@ import type { EstimateAnalysisRequest, EstimateLeaveGuard, Language } from '../f
 import type { OwnerIdentity } from '../features/auth/types'
 import { CrewWorkspace } from '../features/crew/CrewWorkspace'
 import { projectColorMap } from '../features/crew/calendar'
-import { ProjectsPanel, ProjectCard, listProjects } from '../features/projects/ProjectsPanel'
+import { ProjectsPanel, listProjects } from '../features/projects/ProjectsPanel'
 import type { Project } from '../features/projects/ProjectsPanel'
 import { OwnerAccount } from '../features/account/OwnerAccount'
 import { Plans } from '../features/subscriptions/Plans'
@@ -16,6 +16,8 @@ import { takeBillingReturn } from '../features/subscriptions/billing'
 import { useDeveloperPlan } from '../features/subscriptions/useDeveloperPlan'
 import type { AccountTab } from '../features/account/OwnerAccount'
 import { navigationHash, parseNavigation } from './navigation'
+import { HomeOverview } from './home/HomeOverview'
+import { pragueToday, useHomeFacts } from './home/useHomeFacts'
 import type { NavigationState, Section } from './navigation'
 import assistantIcon from '../../references/renovation-ai-assistant.png'
 
@@ -174,6 +176,8 @@ export function Dashboard({ onSignOut, identity, client }: { onSignOut: () => vo
   const [projectResult, setProjectResult] = useState<{ status: 'loading' | 'ready' | 'error'; projects: Awaited<ReturnType<typeof listProjects>> }>({ status: 'loading', projects: [] })
   const projectColors = projectColorMap(projectResult.projects.map(project => project.id))
   const showOverview = !projectsView && !plansView && !accountView && active !== 'shifts'
+  const todayIso = pragueToday(today)
+  const homeFacts = useHomeFacts(showOverview ? client : undefined, identity.tenantId, projectRevision, todayIso)
   useEffect(() => {
     if (!showOverview || !client) return
     let current = true
@@ -254,19 +258,7 @@ export function Dashboard({ onSignOut, identity, client }: { onSignOut: () => vo
       <main className="main" id="overview">
         <header className="topbar"><span className="topbar-company">{identity.companyName}</span><div className="topbar-right"><details className="profile-menu"><summary aria-label={language === 'ua' ? 'Профіль' : 'Profil'}><span className="avatar" aria-hidden="true">{Array.from(identity.companyName)[0].toLocaleUpperCase()}</span></summary><div className="profile-panel"><strong>{identity.companyName}</strong>{identity.email && <span>{identity.email}</span>}<button type="button" className="dashboard-signout" onClick={event => { event.currentTarget.closest('details')?.removeAttribute('open'); openOwnerAccount() }}>{language === 'ua' ? 'КАБІНЕТ ВЛАСНИКА' : 'ÚČET MAJITELE'}</button><button type="button" className="dashboard-signout" onClick={event => { event.currentTarget.closest('details')?.removeAttribute('open'); guardEstimateExit(() => { setProjectsView(false); setAccountView(false); setPlansView(true); window.scrollTo({ top: 0, behavior: 'smooth' }) }) }}>{language === 'ua' ? 'ТАРИФИ' : 'TARIFY'}</button><button type="button" className="dashboard-signout" onClick={() => guardEstimateExit(onSignOut)}>{language === 'ua' ? 'ВИЙТИ' : 'ODHLÁSIT SE'}</button></div></details><div className="languages" aria-label="Language"><button type="button" className={language === 'ua' ? 'selected' : ''} aria-pressed={language === 'ua'} onClick={() => setLanguage('ua')}>UA</button><button type="button" className={language === 'cz' ? 'selected' : ''} aria-pressed={language === 'cz'} onClick={() => setLanguage('cz')}>CZ</button></div></div></header>
         <div className="content dashboard-home" hidden={!showOverview}>
-          <div className="dashboard-hero"><div><p className="dashboard-eyebrow">{identity.companyName} · {new Intl.DateTimeFormat(language === 'ua' ? 'uk-UA' : 'cs-CZ', { dateStyle: 'long' }).format(today)}</p><h1>{t.title}</h1><p>{t.subtitle}</p></div><div className="dashboard-hero-actions"><button type="button" className="dashboard-primary" onClick={() => { setProjectAction(true); navigate('projects') }}>＋ {t.actions[0]}</button><button type="button" className="dashboard-hero-crew" onClick={() => navigate('shifts')}>{language === 'ua' ? 'ВІДКРИТИ ГРАФІК ↗' : 'OTEVŘÍT ROZVRH ↗'}</button></div></div>
-          <div className="dashboard-metrics">
-            <article><span>{language === 'ua' ? 'Активні STAVBY' : 'Aktivní stavby'}</span><strong>—</strong><small>{language === 'ua' ? 'Статус активності недоступний' : 'Stav aktivity není dostupný'}</small></article>
-            <article><span>{language === 'ua' ? 'Команда сьогодні' : 'Tým dnes'}</span><strong>—</strong><small>{language === 'ua' ? 'Призначення недоступні' : 'Přiřazení nejsou dostupná'}</small></article>
-            <article><span>{language === 'ua' ? 'Фінансовий стан' : 'Finanční stav'}</span><strong>—</strong><small>{language === 'ua' ? 'Підтверджені дані недоступні' : 'Potvrzené údaje nejsou dostupné'}</small></article>
-            <article><span>{language === 'ua' ? 'Потребує уваги' : 'Vyžaduje pozornost'}</span><strong>—</strong><small>{language === 'ua' ? 'Події недоступні' : 'Události nejsou dostupné'}</small></article>
-          </div>
-          <div className="dashboard-columns"><section className="dashboard-panel dashboard-projects"><div className="dashboard-panel-heading"><div><p className="dashboard-eyebrow">STAVBY</p><h2>{language === 'ua' ? 'Ваші об’єкти' : 'Vaše stavby'}</h2></div><button type="button" className="dashboard-link" onClick={() => navigate('projects')}>{language === 'ua' ? 'Усі об’єкти →' : 'Všechny stavby →'}</button></div>
-            {projectResult.status === 'loading' && <p className="dashboard-empty" role="status">{language === 'ua' ? 'Завантаження об’єктів…' : 'Načítání staveb…'}</p>}
-            {projectResult.status === 'error' && <p className="dashboard-empty" role="alert">{language === 'ua' ? 'Не вдалося завантажити об’єкти. Відкрийте список, щоб спробувати ще раз.' : 'Stavby se nepodařilo načíst. Otevřete seznam a zkuste to znovu.'}</p>}
-            {projectResult.status === 'ready' && (projectResult.projects.length === 0 ? <p className="dashboard-empty">{language === 'ua' ? 'Об’єктів ще немає. Створіть першу STAVBU.' : 'Zatím nemáte žádné stavby. Vytvořte první stavbu.'}</p> : <div className="dashboard-project-list">{projectResult.projects.map(project => <ProjectCard key={project.id} project={project} language={language} client={client} tenantId={identity.tenantId} color={projectColors.get(project.id)} onOpen={openProject} onDelete={item => projectCardAction(item, 'delete')} onArchive={item => projectCardAction(item, 'archive')} />)}</div>)}
-          </section><div className="dashboard-side"><section className="dashboard-panel"><p className="dashboard-eyebrow">{language === 'ua' ? 'ПЛАНУВАННЯ' : 'PLÁNOVÁNÍ'}</p><h2>{language === 'ua' ? 'План на сьогодні' : 'Dnešní plán'}</h2><p>{language === 'ua' ? 'Підтверджений графік і терміни поки недоступні.' : 'Potvrzený rozvrh a termíny zatím nejsou dostupné.'}</p><button type="button" className="dashboard-link" onClick={() => navigate('shifts')}>{language === 'ua' ? 'Бригада і графік →' : 'Tým a rozvrh →'}</button></section><section id="finance" className="dashboard-panel"><p className="dashboard-eyebrow">{language === 'ua' ? 'ФІНАНСИ' : 'FINANCE'}</p><h2>{language === 'ua' ? 'Фінансовий огляд' : 'Finanční přehled'}</h2><p>{language === 'ua' ? 'Підтверджені надходження та зобов’язання недоступні.' : 'Potvrzené příjmy a závazky nejsou dostupné.'}</p></section></div></div>
-          <section className="dashboard-quick"><div><p className="dashboard-eyebrow">{language === 'ua' ? 'ДІЇ' : 'AKCE'}</p><h2>{t.actionsTitle}</h2></div><div className="dashboard-quick-actions"><button type="button" onClick={() => { setProjectAction(true); navigate('projects') }}>＋ <span>{t.actions[0]}</span><span>↗</span></button><button type="button" onClick={() => navigate('shifts')}>◷ <span>{language === 'ua' ? 'БРИГАДА І ГРАФІК' : 'TÝM A ROZVRH'}</span><span>↗</span></button><button type="button" onClick={() => applyNavigation({ ...lastProjectRoute, workspace: 'estimate' }, 'push')}>▤ <span>{language === 'ua' ? 'КОШТОРИСИ' : 'ROZPOČTY'}</span><span>↗</span></button></div></section>
+          <HomeOverview language={language} companyName={identity.companyName} now={today} today={todayIso} projects={projectResult} facts={homeFacts} colors={projectColors} onOpen={openProject} onNew={() => { setProjectAction(true); navigate('projects') }} onCrew={() => navigate('shifts')} onAll={() => navigate('projects')} />
           <footer><span>RENOVATION OS <b> / </b> {t.footer}</span></footer>
         </div>
         {active === 'shifts' && !projectsView && !plansView && !accountView && <CrewWorkspace key={identity.tenantId} client={client} tenantId={identity.tenantId} language={language} loadProjects={listProjects} onOpenProject={openProject} onDeleteProject={item => projectCardAction(item, 'delete')} onArchiveProject={item => projectCardAction(item, 'archive')} onNewProject={() => { setProjectAction(true); navigate('projects') }} />}
