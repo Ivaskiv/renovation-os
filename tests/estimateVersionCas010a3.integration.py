@@ -13,6 +13,7 @@ ORIGINAL = (ROOT / 'supabase/migrations/20261115141320_project_working_estimate.
 LIFECYCLE = (ROOT / 'supabase/migrations/20261212200000_project_lifecycle_invoices.sql').read_text()
 MIGRATION = next((ROOT / 'supabase/migrations').glob('*_estimate_draft_write_guard.sql')).read_text()
 CAS = next((ROOT / 'supabase/migrations').glob('*_estimate_version_cas.sql')).read_text()
+REVOKE = next((ROOT / 'supabase/migrations').glob('*_revoke_unversioned_estimate_save.sql')).read_text()
 
 def docker(*args, input_text=None, check=True):
     return subprocess.run(['docker', *args], input=input_text, text=True, capture_output=True, check=check)
@@ -101,11 +102,15 @@ create table public.project_invoices(project_id uuid,status text);
     assert sql(f"select p.estimate_status||':'||p.estimate_version||':'||w.revision||':'||(w.document->>'contractPrice') from public.projects p join public.project_working_estimates w on w.project_id=p.id where p.id='{PROJECT}';").stdout.strip()=='draft:2:1:100'
     current=sql(auth()+f"select * from public.save_project_working_estimate('{TENANT}','{PROJECT}',1,'{{\"contractPrice\":\"250\"}}',2);")
     assert current.returncode==0
-    # The 4-argument signature stays callable during the deploy window (revoked by a follow-up migration),
+    # The 4-argument signature stayed callable during the deploy window (dropped below by the follow-up migration),
     # but it still refuses a non-draft estimate.
     sql(auth()+f"select public.set_project_lifecycle('{TENANT}','{PROJECT}','send',2);")
     old=sql(auth()+f"select * from public.save_project_working_estimate('{TENANT}','{PROJECT}',2,'{{}}');",check=False)
     assert old.returncode!=0 and 'read-only' in old.stderr, old.stderr
+    # After the follow-up migration the unversioned signature no longer exists.
+    sql(REVOKE)
+    gone=sql(auth()+f"select * from public.save_project_working_estimate('{TENANT}','{PROJECT}',2,'{{}}');",check=False)
+    assert gone.returncode!=0 and 'does not exist' in gone.stderr, gone.stderr
     setup_project()
     # A queued save from version 1 waits behind reopen and must fail after the lock is released.
     sql(auth()+f"select public.set_project_lifecycle('{TENANT}','{PROJECT}','send',0);")
