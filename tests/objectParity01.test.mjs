@@ -136,6 +136,9 @@ test('P1b: next action never requests a contract price for approved or started p
 test('P1b: object screen and locked price field use the canonical contract price', () => {
   const source = objectScreenSource()
   assert.match(source, /contractPriceCents\(L\.approved_contract_cents, doc\.contractPrice\)/)
-  assert.match(source, /price: cents === null \? '' : String\(cents \/ 100\)/)
+  /* Approved price wins; a draft keeps the typed text (no flicker); the owner brief gets the same price. */
+  assert.match(source, /price: shownPrice\(doc\.contractPrice\)/)
+  assert.match(source, /contractPriceCents\(L\.approved_contract_cents, ''\)/)
+  assert.match(source, /saved=\{\{ \.\.\.savedModel\.state, price: shownPrice\(saved\.contractPrice\) \}\}/)
   assert.match(source, /value=\{locked \? S\.price : doc\.contractPrice\}/)
 })
