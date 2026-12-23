@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { objectScreenSource } from './helpers/objectScreenSource.mjs'
 
 const sql = await readFile(new URL('../supabase/migrations/20261212120000_project_identity_update.sql', import.meta.url), 'utf8')
-const screen = await readFile(new URL('../src/features/objectScreen/ObjectScreen.tsx', import.meta.url), 'utf8')
+const screen = objectScreenSource()
 
 test('save_project_identity: owner-only, tenant-scoped, two columns, no broad grant', () => {
   assert.match(sql, /security definer set search_path = ''/)
