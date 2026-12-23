@@ -2,7 +2,8 @@
 // Same inputs and expected values. Sample data (initial(), demo portfolio) lives only in this test file.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { rowAmount, estimateTotals, marginCalc, costForecast, CATS, readiness, assistantContext, assistantNotes, chatReply, faqFind, TOURS, ownerBrief, invoiceSchedule, cashPosition, HELP, liveObj } from '../src/domain/objectScreen.ts'
+import { objectScreenSource } from './helpers/objectScreenSource.mjs'
+import { rowAmount, estimateTotals, marginCalc, costForecast, CATS, readiness, nextAction, assistantContext, assistantNotes, chatReply, faqFind, TOURS, ownerBrief, invoiceSchedule, cashPosition, HELP, liveObj } from '../src/domain/objectScreen.ts'
 
 const PROJECT_ID='26ec4c05-c9cb-4cf6-adaa-ff6823d7b9d5'
 function initial(){
@@ -97,3 +98,47 @@ function t(name,fn){ test(name,()=>{ assert.equal(!!fn(),true) }) }
     var j=JSON.stringify(assistantContext(s0,readiness(s0),3,PROJECT_ID));
     return j.indexOf('420777')<0&&j.indexOf('a@b.cz')<0&&j.indexOf(s0.project.customer)<0&&j.indexOf(s0.project.name)<0&&j.indexOf(PROJECT_ID)>-1; });
   t('семи перевіркам відповідає сім підказок UA і CZ',function(){ var ok=true; for(var n=1;n<=7;n++){ ok=ok&&!!HELP[n].ua.tip&&!!HELP[n].cz.tip; } return ok; });
+
+
+test('P1b: approved estimate without document price is at the work stage', () => {
+  const s = initial(); s.approved = true; s.version.status = 'approved'
+  const R = readiness(s)
+  assert.equal(R.stages.find(stage => stage.cur)?.id, 3)
+  assert.deepEqual(R.stages.map(stage => stage.done), [true, true, false, false])
+  assert.equal(R.c[5].ok, false)
+})
+
+test('P1b: started project is at the invoice stage even with missing estimate checks', () => {
+  const s = initial(); s.started = true; s.approved = true; s.version.status = 'approved'; s.groups = []
+  const R = readiness(s)
+  assert.equal(R.stages.find(stage => stage.cur)?.id, 4)
+  assert.deepEqual(R.stages.map(stage => stage.done), [true, true, true, false])
+  assert.equal(R.c[1].ok, false)
+})
+
+test('P1b: sent estimate completes the first two stages despite missing contact and price', () => {
+  const s = initial(); s.version.status = 'sent'
+  const R = readiness(s)
+  assert.deepEqual(R.stages.map(stage => stage.done), [true, true, false, false])
+  assert.equal(R.stages.find(stage => stage.cur)?.id, 3)
+  assert.equal(R.stages[2].lock, true)
+})
+
+test('P1b: next action never requests a contract price for approved or started projects', () => {
+  const s = initial(); s.version.status = 'approved'; s.approved = true
+  assert.notEqual(nextAction(s, readiness(s)).t, 'Вкажіть договірну ціну')
+  s.started = true; s.approved = false
+  assert.notEqual(nextAction(s, readiness(s)).t, 'Вкажіть договірну ціну')
+  s.started = false; s.version.status = 'draft'
+  assert.equal(nextAction(s, readiness(s)).t, 'Вкажіть договірну ціну')
+})
+
+test('P1b: object screen and locked price field use the canonical contract price', () => {
+  const source = objectScreenSource()
+  assert.match(source, /contractPriceCents\(L\.approved_contract_cents, doc\.contractPrice\)/)
+  /* Approved price wins; a draft keeps the typed text (no flicker); the owner brief gets the same price. */
+  assert.match(source, /price: shownPrice\(doc\.contractPrice\)/)
+  assert.match(source, /contractPriceCents\(L\.approved_contract_cents, ''\)/)
+  assert.match(source, /saved=\{\{ \.\.\.savedModel\.state, price: shownPrice\(saved\.contractPrice\) \}\}/)
+  assert.match(source, /value=\{locked \? S\.price : doc\.contractPrice\}/)
+})
