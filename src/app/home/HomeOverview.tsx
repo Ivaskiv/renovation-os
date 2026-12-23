@@ -1,0 +1,110 @@
+import { useMemo, useState } from 'react'
+import type { Language } from '../../features/estimates'
+import type { Project } from '../../features/projects/ProjectsPanel'
+import { STAGE_LABEL, attentionItems, attentionText, contractPriceCents, crowns, matchesFilter, moneySummary, newestFirst, stageOf, todaySites } from '../../domain/portfolio'
+import type { HomeFilter, ProjectFacts } from '../../domain/portfolio'
+import type { HomeFacts } from './useHomeFacts'
+import './home.css'
+
+/* Home: four live figures, one dense list of objects (newest first) that fits the screen, and what needs the owner today. */
+const LIST_LIMIT = 12
+type Props = {
+  language: Language; companyName: string; now: Date; today: string
+  projects: { status: 'loading' | 'ready' | 'error'; projects: Project[] }
+  facts: HomeFacts; colors: Map<string, string>
+  onOpen: (id: string) => void; onNew: () => void; onCrew: () => void; onAll: () => void
+}
+
+export function HomeOverview({ language, companyName, now, today, projects, facts, colors, onOpen, onNew, onCrew, onAll }: Props) {
+  const ua = language === 'ua', L = (u: string, c: string) => (ua ? u : c)
+  const [filter, setFilter] = useState<HomeFilter>('active')
+  const known = facts.status === 'ready' && !facts.unavailable.lifecycle
+  const all: ProjectFacts[] = useMemo(() => newestFirst(projects.projects.map(p => {
+    const f = facts.lifecycle.get(p.id) ?? {}
+    return { id: p.id, name: p.name, customer: p.customer_name, createdAt: f.createdAt ?? null, estimateStatus: f.estimateStatus ?? 'draft', estimateVersion: f.estimateVersion ?? 1, sentAt: f.sentAt ?? null, workStatus: f.workStatus ?? 'not_started', approvedCents: f.approvedCents ?? null, documentPrice: f.documentPrice ?? null }
+  })), [projects.projects, facts.lifecycle])
+  const active = all.filter(p => stageOf(p) !== 'done')
+  const shown = all.filter(p => matchesFilter(stageOf(p), filter))
+  const attention = known ? attentionItems(active, facts.invoices, today) : []
+  const money = moneySummary(all, facts.invoices, today)
+  const sites = todaySites(facts.today, all)
+  const people = new Set(facts.today.filter(a => sites.some(s => s.projectId === a.projectId)).map(a => a.memberId)).size
+  const count = (f: HomeFilter) => all.filter(p => matchesFilter(stageOf(p), f)).length
+  const inWork = active.filter(p => stageOf(p) === 'work').length
+  const inEstimate = active.filter(p => matchesFilter(stageOf(p), 'estimate')).length
+  const longDate = new Intl.DateTimeFormat(ua ? 'uk-UA' : 'cs-CZ', { weekday: 'long', day: 'numeric', month: 'long' }).format(now)
+  const date = longDate.charAt(0).toLocaleUpperCase() + longDate.slice(1)
+  const created = (iso: string | null) => (iso ? new Intl.DateTimeFormat('cs-CZ', { day: 'numeric', month: 'numeric', year: '2-digit' }).format(new Date(iso)) : '')
+  const dash = '—', ready = facts.status === 'ready', loadingNote = L('завантажуємо…', 'načítáme…')
+
+  return <div className="home">
+    <header className="home-head">
+      <div><p className="home-eyebrow">{companyName} · {date}</p><h1>{L('Огляд', 'Přehled')}</h1></div>
+      <div className="home-head-actions">
+        <button type="button" className="home-btn" onClick={onCrew}>{L('Графік бригади', 'Rozvrh týmu')}</button>
+        <button type="button" className="home-btn primary" onClick={onNew}>＋ {L('Новий об’єкт', 'Nová stavba')}</button>
+      </div>
+    </header>
+
+    <section id="finance" className="home-kpis" aria-label={L('Головні цифри', 'Hlavní čísla')}>
+      <article><span>{L('Активні об’єкти', 'Aktivní stavby')}</span><strong>{projects.status === 'ready' ? active.length : dash}</strong>
+        <small>{known ? L(`у роботі ${inWork} · кошторис ${inEstimate}`, `probíhá ${inWork} · rozpočet ${inEstimate}`) : loadingNote}</small></article>
+      <article><span>{L('Сьогодні на об’єктах', 'Dnes na stavbách')}</span><strong>{facts.status === 'ready' && !facts.unavailable.crew ? people : dash}</strong>
+        <small>{!ready ? loadingNote : facts.unavailable.crew ? L('графік недоступний', 'rozvrh není dostupný') : sites.length ? L(`людей · об’єктів: ${sites.length}`, `lidí · staveb: ${sites.length}`) : L('на сьогодні нікого не заплановано', 'na dnes nikdo naplánován')}</small></article>
+      <article><span>{L('Отримано', 'Přijato')}</span><strong>{facts.status === 'ready' && !facts.unavailable.invoices ? crowns(money.receivedCents) : dash}</strong>
+        <small className={money.overdueCents ? 'warn' : ''}>{!ready ? loadingNote : facts.unavailable.invoices ? L('рахунки недоступні', 'faktury nejsou dostupné') : money.overdueCents ? L(`прострочено ${crowns(money.overdueCents)}`, `po splatnosti ${crowns(money.overdueCents)}`) : L(`очікуємо ${crowns(money.expectedCents)}`, `očekáváme ${crowns(money.expectedCents)}`)}</small></article>
+      <article className={attention.length ? 'alert' : ''}><span>{L('Потребує уваги', 'Vyžaduje pozornost')}</span><strong>{known ? attention.length : dash}</strong>
+        <small>{!known ? L('перевіряємо…', 'kontrolujeme…') : attention.length ? L('спершу: ', 'nejdřív: ') + attention[0].projectName : L('усе під контролем', 'vše pod kontrolou')}</small></article>
+    </section>
+
+    <div className="home-grid">
+      <section className="home-panel home-list" aria-labelledby="home-list-title">
+        <div className="home-panel-head">
+          <h2 id="home-list-title">{L('Об’єкти', 'Stavby')}</h2>
+          <div className="home-filter" role="group" aria-label={L('Фільтр', 'Filtr')}>
+            {(['active', 'estimate', 'all'] as HomeFilter[]).map(f => <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>
+              {f === 'active' ? L('Активні', 'Aktivní') : f === 'estimate' ? L('Кошторис', 'Rozpočet') : L('Усі', 'Všechny')} <b>{count(f)}</b></button>)}
+          </div>
+        </div>
+        {projects.status === 'loading' && <p className="home-empty" role="status">{L('Завантаження об’єктів…', 'Načítání staveb…')}</p>}
+        {projects.status === 'error' && <p className="home-empty" role="alert">{L('Не вдалося завантажити об’єкти. Відкрийте список, щоб спробувати ще раз.', 'Stavby se nepodařilo načíst. Otevřete seznam a zkuste to znovu.')}</p>}
+        {projects.status === 'ready' && all.length === 0 && <div className="home-empty"><p>{L('Об’єктів ще немає. Створіть перший — кошторис можна імпортувати з Excel.', 'Zatím nemáte žádné stavby. Vytvořte první — rozpočet lze načíst z Excelu.')}</p><button type="button" className="home-btn primary" onClick={onNew}>＋ {L('Новий об’єкт', 'Nová stavba')}</button></div>}
+        {projects.status === 'ready' && all.length > 0 && shown.length === 0 && <p className="home-empty">{L('У цьому фільтрі об’єктів немає.', 'V tomto filtru nejsou žádné stavby.')}</p>}
+        {shown.length > 0 && <ul className="home-rows">{shown.slice(0, LIST_LIMIT).map(p => {
+          const stage = stageOf(p), price = contractPriceCents(p.approvedCents, p.documentPrice)
+          return <li key={p.id}><button type="button" className="home-row" onClick={() => onOpen(p.id)}>
+            <span className="home-row-mark" style={{ backgroundColor: colors.get(p.id) }} aria-hidden="true" />
+            <span className="home-row-name"><strong>{p.name}</strong><small>{[p.customer || L('клієнт не вказаний', 'zákazník neuveden'), p.createdAt ? L('від ', 'od ') + created(p.createdAt) : ''].filter(Boolean).join(' · ')}</small></span>
+            {!known ? <span /> : <span className={'home-stage ' + stage}>{STAGE_LABEL[stage][ua ? 0 : 1]}{stage !== 'draft' && stage !== 'work' && stage !== 'done' ? ` · v${p.estimateVersion}` : ''}</span>}
+            <span className="home-row-price">{price !== null ? crowns(price) : <em>{L('ціни ще немає', 'bez ceny')}</em>}</span>
+            <span className="home-row-go" aria-hidden="true">›</span>
+          </button></li>
+        })}</ul>}
+        {shown.length > LIST_LIMIT && <button type="button" className="home-more" onClick={onAll}>{L(`Ще ${shown.length - LIST_LIMIT} — усі об’єкти →`, `Dalších ${shown.length - LIST_LIMIT} — všechny stavby →`)}</button>}
+        {shown.length > 0 && shown.length <= LIST_LIMIT && <button type="button" className="home-more" onClick={onAll}>{L('Усі об’єкти й архів →', 'Všechny stavby a archiv →')}</button>}
+      </section>
+
+      <aside className="home-side">
+        <section className="home-panel" aria-labelledby="home-attention-title">
+          <div className="home-panel-head"><h2 id="home-attention-title">{L('Потребує уваги', 'Vyžaduje pozornost')}</h2></div>
+          {!known ? <p className="home-empty">{L('Перевіряємо стан об’єктів…', 'Kontrolujeme stav staveb…')}</p>
+            : attention.length === 0 ? <p className="home-ok">{L('Нічого термінового. Усі кошториси й рахунки в порядку.', 'Nic naléhavého. Rozpočty i faktury jsou v pořádku.')}</p>
+            : <ul className="home-attention">{attention.slice(0, 6).map((a, i) => <li key={a.kind + a.projectId + i} className={a.kind}>
+              <button type="button" onClick={() => onOpen(a.projectId)}><strong>{a.projectName}</strong><span>{attentionText(a, ua)}</span></button></li>)}</ul>}
+        </section>
+        <section className="home-panel" aria-labelledby="home-today-title">
+          <div className="home-panel-head"><h2 id="home-today-title">{L('Сьогодні', 'Dnes')}</h2><button type="button" className="home-link" onClick={onCrew}>{L('Графік →', 'Rozvrh →')}</button></div>
+          {!ready ? <p className="home-empty">{L('Завантажуємо графік…', 'Načítáme rozvrh…')}</p> : facts.unavailable.crew ? <p className="home-empty">{L('Графік бригади недоступний.', 'Rozvrh týmu není dostupný.')}</p>
+            : sites.length === 0 ? <p className="home-empty">{L('На сьогодні нікого не заплановано.', 'Na dnes není nikdo naplánován.')}</p>
+            : <ul className="home-today">{sites.map(s => <li key={s.projectId}><span className="home-row-mark" style={{ backgroundColor: colors.get(s.projectId) }} aria-hidden="true" /><span><strong>{s.projectName}</strong><small>{s.people.join(', ')}</small></span><b>{s.people.length}</b></li>)}</ul>}
+        </section>
+        {known && money.contractCents > 0 && <section className="home-panel home-money">
+          <div className="home-panel-head"><h2>{L('Гроші', 'Peníze')}</h2></div>
+          <dl><div><dt>{L('Договори в роботі', 'Smlouvy v realizaci')}</dt><dd>{crowns(money.contractCents)}</dd></div>
+            <div><dt>{L('Отримано', 'Přijato')}</dt><dd>{crowns(money.receivedCents)}</dd></div>
+            <div><dt>{L('Очікуємо', 'Očekáváme')}</dt><dd>{crowns(money.expectedCents)}</dd></div></dl>
+        </section>}
+      </aside>
+    </div>
+  </div>
+}

@@ -27,7 +27,7 @@ try {
   })
   test('dashboard with no verified project source does not display historic business values', () => {
     const html = renderToStaticMarkup(createElement(Dashboard, { identity: { tenantId: 'a', companyName: 'VIRASRO' }, onSignOut: () => {} }))
-    assert.match(html, /VIRASRO/); assert.match(html, /Завантаження об’єктів/); assert.match(html, /Призначення недоступні/)
+    assert.match(html, /VIRASRO/); assert.match(html, /Завантаження об’єктів/); assert.match(html, /Потребує уваги/)
     assert.doesNotMatch(html, /359[\s\u00a0]+750|kralupy2|PREVIEW|TEST|Тестов/i)
   })
   test('overview removes numbered kickers and duplicate projects while retaining navigation and actions in UA and CZ', async () => {
