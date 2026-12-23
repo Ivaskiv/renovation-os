@@ -1,7 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-const screen = readFileSync(new URL('../src/features/objectScreen/ObjectScreen.tsx', import.meta.url), 'utf8')
+import { objectScreenSource } from './helpers/objectScreenSource.mjs'
+const screen = objectScreenSource()
 const css = readFileSync(new URL('../src/features/objectScreen/objectScreen.css', import.meta.url), 'utf8')
 
 test('autosave: no Save buttons for the estimate or the brief, one status pill', () => {
