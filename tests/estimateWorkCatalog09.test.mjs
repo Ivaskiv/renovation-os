@@ -16,8 +16,8 @@ try {
     assert.equal(legacy.catalogItemId, undefined)
     document.rows.work = selected
     let saved
-    const client = { rpc: async (_name, args) => { saved = structuredClone(args.p_document); return { data: [{ revision: 1 }], error: null } }, from: name => ({ select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: name === 'project_working_estimates' ? { document: saved, revision: 1 } : null, error: null }) }) }) }) }) }
-    await saveWorkingEstimate(client, 'tenant', 'project', 0, document)
+    const client = { rpc: async (_name, args) => { saved = structuredClone(args.p_document); return { data: [{ revision: 1 }], error: null } }, from: name => ({ select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: name === 'projects' ? { estimate_version: 1 } : name === 'project_working_estimates' ? { document: saved, revision: 1 } : null, error: null }) }) }) }) }) }
+    await saveWorkingEstimate(client, 'tenant', 'project', 0, document, 1)
     const reloaded = await readWorkingEstimate(client, 'tenant', 'project')
     assert.equal(reloaded.document.rows.work[0].catalogItemId, item.id)
     for (const key of ['unit', 'quantity', 'rate', 'source']) assert.deepEqual(reloaded.document.rows.work[0][key], legacy[key])
