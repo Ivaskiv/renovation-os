@@ -1,6 +1,6 @@
-.cs{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,320px);gap:12px;margin-top:18px;align-items:start}
+.cs{container-type:inline-size;display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,320px);gap:12px;margin-top:18px;align-items:start}
 .cs-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.cs-head h2{margin:0}
-.cs-scroll{overflow-x:auto;border:1px solid var(--border);border-radius:8px}
+.cs-scroll{position:relative;overflow-x:auto;border:1px solid var(--border);border-radius:8px}
 .cs-grid{width:100%;border-collapse:collapse;min-width:760px;font-size:13px}
 .cs-grid th,.cs-grid td{border-bottom:1px solid var(--border);padding:6px;text-align:left;vertical-align:middle}
 .cs-grid thead th{background:var(--surface-soft);font-weight:700;text-align:center}.cs-grid thead th small{display:block;font-weight:400;color:var(--text-muted)}
@@ -23,3 +23,25 @@
 .cs-members button{padding:4px 8px;font-size:12px}.cs-check{display:flex;gap:6px;align-items:center;font-size:13px;margin-top:8px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(max-width:1050px){.cs{grid-template-columns:minmax(0,1fr)}}
+.cs>*,.cs .crew-panel{min-width:0}
+/* Phone: one day at a time instead of the 7-day table (layout follows the schedule's own width). */
+.cs-day{display:none}
+@container (max-width:700px){
+  .cs-scroll{display:none}
+  .cs-day{display:block;margin-top:10px}
+  .cs-day-tabs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+  .cs-day-tabs button{display:flex;flex-direction:column;align-items:center;gap:1px;min-height:56px;padding:6px 2px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text);font:inherit}
+  .cs-day-tabs button.off{background:var(--surface-soft)}
+  .cs-day-tabs button.today{border-color:var(--pine,#2f5848)}
+  .cs-day-tabs button[aria-selected=true]{background:var(--sidebar,#193c31);border-color:var(--sidebar,#193c31);color:#fff}
+  .cs-day-tabs b{font-size:13px}.cs-day-tabs small{font-size:11px;opacity:.8}.cs-day-tabs i{font-style:normal;font-size:11px;font-weight:700;min-height:13px}
+  .cs-day-sites{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+  .cs-day-sites li{display:flex;gap:8px;align-items:center;padding:6px 10px;border:1px solid var(--border);border-left:4px solid;border-radius:8px;font-size:13px}
+  .cs-day-people{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+  .cs-day-people li{display:grid;gap:6px;padding:10px 12px;border:1px solid var(--border);border-left:4px solid var(--border);border-radius:10px;background:var(--surface)}
+  .cs-day-people li.bad{background:var(--danger-soft,#fde8e8)}.cs-day-people li.inactive{opacity:.55}
+  .cs-day-people b,.cs-day-people small{display:block}.cs-day-people small{color:var(--text-muted);font-size:12px}
+  .cs-day-people select{width:100%;min-height:44px;padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:15px}
+  .cs-form input,.cs-form button,.cs-members button,.crew-week-controls button{min-height:44px}
+  .cs-members li{min-height:44px}
+}

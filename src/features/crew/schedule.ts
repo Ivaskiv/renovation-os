@@ -10,7 +10,8 @@ export function isoDay(date: Date): string {
 export function weekDays(start: Date): string[] {
   return Array.from({ length: 7 }, (_, i) => { const d = new Date(start); d.setDate(d.getDate() + i); return isoDay(d) })
 }
-export const isWorkday = (iso: string) => { const d = new Date(iso + 'T12:00:00').getDay(); return d !== 0 && d !== 6 }
+/* Working week Mon–Sat (TZ: crew schedule Mon–Sat); only Sunday is off. */
+export const isWorkday = (iso: string) => new Date(iso + 'T12:00:00').getDay() !== 0
 
 /* Objects that can take people: approved estimate and not finished. */
 export function plannable(projects: ScheduleProject[]): ScheduleProject[] {
