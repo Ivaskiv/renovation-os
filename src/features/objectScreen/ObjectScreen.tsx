@@ -10,7 +10,8 @@ import { useWorkCatalog } from './useWorkCatalog'
 import { MaterialCalcDialog, QtyCalcDialog } from './CalcTools'
 import { invoiceSlots, lifecycleError, useLifecycle } from './useLifecycle'
 import { readWorkingEstimate, saveWorkingEstimate } from '../estimates/services/estimate'
-import { CATS, assistantNotes, chatReply, estimateTotals, fmt, num, readiness, toCents, type Lang, type ObjectState } from '../../domain/objectScreen'
+import { CATS, assistantNotes, chatReply, estimateTotals, fmt, readiness, type Lang, type ObjectState } from '../../domain/objectScreen'
+import { contractPriceCents } from '../../domain/portfolio'
 import { setPrice, setWorkField, toScreenModel, briefPatchFromDraft, type BriefDraft, type BriefValues, type ProjectRecord, addMaterialCost } from '../../domain/objectScreenAdapter'
 import { Drawer } from './AssistantDrawer'
 import { BriefCard } from './BriefCard'
@@ -86,8 +87,9 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
   const model = useMemo(() => toScreenModel(doc, live, brief), [doc, live, brief])
   const savedModel = useMemo(() => toScreenModel(saved, live, brief), [saved, live, brief])
   const L = lc.lifecycle
-  const contractCents = L.approved_contract_cents ?? toCents(num(doc.contractPrice))
-  const S: ObjectState = { ...model.state, version: { n: L.estimate_version, status: L.estimate_status, sentAt: L.estimate_sent_at }, approved: L.estimate_status === 'approved', started: L.work_status !== 'not_started', inv: L.estimate_status === 'approved' ? invoiceSlots(lc.invoices, contractCents) : [] }
+  const cents = contractPriceCents(L.approved_contract_cents, doc.contractPrice)
+  const contractCents = cents ?? 0
+  const S: ObjectState = { ...model.state, price: cents === null ? '' : String(cents / 100), version: { n: L.estimate_version, status: L.estimate_status, sentAt: L.estimate_sent_at }, approved: L.estimate_status === 'approved', started: L.work_status !== 'not_started', inv: L.estimate_status === 'approved' ? invoiceSlots(lc.invoices, contractCents) : [] }
   const priceLocked = L.estimate_status === 'sent' || L.estimate_status === 'approved'
   /* P1a: the server saves only a draft estimate; a sent, approved or rejected one changes only through a new version (before work starts) or, later, an addendum. */
   const estimateLocked = lc.status === 'loading' || (lc.status === 'ready' && L.estimate_status !== 'draft' && L.estimate_status !== 'rejected')
