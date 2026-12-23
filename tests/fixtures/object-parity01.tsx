@@ -7,7 +7,7 @@ import '../../src/App.css'
 
 const params = new URLSearchParams(location.search)
 const id = '26ec4c05-c9cb-4cf6-adaa-ff6823d7b9d5'
-const project = { id, tenant_id: 'test', name: 'Тестова ставба', estimate_version: 1, customer_name: 'Клієнт1', state: 'DRAFT', archived_at: null, archive_revision: 0 }
+const project = { id, tenant_id: 'test', name: 'Тестова ставба', estimate_version: 1, estimate_status: params.get('status') ?? 'draft', work_status: 'not_started', approved_contract_cents: params.get('status') === 'approved' ? 16210500 : null, customer_name: 'Клієнт1', state: 'DRAFT', archived_at: null, archive_revision: 0 }
 const brief = { id, tenant_id: 'test', brief_revision: 1, customer_contact: params.get('contact') ?? null, project_address: null, project_type: null, work_description: null, measurements: { area_m2: 39, rooms: 4 }, customer_budget: 350000, customer_budget_currency: 'CZK', material_purchasing_responsibility: 'we', delivery_responsibility: 'we', requested_start_date: '2026-12-01', requested_end_date: '2027-02-01' }
 let n = 0
 const row = (description: string, quantity: string, unit: string, rate: string, mat?: [string, 'contractor' | 'client']) => ({ id: n++, stableId: 'row:' + n, kind: 'item', description, quantity, unit, rate, purchaser: '', ...(mat ? { costs: { materials: mat[0] }, materialPayer: mat[1] } : {}) })
@@ -28,7 +28,7 @@ let revision = 1
 ;(window as unknown as { saves: unknown[] }).saves = []
 const client = {
   from: (table: string) => ({ select: () => { let projectId = ''; const chain = { eq: (column: string, value: string) => { if (column === 'id') projectId = value; return chain }, or: async () => ({ data: [], error: null }),
-    order: async () => ({ data: table === 'projects' ? [project] : [], error: null }),
+    order: () => chain, then: (resolve: (value: unknown) => void) => resolve({ data: table === 'projects' ? [project] : [], error: null }),
     maybeSingle: async () => ({ data: table === 'projects' ? (projectId === id ? { ...project, ...brief } : null) : table === 'project_working_estimates' ? { revision, document } : null, error: null }) }; return chain } }),
   rpc: async (name: string, params: Record<string, unknown>) => { (window as unknown as { saves: unknown[] }).saves.push({ name, params }); if (name === 'save_project_working_estimate') { revision++; return { data: [{ revision }], error: null } } return { data: null, error: { message: 'unsupported' } } },
   auth: { getUser: async () => ({ data: { user: { id: 'test' } }, error: null }) },

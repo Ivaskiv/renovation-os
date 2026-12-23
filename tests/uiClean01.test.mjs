@@ -9,7 +9,7 @@ test('autosave: no Save buttons for the estimate or the brief, one status pill',
   assert.doesNotMatch(screen, />\{status === 'saving' \? 'Збереження…' : 'Зберегти'\}</)
   assert.doesNotMatch(screen, /'Зберегти відомості'/)
   assert.match(screen, /window\.setTimeout\(\(\) => \{ void saveRef\.current\(\) \}, 800\)/)
-  assert.match(screen, /Збережено\{savedAt/)
+  assert.match(screen, /t\(["']Збережено["']\)\}\{savedAt/)
   assert.doesNotMatch(screen, /showToast\('Збережено'\)|showToast\('Відомості збережено'\)/)
 })
 test('no per-row material line unless the row already holds a material sum', () => {
@@ -29,6 +29,6 @@ test('only the chosen stage is on screen; locked stages show one line, not cards
   assert.doesNotMatch(screen, /Тут лише <b>додаткові<\/b> матеріали/)
 })
 test('calculator icon: on every quantity field and «Порахувати матеріал» in my costs', () => {
-  assert.match(screen, /aria-label="Порахувати кількість за площею"[^>]*><CalcIcon/)
-  assert.match(screen, /<CalcIcon size=\{16\} \/> Порахувати матеріал/)
+  assert.match(screen, /aria-label=\{t\(["']Порахувати кількість за площею["']\)\}[^>]*><CalcIcon/)
+  assert.match(screen, /<CalcIcon size=\{16\} \/>\{t\(["'] Порахувати матеріал["']\)\}/)
 })

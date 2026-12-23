@@ -3,7 +3,7 @@ import type { CatalogItem } from './useWorkCatalog'
 import type { Reply } from '../../domain/objectScreen'
 
 /* Types shared by the object screen parts (moved from ObjectScreen.tsx without changes). */
-export type Toast = { text: string; undo?: () => void }
+export type Toast = { text: string; undo?: () => void; userTerms?: string[] }
 
 export type ChatMsg = { who: 'me'; text: string } | ({ who: 'ai' } & Reply)
 
