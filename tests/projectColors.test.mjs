@@ -29,8 +29,10 @@ test('same project color reaches dashboard, projects and crew without changing d
     const crew = renderToStaticMarkup(createElement(ProjectCards, { projects: [project], language: 'ua' }))
     for (const html of [dashboard, projects, crew]) { assert.ok(html.includes(`background-color:${projectColor(project.id)}`)); assert.doesNotMatch(html, /Чернетка|Активна|>ВІДКРИТИ STAVBU</) }
     /* Home shows dense rows (archive and delete live in the objects list); full cards stay in Objects and Crew. */
-    for (const html of [projects, crew]) { assert.match(html, /unified-project-card/); assert.match(html, /aria-label="Відкрити STAVBA"/); assert.match(html, /project-card-archive/); assert.match(html, /project-card-delete/); assert.match(html, /Архівування недоступне/) }
-    assert.match(dashboard, /class="home-row"/); assert.match(projects, /saved-project/); assert.match(crew, /crew-project/)
+    /* Crew shows compact tiles (crew-tile); the full card with archive and delete lives in Objects. */
+    assert.match(crew, /class="crew-tile"/)
+    for (const html of [projects]) { assert.match(html, /unified-project-card/); assert.match(html, /aria-label="Відкрити STAVBA"/); assert.match(html, /project-card-archive/); assert.match(html, /project-card-delete/); assert.match(html, /Архівування недоступне/) }
+    assert.match(dashboard, /class="home-row"/); assert.match(projects, /saved-project/); assert.match(crew, /crew-tile/)
   } finally { await server.close() }
 })
 test('project colors provide readable white text and remain separate from brand colors', async () => {
