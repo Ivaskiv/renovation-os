@@ -1,3 +1,6 @@
+import { translateObjectCopy } from '../../domain/i18n/objectCopy'
+import { MissingCs } from './MissingCs'
+import { useT } from '../../shared/i18n/useT'
 /* Live object screen (OBJECT-PARITY-01). Structure, copy and order follow docs/preview/object_screen.html.
    Money logic lives in src/domain/objectScreen.ts; persistence goes through the existing working-estimate reader/writer. */
 import './objectScreen.css'
@@ -38,6 +41,7 @@ type Props = {
 
 
 export function ObjectScreen({ client, tenantId, project, language, loadBrief, saveBrief, saveIdentity, onBack, onDelete, canDelete, registerLeaveGuard }: Props) {
+  const t = useT(language)
   const [doc, setDoc] = useState<WorkingEstimate>(() => emptyEstimate())
   const [saved, setSaved] = useState<WorkingEstimate>(() => emptyEstimate())
   const [revision, setRevision] = useState(0)
@@ -61,7 +65,9 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
   const [delError, setDelError] = useState(false)
   const [toast, setToast] = useState<Toast | null>(null)
   const [drawer, setDrawer] = useState<{ n: number } | null>(null)
-  const [lang, setLang] = useState<Lang>(language === 'cz' ? 'cz' : 'ua')
+  const [assistantLanguage, setAssistantLanguage] = useState({ screen: language, value: language })
+  const lang = assistantLanguage.screen === language ? assistantLanguage.value : language
+  const setLang = (value: Lang) => setAssistantLanguage({ screen: language, value })
   const [chat, setChat] = useState<ChatMsg[]>([])
   const [chatText, setChatText] = useState('')
   const [tour, setTour] = useState<{ id: string; i: number; fresh: boolean } | null>(null)
@@ -100,7 +106,7 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
   const dirty = status !== 'loading' && status !== 'loadError' && JSON.stringify(doc) !== JSON.stringify(saved)
   const notes = assistantNotes(S, R)
 
-  const showToast = useCallback((text: string, undo?: () => void) => setToast({ text, undo }), [])
+  const showToast = useCallback((text: string, undo?: () => void, userTerms?: string[]) => setToast({ text, undo, userTerms }), [])
   const briefDirty = Object.keys(briefDraft).length > 0
   useEffect(() => {
     if (!briefDirty) return
@@ -121,7 +127,7 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
       const code = error instanceof Error ? error.message : 'error'
       setBriefState(code === 'invalid' ? 'invalid' : code === 'conflict' ? 'conflict' : 'error')
     } finally { briefLock.current = false }
-  }, [briefDraft, model, brief, saveBrief, saveIdentity, identity, showToast])
+  }, [briefDraft, model, brief, saveBrief, saveIdentity, identity])
   const rename = useCallback(async (name: string) => {
     try { setIdentity(await saveIdentity(name, identity.customer_name ?? '')); showToast('Назву збережено') } catch { showToast('Не вдалося зберегти назву') }
   }, [saveIdentity, identity, showToast])
@@ -260,37 +266,38 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
   async function leaveSave() { if (await save()) { setDialog(null); const next = leaveNext.current; leaveNext.current = null; next?.() } }
   function leaveOut() { setDoc(saved); setDialog(null); const next = leaveNext.current; leaveNext.current = null; showToast('Вийшли без збереження'); window.setTimeout(() => next?.(), 0) }
 
-  if (status === 'loading') return <div className="object-screen" ref={root}><div className="wrap"><p className="msg" role="status">Завантаження…</p></div></div>
-  if (status === 'loadError') return <div className="object-screen" ref={root}><div className="wrap"><div className="note bad" role="alert"><span>⚠</span><span>Не вдалося завантажити кошторис. Оновіть сторінку.</span></div></div></div>
+  if (status === 'loading') return <div className="object-screen" ref={root}><div className="wrap"><p className="msg" role="status">{t("Завантаження…")}</p></div></div>
+  if (status === 'loadError') return <div className="object-screen" ref={root}><div className="wrap"><div className="note bad" role="alert"><span>⚠</span><span>{t("Не вдалося завантажити кошторис. Оновіть сторінку.")}</span></div></div></div>
 
   const curStage = R.stages.find(st => st.cur)?.id ?? 4
   const view = viewPick ?? curStage
   const ui = { closedGroups, setClosedGroups, closedCosts, setClosedCosts, go }
   return <div className="object-screen" ref={root}>
     <div className="wrap">
-      <Header S={S} R={R} dirty={dirty} status={status} savedAt={savedAt} menu={menu} menuRef={menuRef} canDelete={canDelete} onBack={onBack} onSave={() => void save()} onMenu={() => setMenu(value => !value)} onAskDelete={() => { setMenu(false); setDelText(''); setDelError(false); setDialog('delete') }} view={view} onView={setViewPick} onRename={name => void rename(name)} />
-      <div className="nextwrap"><NextBar S={S} R={R} go={go} takePrice={takePrice} approve={() => void lifecycle('approve', 'Позначено: замовник погодив')} /></div>
+      <Header language={language} S={S} R={R} dirty={dirty} status={status} savedAt={savedAt} menu={menu} menuRef={menuRef} canDelete={canDelete} onBack={onBack} onSave={() => void save()} onMenu={() => setMenu(value => !value)} onAskDelete={() => { setMenu(false); setDelText(''); setDelError(false); setDialog('delete') }} view={view} onView={setViewPick} onRename={name => void rename(name)} />
+      <div className="nextwrap"><NextBar language={language} S={S} R={R} go={go} takePrice={takePrice} approve={() => void lifecycle('approve', 'Позначено: замовник погодив')} /></div>
       <div className="grid"><div className="col">
-        {view <= 3 && <BriefCard S={S} open={briefOpen} onToggle={() => setBriefOpen(value => !value)} error={briefError} budgetCurrency={model.budgetCurrency} draft={briefDraft} onEdit={editBrief} onSave={() => void saveBriefDraft()} onDiscard={() => { setBriefDraft({}); setBriefState('idle') }} state={briefState} />}
+        {view <= 3 && <BriefCard language={language} S={S} open={briefOpen} onToggle={() => setBriefOpen(value => !value)} error={briefError} budgetCurrency={model.budgetCurrency} draft={briefDraft} onEdit={editBrief} onSave={() => void saveBriefDraft()} onDiscard={() => { setBriefDraft({}); setBriefState('idle') }} state={briefState} />}
         {view === 1 && <>
-          {estimateLocked && <LockedStage text={lockText} />}
-          <EstimateCard S={S} R={R} doc={doc} edit={edit} ui={ui} showToast={showToast} setFocus={setFocusId} legacyHidden={model.legacyHidden} catalog={catalog} onQtyCalc={r => setCalc({ kind: 'qty', rowId: r.id, name: r.name, unit: r.unit })} />
-          <PriceCard S={S} R={R} doc={doc} edit={edit} takePrice={takePrice} go={go} locked={priceLocked || estimateLocked} />
-          <CostsCard S={S} R={R} edit={edit} ui={ui} showToast={showToast} setFocus={setFocusId} origin={model.costOrigin} onMatCalc={() => setCalc({ kind: 'mat' })} />
+          {estimateLocked && <LockedStage language={language} text={lockText} />}
+          <EstimateCard language={language} S={S} R={R} doc={doc} edit={edit} ui={ui} showToast={showToast} setFocus={setFocusId} legacyHidden={model.legacyHidden} catalog={catalog} onQtyCalc={r => setCalc({ kind: 'qty', rowId: r.id, name: r.name, unit: r.unit })} />
+          <PriceCard language={language} S={S} R={R} doc={doc} edit={edit} takePrice={takePrice} go={go} locked={priceLocked || estimateLocked} />
+          <CostsCard language={language} S={S} R={R} edit={edit} ui={ui} showToast={showToast} setFocus={setFocusId} origin={model.costOrigin} onMatCalc={() => setCalc({ kind: 'mat' })} />
         </>}
-        {view === 2 && <SendCard S={S} R={R} busy={lc.busy || status === 'saving'} invoices={lc.invoices} run={lifecycle} />}
-        {view === 3 && (S.approved ? <StartCard S={S} R={R} busy={lc.busy} finished={L.work_status === 'finished'} run={lifecycle} /> : <LockedStage text="Відкриється, коли замовник погодить кошторис." />)}
-        {view === 4 && <InvoicesCard S={S} lc={lc} contractCents={contractCents} showToast={showToast} />}
-      </div><MoneyPanel S={S} R={R} invoices={lc.invoices} contractCents={contractCents} /></div>
+        {view === 2 && <SendCard language={language} S={S} R={R} busy={lc.busy || status === 'saving'} invoices={lc.invoices} run={lifecycle} />}
+        {view === 3 && (S.approved ? <StartCard language={language} S={S} R={R} busy={lc.busy} finished={L.work_status === 'finished'} run={lifecycle} /> : <LockedStage language={language} text="Відкриється, коли замовник погодить кошторис." />)}
+        {view === 4 && <InvoicesCard language={language} S={S} lc={lc} contractCents={contractCents} showToast={showToast} />}
+      </div><MoneyPanel language={language} S={S} R={R} invoices={lc.invoices} contractCents={contractCents} /></div>
     </div>
-    {calc?.kind === 'qty' && <QtyCalcDialog workName={calc.name} objectArea={S.project.area} onClose={() => setCalc(null)} onApply={qty => { const c0 = calc; const ok = edit(current => { const next = setWorkField(current, c0.rowId, 'qty', qty); return c0.unit ? next : setWorkField(next, c0.rowId, 'unit', 'м²') }); setCalc(null); if (ok) showToast('Кількість: ' + qty + ' м²') }} />}
-    {calc?.kind === 'mat' && <MaterialCalcDialog objectArea={S.project.area} purchase={S.project.purchase} onClose={() => setCalc(null)} onApply={(name, amount, payer) => { const ok = edit(current => addMaterialCost(current, name, amount, payer)); setCalc(null); if (ok) showToast('Матеріал додано в «Мої витрати»') }} />}
+    {calc?.kind === 'qty' && <QtyCalcDialog language={language} workName={calc.name} objectArea={S.project.area} onClose={() => setCalc(null)} onApply={qty => { const c0 = calc; const ok = edit(current => { const next = setWorkField(current, c0.rowId, 'qty', qty); return c0.unit ? next : setWorkField(next, c0.rowId, 'unit', 'м²') }); setCalc(null); if (ok) showToast('Кількість: ' + qty + ' м²') }} />}
+    {calc?.kind === 'mat' && <MaterialCalcDialog language={language} objectArea={S.project.area} purchase={S.project.purchase} onClose={() => setCalc(null)} onApply={(name, amount, payer) => { const ok = edit(current => addMaterialCost(current, name, amount, payer)); setCalc(null); if (ok) showToast('Матеріал додано в «Мої витрати»') }} />}
     {drawer && <Drawer n={drawer.n} S={S} R={R} saved={{ ...savedModel.state, price: shownPrice(saved.contractPrice) }} dirty={dirty} lang={lang} setLang={setLang} chat={chat} chatText={chatText} setChatText={setChatText} sendChat={sendChat} close={() => setDrawer(null)} openDrawer={openDrawer} go={id => { setDrawer(null); go(id) }} startTour={startTour} />}
-    {!drawer && <button className="launcher" data-component="AssistantLauncher" type="button" aria-label={(lang === 'cz' ? 'Otevřít AI asistenta' : 'Відкрити AI-помічника') + (notes.length ? (lang === 'cz' ? '. Poznámek: ' : '. Зауважень: ') + notes.length : '')} title={(lang === 'cz' ? 'Otevřít AI asistenta' : 'Відкрити AI-помічника') + (notes.length ? (lang === 'cz' ? '. Poznámek: ' : '. Зауважень: ') + notes.length : '')} onClick={() => openDrawer(0)}><img src={launcherIcon} alt="" width={64} height={64} />{notes.length > 0 && <span className="bell"><i>🔔</i><b>{notes.length}</b></span>}</button>}
-    {dialog === 'leave' && <div className="overlay" onClick={event => { if (event.target === event.currentTarget) setDialog(null) }}><div className="dialog" role="dialog" aria-modal="true" aria-labelledby="dh"><h3 id="dh">Є незбережені зміни</h3><p>Якщо вийти зараз, зміни не буде збережено.</p>{(status === 'error' || status === 'conflict') && <p role="alert" className="msg bad">{status === 'conflict' ? 'Кошторис змінився в іншому місці. Оновіть сторінку.' : 'Не вдалося зберегти. Спробуйте ще раз.'}</p>}<div className="btns"><button className="btn primary" type="button" autoFocus onClick={() => setDialog(null)}>Залишитись</button><button className="btn" type="button" disabled={status === 'saving' || status === 'conflict'} onClick={() => void leaveSave()}>Зберегти і вийти</button><button className="btn" type="button" onClick={leaveOut}>Вийти без збереження</button></div></div></div>}
-    {dialog === 'delete' && <div className="overlay" onClick={event => { if (event.target === event.currentTarget && !delBusy) setDialog(null) }}><div className="dialog" role="dialog" aria-modal="true" aria-labelledby="dh"><h3 id="dh">Видалити об'єкт?</h3><p>Кошторис, витрати й рахунки об'єкта буде видалено. Дію не можна скасувати. Введіть назву «{S.project.name}», щоб підтвердити.</p><input id="f-del" value={delText} onChange={event => setDelText(event.target.value)} aria-label="Назва об'єкта для підтвердження" autoComplete="off" autoFocus />{delError && <p role="alert" className="msg bad">Не вдалося видалити об'єкт.</p>}<div className="btns"><button className="btn danger" type="button" disabled={delBusy || !(delText.trim() === S.project.name.trim() && S.project.name.trim() !== '')} onClick={() => void confirmDelete()}>Видалити назавжди</button><button className="btn" type="button" disabled={delBusy} onClick={() => setDialog(null)}>Скасувати</button></div></div></div>}
-    {toast && <div className="toast" role="status" aria-live="polite"><span>{toast.text}</span>{toast.undo && <button type="button" onClick={() => { toast.undo?.(); setToast(null) }}>Скасувати</button>}</div>}
-    {tour && <TourOverlay tour={tour} setTour={setTour} onDone={() => showToast('Підказку завершено')} />}
+    {!drawer && <button className="launcher" data-component="AssistantLauncher" type="button" aria-label={t((lang === 'cz' ? 'Otevřít AI asistenta' : 'Відкрити AI-помічника') + (notes.length ? (lang === 'cz' ? '. Poznámek: ' : '. Зауважень: ') + notes.length : ''))} title={t((lang === 'cz' ? 'Otevřít AI asistenta' : 'Відкрити AI-помічника') + (notes.length ? (lang === 'cz' ? '. Poznámek: ' : '. Зауважень: ') + notes.length : ''))} onClick={() => openDrawer(0)}><img src={launcherIcon} alt="" width={64} height={64} />{notes.length > 0 && <span className="bell"><i>🔔</i><b>{notes.length}</b></span>}</button>}
+    {dialog === 'leave' && <div className="overlay" onClick={event => { if (event.target === event.currentTarget) setDialog(null) }}><div className="dialog" role="dialog" aria-modal="true" aria-labelledby="dh"><h3 id="dh">{t("Є незбережені зміни")}</h3><p>{t("Якщо вийти зараз, зміни не буде збережено.")}</p>{(status === 'error' || status === 'conflict') && <p role="alert" className="msg bad">{t(status === 'conflict' ? 'Кошторис змінився в іншому місці. Оновіть сторінку.' : 'Не вдалося зберегти. Спробуйте ще раз.')}</p>}<div className="btns"><button className="btn primary" type="button" autoFocus onClick={() => setDialog(null)}>{t("Залишитись")}</button><button className="btn" type="button" disabled={status === 'saving' || status === 'conflict'} onClick={() => void leaveSave()}>{t("Зберегти і вийти")}</button><button className="btn" type="button" onClick={leaveOut}>{t("Вийти без збереження")}</button></div></div></div>}
+    {dialog === 'delete' && <div className="overlay" onClick={event => { if (event.target === event.currentTarget && !delBusy) setDialog(null) }}><div className="dialog" role="dialog" aria-modal="true" aria-labelledby="dh"><h3 id="dh">{t("Видалити об'єкт?")}</h3><p>{t("Кошторис, витрати й рахунки об'єкта буде видалено. Дію не можна скасувати. Введіть назву «")}{S.project.name}{t('», щоб підтвердити.')}</p><input id="f-del" value={delText} onChange={event => setDelText(event.target.value)} aria-label={t("Назва об'єкта для підтвердження")} autoComplete="off" autoFocus />{delError && <p role="alert" className="msg bad">{t("Не вдалося видалити об'єкт.")}</p>}<div className="btns"><button className="btn danger" type="button" disabled={delBusy || !(delText.trim() === S.project.name.trim() && S.project.name.trim() !== '')} onClick={() => void confirmDelete()}>{t("Видалити назавжди")}</button><button className="btn" type="button" disabled={delBusy} onClick={() => setDialog(null)}>{t("Скасувати")}</button></div></div></div>}
+    {toast && <div className="toast" role="status" aria-live="polite"><span>{translateObjectCopy(toast.text, t, toast.userTerms ?? [])}</span>{toast.undo && <button type="button" onClick={() => { toast.undo?.(); setToast(null) }}>{t("Скасувати")}</button>}</div>}
+    {tour && <TourOverlay language={language} tour={tour} setTour={setTour} onDone={() => showToast('Підказку завершено')} />}
+    {import.meta.env.DEV && language === 'cz' && <MissingCs />}
   </div>
 }
 
