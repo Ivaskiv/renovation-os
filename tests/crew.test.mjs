@@ -21,7 +21,8 @@ test('authoritative project cards escape names and do not fabricate data', async
     const { ProjectCards } = await server.ssrLoadModule('/src/features/crew/CrewWorkspace.tsx')
     const html = renderToStaticMarkup(React.createElement(ProjectCards, { projects: [{ id: '1', name: '<script>project</script>', state: 'DRAFT' }], language: 'ua' }))
     assert.match(html, /&lt;script&gt;project/)
-    assert.doesNotMatch(html, /Чернетка/); assert.match(html, /unified-project-card/)
-    assert.doesNotMatch(html, /<script>|год|2026/)
+    assert.doesNotMatch(html, /Чернетка/); assert.match(html, /class="crew-tile"/)
+    /* Without loaded facts: no stage chip, no invented price or people. */
+    assert.doesNotMatch(html, /<script>|\d\s*год|2026|home-stage|Kč/); assert.match(html, /ціни ще немає/)
   } finally { await server.close() }
 })

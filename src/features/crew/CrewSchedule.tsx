@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { createClient } from '@supabase/supabase-js'
 import { moveWeek, projectColorMap, weekStart } from './calendar'
 import { copyWeek, headcount, isoDay, isWorkday, plannable, scheduleSignals, weekDays, type Assignment, type CrewMember, type ScheduleProject } from './schedule'
+import { CrewDayView } from './CrewDayView'
 import './crewSchedule.css'
 
 type Client = ReturnType<typeof createClient>
@@ -68,7 +69,7 @@ export function CrewSchedule({ client, tenantId, onOpenProject }: Props) {
   }
   function fillWeek(member: CrewMember, projectId: string) {
     const rows = days.filter(d => isWorkday(d) && !weekAssignments.some(a => a.member_id === member.id && a.work_date === d)).map(d => ({ tenant_id: tenantId, member_id: member.id, project_id: projectId, work_date: d }))
-    if (rows.length) void run(() => table('crew_assignments').insert(rows), member.name + ': Пн–Пт заповнено')
+    if (rows.length) void run(() => table('crew_assignments').insert(rows), member.name + ': Пн–Сб заповнено')
   }
   function copyPrevious() {
     const rows = copyWeek(assignments, prevDays, days, weekAssignments, new Set(open.map(p => p.id))).map(r => ({ ...r, tenant_id: tenantId }))
@@ -87,9 +88,10 @@ export function CrewSchedule({ client, tenantId, onOpenProject }: Props) {
   return <div className="cs">
     <section className="crew-panel">
       <div className="cs-head"><h2>Графік на тиждень</h2>
-        <div className="crew-week-controls"><button type="button" aria-label="Попередній тиждень" onClick={() => setWeek(w => moveWeek(w, -1))}>‹</button><strong>{short(days[0])} – {short(days[6])} {days[6].slice(0, 4)}</strong><button type="button" aria-label="Наступний тиждень" onClick={() => setWeek(w => moveWeek(w, 1))}>›</button><button type="button" onClick={() => setWeek(weekStart(new Date()))}>Сьогодні</button><button type="button" disabled={busy || !open.length} onClick={copyPrevious}>Копіювати минулий тиждень</button></div></div>
+        <div className="crew-week-controls"><button type="button" aria-label="Попередній тиждень" onClick={() => setWeek(w => moveWeek(w, -1))}>‹</button><strong>{short(days[0])} – {short(days[6])} {days[6].slice(0, 4)}</strong><button type="button" aria-label="Наступний тиждень" onClick={() => setWeek(w => moveWeek(w, 1))}>›</button><button type="button" onClick={() => setWeek(weekStart(new Date()))}>Сьогодні</button><button type="button" disabled={busy || !open.length} onClick={copyPrevious} title="Скопіювати призначення з минулого тижня">Як минулого тижня</button></div></div>
       {!open.length && <p className="crew-notice">Немає погоджених об'єктів. Людей можна призначати на об'єкт після того, як замовник погодив кошторис.</p>}
-      {visibleMembers.length === 0 ? <p className="crew-notice">У бригаді ще нікого немає. Додайте людей нижче.</p> :
+      {visibleMembers.length === 0 ? <p className="crew-notice">У бригаді ще нікого немає. Додайте першу людину в панелі «Бригада»: ім'я, спеціальність, телефон.</p> :
+      <><CrewDayView days={days} today={today} weekdayNames={WD} short={short} members={visibleMembers} assignments={weekAssignments} open={open} byProject={byProject} colors={colors} busy={busy} setCell={setCell} />
       <div className="cs-scroll"><table className="cs-grid"><thead><tr><th scope="col">Людина</th>{days.map((d, i) => <th scope="col" key={d} className={(d === today ? 'today ' : '') + (isWorkday(d) ? '' : 'off')}>{WD[i]}<small>{short(d)}</small></th>)}<th scope="col"><span className="sr">Дії</span></th></tr></thead>
         <tbody>{visibleMembers.map(m => <tr key={m.id} className={m.active ? '' : 'inactive'}><th scope="row"><b>{m.name}</b>{m.trade && <small>{m.trade}</small>}</th>
           {days.map(d => { const a = weekAssignments.find(x => x.member_id === m.id && x.work_date === d), p = a ? byProject.get(a.project_id) : undefined
@@ -97,11 +99,11 @@ export function CrewSchedule({ client, tenantId, onOpenProject }: Props) {
             return <td key={d} className={(isWorkday(d) ? '' : 'off ') + (bad ? 'bad' : '')} style={p ? { boxShadow: 'inset 4px 0 0 ' + colors.get(p.id) } : undefined}>
               <select aria-label={m.name + ', ' + short(d)} value={a?.project_id ?? ''} disabled={busy || !m.active} onChange={e => setCell(m, d, e.target.value)}>
                 <option value="">—</option>{(p && !open.some(o => o.id === p.id) ? [p, ...open] : open).map(o => <option key={o.id} value={o.id}>{o.name}</option>)}</select></td> })}
-          <td className="cs-acts">{m.active && open.length > 0 && <select aria-label={'Заповнити Пн–Пт для ' + m.name} value="" disabled={busy} onChange={e => e.target.value && fillWeek(m, e.target.value)}><option value="">Пн–Пт →</option>{open.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}</select>}</td></tr>)}</tbody>
+          <td className="cs-acts">{m.active && open.length > 0 && <select aria-label={'Заповнити Пн–Сб для ' + m.name} value="" disabled={busy} onChange={e => e.target.value && fillWeek(m, e.target.value)}><option value="">Пн–Сб →</option>{open.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}</select>}</td></tr>)}</tbody>
         {usedProjects.length > 0 && <tfoot>{usedProjects.map(p => <tr key={p.id}><th scope="row"><button type="button" className="cs-link" style={{ borderLeftColor: colors.get(p.id) }} onClick={() => onOpenProject(p.id)}>{p.name}</button><small>{p.work_status === 'in_progress' ? 'в роботі' : p.work_status === 'finished' ? 'завершено' : 'погоджено, не почато'}</small></th>
           {days.map(d => { const n = headcount(weekAssignments, p.id, d), gap = n === 0 && p.work_status === 'in_progress' && isWorkday(d) && d >= today && !(p.requested_end_date && d > p.requested_end_date)
             return <td key={d} className={'num ' + (gap ? 'gap' : '')}>{n || (gap ? '0 ⚠' : '')}</td> })}<td></td></tr>)}</tfoot>}
-      </table></div>}
+      </table></div></>}
       {message && <p className="cs-msg" role="status">{message}</p>}
     </section>
 
