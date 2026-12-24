@@ -434,3 +434,6 @@ verify_jwt = false
 
 [functions.import-google-sheet]
 verify_jwt = true
+
+[functions.translate-terms]
+verify_jwt = true

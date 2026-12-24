@@ -26,9 +26,15 @@ const document = { version: 1, source: null, contractPrice: '', rows: { work,
   other: empty ? [] : [cost('Контейнер для сміття', '5800', 'contractor')] } }
 let revision = 1
 ;(window as unknown as { saves: unknown[] }).saves = []
+const dnaRows = params.get('dna') === '1' ? [
+  { id: 'dna1', ua: 'Демонтаж і підготовка', cs: 'Demolice a příprava', source: 'owner', verified: true, updated_at: '1' },
+  { id: 'dna2', ua: 'Демонтаж старої плитки', cs: 'Odstranění staré dlažby', source: 'ai', verified: false, updated_at: '2' },
+  { id: 'dna3', ua: 'Плитка, клей, затірка', cs: '', source: 'ai', verified: false, updated_at: '3' },
+] : []
 const client = {
+  functions: { invoke: async () => ({ data: null, error: { context: new Response(JSON.stringify({ error: 'provider_not_configured' }), { status: 503 }) } }) },
   from: (table: string) => ({ select: () => { let projectId = ''; const chain = { eq: (column: string, value: string) => { if (column === 'id') projectId = value; return chain }, or: async () => ({ data: [], error: null }),
-    order: () => chain, then: (resolve: (value: unknown) => void) => resolve({ data: table === 'projects' ? [project] : [], error: null }),
+    order: () => chain, range: async () => ({ data: table === 'tenant_dna_terms' ? dnaRows : [], error: null }), then: (resolve: (value: unknown) => void) => resolve({ data: table === 'projects' ? [project] : [], error: null }),
     maybeSingle: async () => ({ data: table === 'projects' ? (projectId === id ? { ...project, ...brief } : null) : table === 'project_working_estimates' ? { revision, document } : null, error: null }) }; return chain } }),
   rpc: async (name: string, params: Record<string, unknown>) => { (window as unknown as { saves: unknown[] }).saves.push({ name, params }); if (name === 'save_project_working_estimate') { revision++; return { data: [{ revision }], error: null } } return { data: null, error: { message: 'unsupported' } } },
   auth: { getUser: async () => ({ data: { user: { id: 'test' } }, error: null }) },

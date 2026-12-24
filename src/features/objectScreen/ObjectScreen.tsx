@@ -1,5 +1,7 @@
 import { translateObjectCopy } from '../../domain/i18n/objectCopy'
 import { MissingCs } from './MissingCs'
+import { useDnaTerms } from '../dna/useDnaTerms'
+import { displayOwnerTerm } from '../../domain/i18n/dna'
 import { useT } from '../../shared/i18n/useT'
 /* Live object screen (OBJECT-PARITY-01). Structure, copy and order follow docs/preview/object_screen.html.
    Money logic lives in src/domain/objectScreen.ts; persistence goes through the existing working-estimate reader/writer. */
@@ -42,6 +44,7 @@ type Props = {
 
 export function ObjectScreen({ client, tenantId, project, language, loadBrief, saveBrief, saveIdentity, onBack, onDelete, canDelete, registerLeaveGuard }: Props) {
   const t = useT(language)
+  const ownerTerms = useDnaTerms(client, tenantId)
   const [doc, setDoc] = useState<WorkingEstimate>(() => emptyEstimate())
   const [saved, setSaved] = useState<WorkingEstimate>(() => emptyEstimate())
   const [revision, setRevision] = useState(0)
@@ -280,16 +283,16 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
         {view <= 3 && <BriefCard language={language} S={S} open={briefOpen} onToggle={() => setBriefOpen(value => !value)} error={briefError} budgetCurrency={model.budgetCurrency} draft={briefDraft} onEdit={editBrief} onSave={() => void saveBriefDraft()} onDiscard={() => { setBriefDraft({}); setBriefState('idle') }} state={briefState} />}
         {view === 1 && <>
           {estimateLocked && <LockedStage language={language} text={lockText} />}
-          <EstimateCard language={language} S={S} R={R} doc={doc} edit={edit} ui={ui} showToast={showToast} setFocus={setFocusId} legacyHidden={model.legacyHidden} catalog={catalog} onQtyCalc={r => setCalc({ kind: 'qty', rowId: r.id, name: r.name, unit: r.unit })} />
+          <EstimateCard ownerTerms={ownerTerms} language={language} S={S} R={R} doc={doc} edit={edit} ui={ui} showToast={showToast} setFocus={setFocusId} legacyHidden={model.legacyHidden} catalog={catalog} onQtyCalc={r => setCalc({ kind: 'qty', rowId: r.id, name: r.name, unit: r.unit })} />
           <PriceCard language={language} S={S} R={R} doc={doc} edit={edit} takePrice={takePrice} go={go} locked={priceLocked || estimateLocked} />
-          <CostsCard language={language} S={S} R={R} edit={edit} ui={ui} showToast={showToast} setFocus={setFocusId} origin={model.costOrigin} onMatCalc={() => setCalc({ kind: 'mat' })} />
+          <CostsCard ownerTerms={ownerTerms} language={language} S={S} R={R} edit={edit} ui={ui} showToast={showToast} setFocus={setFocusId} origin={model.costOrigin} onMatCalc={() => setCalc({ kind: 'mat' })} />
         </>}
         {view === 2 && <SendCard language={language} S={S} R={R} busy={lc.busy || status === 'saving'} invoices={lc.invoices} run={lifecycle} />}
         {view === 3 && (S.approved ? <StartCard language={language} S={S} R={R} busy={lc.busy} finished={L.work_status === 'finished'} run={lifecycle} /> : <LockedStage language={language} text="Відкриється, коли замовник погодить кошторис." />)}
         {view === 4 && <InvoicesCard language={language} S={S} lc={lc} contractCents={contractCents} showToast={showToast} />}
       </div><MoneyPanel language={language} S={S} R={R} invoices={lc.invoices} contractCents={contractCents} /></div>
     </div>
-    {calc?.kind === 'qty' && <QtyCalcDialog language={language} workName={calc.name} objectArea={S.project.area} onClose={() => setCalc(null)} onApply={qty => { const c0 = calc; const ok = edit(current => { const next = setWorkField(current, c0.rowId, 'qty', qty); return c0.unit ? next : setWorkField(next, c0.rowId, 'unit', 'м²') }); setCalc(null); if (ok) showToast('Кількість: ' + qty + ' м²') }} />}
+    {calc?.kind === 'qty' && <QtyCalcDialog language={language} workName={displayOwnerTerm(calc.name, language, ownerTerms)} objectArea={S.project.area} onClose={() => setCalc(null)} onApply={qty => { const c0 = calc; const ok = edit(current => { const next = setWorkField(current, c0.rowId, 'qty', qty); return c0.unit ? next : setWorkField(next, c0.rowId, 'unit', 'м²') }); setCalc(null); if (ok) showToast('Кількість: ' + qty + ' м²') }} />}
     {calc?.kind === 'mat' && <MaterialCalcDialog language={language} objectArea={S.project.area} purchase={S.project.purchase} onClose={() => setCalc(null)} onApply={(name, amount, payer) => { const ok = edit(current => addMaterialCost(current, name, amount, payer)); setCalc(null); if (ok) showToast('Матеріал додано в «Мої витрати»') }} />}
     {drawer && <Drawer n={drawer.n} S={S} R={R} saved={{ ...savedModel.state, price: shownPrice(saved.contractPrice) }} dirty={dirty} lang={lang} setLang={setLang} chat={chat} chatText={chatText} setChatText={setChatText} sendChat={sendChat} close={() => setDrawer(null)} openDrawer={openDrawer} go={id => { setDrawer(null); go(id) }} startTour={startTour} />}
     {!drawer && <button className="launcher" data-component="AssistantLauncher" type="button" aria-label={t((lang === 'cz' ? 'Otevřít AI asistenta' : 'Відкрити AI-помічника') + (notes.length ? (lang === 'cz' ? '. Poznámek: ' : '. Зауважень: ') + notes.length : ''))} title={t((lang === 'cz' ? 'Otevřít AI asistenta' : 'Відкрити AI-помічника') + (notes.length ? (lang === 'cz' ? '. Poznámek: ' : '. Зауважень: ') + notes.length : ''))} onClick={() => openDrawer(0)}><img src={launcherIcon} alt="" width={64} height={64} />{notes.length > 0 && <span className="bell"><i>🔔</i><b>{notes.length}</b></span>}</button>}

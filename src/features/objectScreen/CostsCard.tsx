@@ -1,3 +1,4 @@
+import { DnaNameInput } from '../dna/DnaNameInput'
 import { useT } from '../../shared/i18n/useT'
 import type { WorkingEstimate } from '../estimates/types'
 import { CalcIcon } from './CalcTools'
@@ -5,7 +6,7 @@ import { CATS, fmt, num, toCents, type CostKey, type ObjectState, type Readiness
 import { addCost, removeCost, setCost, toScreenModel } from '../../domain/objectScreenAdapter'
 import type { Edit, UiState } from './types'
 
-export function CostsCard({ language, S, R, edit, ui, showToast, setFocus, origin, onMatCalc }: { language: 'ua' | 'cz'; S: ObjectState; R: Readiness; edit: Edit; ui: UiState; showToast: (text: string, undo?: () => void) => void; setFocus: (id: string) => void; origin: ReturnType<typeof toScreenModel>['costOrigin']; onMatCalc: () => void }) {
+export function CostsCard({ ownerTerms, language, S, R, edit, ui, showToast, setFocus, origin, onMatCalc }: { ownerTerms: Record<string, string>; language: 'ua' | 'cz'; S: ObjectState; R: Readiness; edit: Edit; ui: UiState; showToast: (text: string, undo?: () => void) => void; setFocus: (id: string) => void; origin: ReturnType<typeof toScreenModel>['costOrigin']; onMatCalc: () => void }) {
   const t = useT(language)
   const C = R.C, legacy = new Set(C.review.map(x => x.rid))
   function del(id: string) {
@@ -25,7 +26,7 @@ export function CostsCard({ language, S, R, edit, ui, showToast, setFocus, origi
       const val = cnt > 0 ? fmt(we) : (grp.none ? fmt(0) : '—')
       return <div className="cgroup" id={'cg-' + k} key={k}><div className="chead"><button className="icon" type="button" aria-expanded={open} aria-label={t("Згорнути або розгорнути")} onClick={() => ui.setClosedCosts(previous => ({ ...previous, [k]: open }))}>{open ? '▾' : '▸'}</button><span className="nm">{t(grp.label)}</span><span className="sm">{t(cnt + " рядків")}</span><b className="num">{val}</b></div>
         {open && <>
-          {grp.rows.map(r => <CostRowView language={language} key={r.id} r={r} lg={legacy.has(r.id)} o={origin[r.id]} edit={edit} onDelete={() => del(r.id)} />)}
+          {grp.rows.map(r => <CostRowView ownerTerms={ownerTerms} language={language} key={r.id} r={r} lg={legacy.has(r.id)} o={origin[r.id]} edit={edit} onDelete={() => del(r.id)} />)}
           <div className="gfoot"><button className="btn link" type="button" onClick={() => addIn(k)}>{t("+ Рядок")}</button></div>
         </>}
       </div>
@@ -35,12 +36,12 @@ export function CostsCard({ language, S, R, edit, ui, showToast, setFocus, origi
   </section>
 }
 
-function CostRowView({ language, r, lg, o, edit, onDelete }: { language: 'ua' | 'cz'; r: ObjectState['costs'][CostKey]['rows'][number]; lg: boolean; o: ReturnType<typeof toScreenModel>['costOrigin'][string] | undefined; edit: Edit; onDelete: () => void }) {
+function CostRowView({ ownerTerms, language, r, lg, o, edit, onDelete }: { ownerTerms: Record<string, string>; language: 'ua' | 'cz'; r: ObjectState['costs'][CostKey]['rows'][number]; lg: boolean; o: ReturnType<typeof toScreenModel>['costOrigin'][string] | undefined; edit: Edit; onDelete: () => void }) {
   const t = useT(language)
   const unk = !(num(r.amount) > 0), linked = o?.kind !== 'section'
   const set = (field: 'name' | 'amount' | 'payer') => (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => { const value = event.target.value; if (o) edit(current => setCost(current, o, field, value)) }
   return <>
-    <div className={'crow' + (unk ? ' unk' : '') + (lg ? ' leg' : '')}><div className="cn"><input id={'c-' + r.id + '-name'} value={r.name} placeholder={t("Назва витрати")} aria-label={t("Назва витрати")} readOnly={linked} title={linked ? t('Сума з рядка кошторису або прогнозу; назва формується автоматично.') : undefined} onChange={set('name')} /></div>
+    <div className={'crow' + (unk ? ' unk' : '') + (lg ? ' leg' : '')}><div className="cn"><DnaNameInput ownerTerms={ownerTerms} language={language} id={'c-' + r.id + '-name'} value={r.name} placeholder={t("Назва витрати")} aria-label={t("Назва витрати")} readOnly={linked} title={linked ? t('Сума з рядка кошторису або прогнозу; назва формується автоматично.') : undefined} onChange={set('name')} /></div>
       <div className="ca"><input className="amt" id={'c-' + r.id + '-amount'} inputMode="decimal" value={r.amount} placeholder="0" aria-label={t("Сума, Kč")} onChange={set('amount')} /></div>
       <div className="cp"><div className="cp-wrap"><select aria-label={t("Хто платить")} value={r.payer === 'customer' ? 'customer' : 'we'} disabled={linked} onChange={set('payer')}><option value="we">{t("Платить підрядник")}</option><option value="customer">{t("Платить замовник")}</option></select></div></div>
       <div className="cx"><button className="icon" type="button" aria-label={t("Видалити витрату")} onClick={onDelete}>×</button></div></div>

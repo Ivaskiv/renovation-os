@@ -1,4 +1,6 @@
 import { translateObjectCopy } from '../../domain/i18n/objectCopy'
+import { DnaNameInput } from '../dna/DnaNameInput'
+import { displayOwnerTerm } from '../../domain/i18n/dna'
 import { useT } from '../../shared/i18n/useT'
 import { Fragment } from 'react'
 import type { DraftRow, WorkingEstimate } from '../estimates/types'
@@ -16,7 +18,7 @@ function amountCell(r: Row, t: (ua: string) => string) {
   return <>—</>
 }
 
-export function EstimateCard({ language, S, R, doc, edit, ui, showToast, setFocus, legacyHidden, catalog, onQtyCalc }: { language: 'ua' | 'cz'; S: ObjectState; R: Readiness; doc: WorkingEstimate; edit: Edit; ui: UiState; showToast: (text: string, undo?: () => void, userTerms?: string[]) => void; setFocus: (id: string) => void; legacyHidden: number; catalog: Catalog; onQtyCalc: (r: Row) => void }) {
+export function EstimateCard({ ownerTerms, language, S, R, doc, edit, ui, showToast, setFocus, legacyHidden, catalog, onQtyCalc }: { ownerTerms: Record<string, string>; language: 'ua' | 'cz'; S: ObjectState; R: Readiness; doc: WorkingEstimate; edit: Edit; ui: UiState; showToast: (text: string, undo?: () => void, userTerms?: string[]) => void; setFocus: (id: string) => void; legacyHidden: number; catalog: Catalog; onQtyCalc: (r: Row) => void }) {
   const t = useT(language)
   const addToLibrary = (name: string) => { catalog.add(name).then(item => showToast('«' + item.name + '» додано в бібліотеку', undefined, [item.name]), () => showToast('Не вдалося додати в бібліотеку')) }
   const T = R.T
@@ -35,25 +37,25 @@ export function EstimateCard({ language, S, R, doc, edit, ui, showToast, setFocu
       : S.groups.map(g => {
         const open = !ui.closedGroups[g.id], sub = T.groups.find(x => x.id === g.id)?.sub ?? 0, isSection = !g.id.startsWith('auto:')
         return <div className="group" data-component="EstimateGroup" key={g.id}><div className="ghead"><button className="icon" type="button" aria-expanded={open} aria-label={t((open ? 'Згорнути' : 'Розгорнути') + ' групу')} onClick={() => ui.setClosedGroups(previous => ({ ...previous, [g.id]: open }))}>{open ? '▾' : '▸'}</button>
-          <input id={'g-' + g.id + '-name'} value={g.name} aria-label={t("Назва групи")} readOnly={!isSection} onChange={event => { const value = event.target.value; edit(current => renameGroup(current, g.id, value)) }} />
+          <DnaNameInput ownerTerms={ownerTerms} language={language} id={'g-' + g.id + '-name'} value={g.name} aria-label={t("Назва групи")} readOnly={!isSection} onChange={event => { const value = event.target.value; edit(current => renameGroup(current, g.id, value)) }} />
           <span className="gsum num">{fmt(sub)}</span>{g.rows.length === 0 && isSection ? <button className="icon" type="button" aria-label={t("Видалити порожню групу")} onClick={() => edit(current => removeEmptyGroup(current, g.id))}>×</button> : <span></span>}</div>
-          {open && <>{g.rows.map(r => <Fragment key={r.id}><EstimateRow language={language} g={g} r={r} edit={edit} onDelete={() => delRow(r)} catalog={catalog} onAddToLibrary={addToLibrary} onQtyCalc={() => onQtyCalc(r)} /><MaterialLine language={language} r={r} edit={edit} purchase={purchase} /></Fragment>)}<div className="gfoot"><button className="btn link" type="button" onClick={() => addRow(g)}>{t("+ Рядок")}</button></div></>}
+          {open && <>{g.rows.map(r => <Fragment key={r.id}><EstimateRow ownerTerms={ownerTerms} language={language} g={g} r={r} edit={edit} onDelete={() => delRow(r)} catalog={catalog} onAddToLibrary={addToLibrary} onQtyCalc={() => onQtyCalc(r)} /><MaterialLine language={language} r={r} edit={edit} purchase={purchase} /></Fragment>)}<div className="gfoot"><button className="btn link" type="button" onClick={() => addRow(g)}>{t("+ Рядок")}</button></div></>}
         </div>
       })}
       <div className="tfoot"><div><span className="meta">{t("Разом за кошторисом")}</span><div className="tot num">{fmt(T.total)}</div></div>
-        <div className={'msg ' + (T.incomplete.length ? 'warn' : 'ok')} style={{ margin: 0, alignSelf: 'center' }}>{T.incomplete.length ? t('не враховано ' + T.incomplete.length + ' ' + (T.incomplete.length === 1 ? 'рядок' : 'рядків') + ': ') + T.incomplete.map(x => x.name || t('без назви')).join(', ') : t('усі рядки враховано')}</div></div></div>
+        <div className={'msg ' + (T.incomplete.length ? 'warn' : 'ok')} style={{ margin: 0, alignSelf: 'center' }}>{T.incomplete.length ? t('не враховано ' + T.incomplete.length + ' ' + (T.incomplete.length === 1 ? 'рядок' : 'рядків') + ': ') + T.incomplete.map(x => displayOwnerTerm(x.name, language, ownerTerms) || t('без назви')).join(', ') : t('усі рядки враховано')}</div></div></div>
     <div style={{ marginTop: 10 }}><button className="btn sm" type="button" onClick={() => { const result = addGroup(doc); edit(() => result.doc); setFocus('g-' + result.id + '-name') }}>{t("+ Група")}</button></div>
     <div className="msg">{t("Без ПДВ.")}{t(legacyHidden ? ' Підсумкові рядки з Excel (' + legacyHidden + ') у суму не входять.' : '')}</div>
   </section>
 }
 
-function EstimateRow({ language, g, r, edit, onDelete, catalog, onAddToLibrary, onQtyCalc }: { language: 'ua' | 'cz'; g: Group; r: Row; edit: Edit; onDelete: () => void; catalog: Catalog; onAddToLibrary: (name: string) => void; onQtyCalc: () => void }) {
+function EstimateRow({ ownerTerms, language, g, r, edit, onDelete, catalog, onAddToLibrary, onQtyCalc }: { ownerTerms: Record<string, string>; language: 'ua' | 'cz'; g: Group; r: Row; edit: Edit; onDelete: () => void; catalog: Catalog; onAddToLibrary: (name: string) => void; onQtyCalc: () => void }) {
   const t = useT(language)
   const a = rowAmount(r), lumpish = r.unit === 'паушально'
   const units = UNITS.includes(r.unit) ? UNITS : [...UNITS, r.unit]
   const set = (field: 'name' | 'qty' | 'unit' | 'price') => (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => { const value = event.target.value; edit(current => setWorkField(current, r.id, field, value)) }
   return <div className={'trow ' + a.kind} role="row" data-group={g.id}>
-    <div className="c-name" role="cell"><input id={'r-' + r.id + '-name'} value={r.name} placeholder={t("Почніть вводити або оберіть")} aria-label={t("Назва роботи")} list="work-catalog" autoComplete="off" onChange={event => { const value = event.target.value, hit = catalog.find(value); edit(current => { const next = setWorkField(current, r.id, 'name', value); return hit?.unit && !r.unit ? setWorkField(next, r.id, 'unit', hit.unit) : next }) }} />{r.name.trim() && !catalog.find(r.name) && <button className="btn link lib-add" type="button" onClick={() => onAddToLibrary(r.name)}>{t("+ у бібліотеку")}</button>}</div>
+    <div className="c-name" role="cell"><DnaNameInput ownerTerms={ownerTerms} language={language} id={'r-' + r.id + '-name'} value={r.name} placeholder={t("Почніть вводити або оберіть")} aria-label={t("Назва роботи")} list="work-catalog" autoComplete="off" onChange={event => { const value = event.target.value, hit = catalog.find(value); edit(current => { const next = setWorkField(current, r.id, 'name', value); return hit?.unit && !r.unit ? setWorkField(next, r.id, 'unit', hit.unit) : next }) }} />{r.name.trim() && !catalog.find(r.name) && <button className="btn link lib-add" type="button" onClick={() => onAddToLibrary(r.name)}>{t("+ у бібліотеку")}</button>}</div>
     <div className="c-price" role="cell"><span className="c-cap">{t("Ціна")}</span><input id={'r-' + r.id + '-price'} inputMode="decimal" value={r.price} aria-label={t("Ціна за одиницю")} placeholder="0" onChange={set('price')} /></div>
     <div className="c-qty" role="cell"><span className="c-cap">{t("Кільк.")}</span><input id={'r-' + r.id + '-qty'} inputMode="decimal" value={r.qty} aria-label={t("Кількість")} placeholder="—" title={t("Порожньо: ціна за всю роботу")} disabled={lumpish} onChange={set('qty')} /><button className="calc-btn" type="button" aria-label={t("Порахувати кількість за площею")} title={t("Порахувати за площею")} disabled={lumpish} onClick={onQtyCalc}><CalcIcon size={16} /></button></div>
     <div className="c-unit" role="cell"><span className="c-cap">{t("Од.")}</span><select id={'r-' + r.id + '-unit'} aria-label={t("Одиниця")} value={r.unit} onChange={set('unit')}>{units.map(u => <option key={u} value={u}>{u ? (UNITS.includes(u) ? t(u) : u) : '—'}</option>)}</select></div>
