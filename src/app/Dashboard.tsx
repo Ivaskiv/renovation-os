@@ -1,4 +1,5 @@
 import { useBackdropDismiss } from '../shared/ui/useBackdropDismiss'
+import { DnaDictionary } from '../features/dna/DnaDictionary'
 import { BrandMark } from './BrandMark'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { createClient } from '@supabase/supabase-js'
@@ -82,7 +83,7 @@ function AssistantLauncher({ language, context, analysisRequest, route, selected
 
 const copy = {
   ua: {
-    nav: ['Головна', "Об'єкти", 'Бригада і графік', 'Приймання та акти', 'Фінанси та виплати', 'Фактури', 'Агент розвитку', 'Звітність'],
+    nav: ['Головна', "Об'єкти", 'Бригада і графік', 'Приймання та акти', 'Фінанси та виплати', 'Словник ДНК', 'Фактури', 'Агент розвитку', 'Звітність'],
     preview: 'РОБОЧИЙ ПРОСТІР',
     title: 'Все під контролем', subtitle: 'Ваш бізнес в одному місці. Почніть з огляду об’єктів та роботи команди.',
     overview: 'ОГЛЯД', overviewNote: 'Дані для огляду поки недоступні',
@@ -100,7 +101,7 @@ const copy = {
     footer: 'ПРОСТІР ДЛЯ БУДІВЕЛЬНОГО БІЗНЕСУ',
   },
   cz: {
-    nav: ['Přehled', 'Stavby', 'Tým a rozvrh', 'Přejímky a protokoly', 'Finance a výplaty', 'Faktury', 'Rozvojový agent', 'Reporty'],
+    nav: ['Přehled', 'Stavby', 'Tým a rozvrh', 'Přejímky a protokoly', 'Finance a výplaty', 'Slovník DNA', 'Faktury', 'Rozvojový agent', 'Reporty'],
     workspace: 'PRACOVNÍ PROSTOR', owner: 'Účet majitele', preview: 'PRACOVNÍ PROSTOR',
     title: 'Všechno pod kontrolou.', subtitle: 'Vaše podnikání na jednom místě. Začněte přehledem staveb a práce týmu.',
     overview: 'PŘEHLED', overviewNote: 'Údaje pro přehled zatím nejsou k dispozici',
@@ -119,13 +120,14 @@ const copy = {
   },
 }
 
-const sidebarSections: (Section | null)[] = ['overview', 'projects', 'shifts', null, 'finance', null, null, null]
+const sidebarSections: (Section | null)[] = ['overview', 'projects', 'shifts', null, 'finance', 'dna', null, null, null]
 const sidebarIcons = [
   <g key="0"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></g>,
   <g key="1"><path d="M4 21V5l8-2 8 2v16" /><path d="M9 21v-5h6v5M8 9h2M14 9h2M8 13h2M14 13h2" /></g>,
   <g key="2"><circle cx="9" cy="8" r="3.2" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 5a3 3 0 0 1 0 6M18 14c2 .6 3 2.6 3 5" /></g>,
   <g key="3"><circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.8 2.8L16 9.5" /></g>,
   <g key="4"><rect x="3" y="6" width="18" height="13" rx="2" /><path d="M3 10h18M16 15h2" /></g>,
+  <g key="dna"><path d="M4 3h7a3 3 0 0 1 3 3v15H7a3 3 0 0 1-3-3zM14 6h6v15h-6M7 8h4M7 12h4" /></g>,
   <g key="5"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h4" /></g>,
   <g key="6"><path d="m3 17 6-6 4 4 8-8M15 7h6v6" /></g>,
   <path key="7" d="M4 20V10M10 20V4M16 20v-7M22 20H2" />,
@@ -175,7 +177,7 @@ export function Dashboard({ onSignOut, identity, client }: { onSignOut: () => vo
   const [projectRevision, setProjectRevision] = useState(0)
   const [projectResult, setProjectResult] = useState<{ status: 'loading' | 'ready' | 'error'; projects: Awaited<ReturnType<typeof listProjects>> }>({ status: 'loading', projects: [] })
   const projectColors = projectColorMap(projectResult.projects.map(project => project.id))
-  const showOverview = !projectsView && !plansView && !accountView && active !== 'shifts'
+  const showOverview = !projectsView && !plansView && !accountView && active !== 'shifts' && active !== 'dna'
   const todayIso = pragueToday(today)
   const homeFacts = useHomeFacts(showOverview ? client : undefined, identity.tenantId, projectRevision, todayIso)
   useEffect(() => {
@@ -231,7 +233,7 @@ export function Dashboard({ onSignOut, identity, client }: { onSignOut: () => vo
     setMenuOpen(false)
     const next = section === 'projects' ? lastProjectRoute : { section, projectId: null, workspace: 'estimate' as const, invalid: false }
     applyNavigation(next, 'push')
-    if (section === 'projects' || section === 'shifts') window.scrollTo({ top: 0, behavior: 'smooth' })
+    if (section === 'projects' || section === 'shifts' || section === 'dna') window.scrollTo({ top: 0, behavior: 'smooth' })
     else requestAnimationFrame(() => document.getElementById(section)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
   }
 
@@ -262,6 +264,7 @@ export function Dashboard({ onSignOut, identity, client }: { onSignOut: () => vo
           <footer><span>RENOVATION OS <b> / </b> {t.footer}</span></footer>
         </div>
         {active === 'shifts' && !projectsView && !plansView && !accountView && <CrewWorkspace key={identity.tenantId} client={client} tenantId={identity.tenantId} language={language} loadProjects={listProjects} onOpenProject={openProject} onDeleteProject={item => projectCardAction(item, 'delete')} onArchiveProject={item => projectCardAction(item, 'archive')} onNewProject={() => { setProjectAction(true); navigate('projects') }} />}
+        {active === 'dna' && !projectsView && !plansView && !accountView && <DnaDictionary key={identity.tenantId} client={client} tenantId={identity.tenantId} language={language} />}
         {accountView && <div className="content"><OwnerAccount identity={identity} language={language} client={client} tab={accountTab} onTab={setAccountTab} plans={<Plans language={language} selected={selectedPlan} onSelect={selectPlan} authorized={!!approvedUser} busy={activationBusy} active={activePlan} error={activationError} onActivate={() => void activatePlan()} billing={<BillingPanel client={client} tenantId={identity.tenantId} language={language} selected={selectedPlan} developer={!!approvedUser} returned={billingReturn} />} />} /></div>}
         {plansView && !accountView && <div className="content"><Plans language={language} selected={selectedPlan} onSelect={selectPlan} authorized={!!approvedUser} busy={activationBusy} active={activePlan} error={activationError} onActivate={() => void activatePlan()} billing={<BillingPanel client={client} tenantId={identity.tenantId} language={language} selected={selectedPlan} developer={!!approvedUser} returned={billingReturn} />} /></div>}
         {projectsMounted && <div id="projects" className="content projects-view" hidden={!projectsView || plansView || accountView}>
