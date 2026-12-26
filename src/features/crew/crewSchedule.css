@@ -49,3 +49,25 @@
   .cs-form input,.cs-form button,.cs-members button,.crew-week-controls button{min-height:44px}
   .cs-members li{min-height:44px}
 }
+/* Crew list with profile button; profile dialog (P12). */
+.cs-members li{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cs-member{display:grid;min-width:0}.cs-member b{font-size:14px}.cs-member small{color:var(--text-muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cs-profile{min-height:36px;padding:0 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--pine,#2f5848);font-weight:700;white-space:nowrap}
+.crew-dialog{width:min(720px,calc(100vw - 24px));max-height:calc(100vh - 32px);padding:0;border:1px solid var(--border);border-radius:14px;background:var(--surface);color:var(--sidebar,#193c31)}
+.crew-dialog::backdrop{background:#10241a66}
+.crew-dialog form{display:grid;gap:14px;padding:20px}
+.crew-dialog-head{display:flex;align-items:center;justify-content:space-between}.crew-dialog-head h2{margin:0;font-size:20px}
+.crew-dialog-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
+.crew-dialog label{display:grid;gap:5px;font-size:13px;font-weight:700}
+.crew-dialog label small{font-weight:500;color:var(--text-muted);font-size:12px}
+.crew-dialog input,.crew-dialog select{min-height:44px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:#fff;font:inherit;font-weight:500}
+.crew-dialog input[aria-invalid=true]{border-color:#c8553d}
+.crew-dialog-err{color:#a3321f!important;font-weight:600}
+.crew-dialog-presets{display:flex;gap:6px;flex-wrap:wrap}
+.crew-dialog-presets button,.crew-dialog-chips button{min-height:36px;padding:0 10px;border:1px solid var(--border);border-radius:999px;background:#fff;color:var(--text);font-size:13px}
+.crew-dialog-presets button[aria-pressed=true],.crew-dialog-chips button[aria-pressed=true]{background:var(--sidebar,#193c31);border-color:var(--sidebar,#193c31);color:#fff}
+.crew-dialog-skills{display:grid;gap:8px;margin:0;padding:12px;border:1px solid var(--border);border-radius:10px}
+.crew-dialog-skills legend{font-weight:700;padding:0 6px}.crew-dialog-skills legend small{font-weight:500;color:var(--text-muted)}
+.crew-dialog-chips{display:flex;flex-wrap:wrap;gap:6px;max-height:180px;overflow:auto}
+.crew-dialog-actions{display:flex;justify-content:flex-end;gap:8px}
+@media(max-width:560px){.crew-dialog-grid{grid-template-columns:minmax(0,1fr)}.crew-dialog-actions .home-btn{flex:1}}
