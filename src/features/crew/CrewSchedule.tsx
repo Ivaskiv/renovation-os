@@ -4,6 +4,8 @@ import type { createClient } from '@supabase/supabase-js'
 import { moveWeek, projectColorMap, weekStart } from './calendar'
 import { copyWeek, headcount, isoDay, isWorkday, plannable, scheduleSignals, weekDays, type Assignment, type CrewMember, type ScheduleProject } from './schedule'
 import { CrewDayView } from './CrewDayView'
+import { CrewMemberDialog } from './CrewMemberDialog'
+import { rateLabel, skillNames, type Specialization } from '../../domain/crew'
 import './crewSchedule.css'
 
 type Client = ReturnType<typeof createClient>
@@ -13,6 +15,9 @@ type Props = { client: Client; tenantId: string; onOpenProject: (id: string) => 
 
 const WD = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд']
 const short = (iso: string) => Number(iso.slice(8, 10)) + '. ' + Number(iso.slice(5, 7)) + '.'
+
+const LEGACY_COLUMNS = 'id,name,trade,phone,active'
+const MEMBER_COLUMNS = LEGACY_COLUMNS + ',skills,hourly_rate_cents,speed,engagement,daily_hours_limit'
 
 export function CrewSchedule({ client, tenantId, onOpenProject }: Props) {
   const table = (name: 'crew_members' | 'crew_assignments') => client.from(name) as unknown as Table
@@ -25,19 +30,30 @@ export function CrewSchedule({ client, tenantId, onOpenProject }: Props) {
   const [busy, setBusy] = useState(false)
   const [form, setForm] = useState({ name: '', trade: '', phone: '' })
   const [showInactive, setShowInactive] = useState(false)
+  const [editing, setEditing] = useState<CrewMember | null>(null)
+  const [catalog, setCatalog] = useState<Specialization[]>([])
+  const [catalogState, setCatalogState] = useState<'loading' | 'ready' | 'error'>('loading')
   const days = useMemo(() => weekDays(week), [week])
   const prevDays = useMemo(() => weekDays(moveWeek(week, -1)), [week])
   const today = isoDay(new Date())
 
   const load = useCallback(async () => {
     const [m, p, a] = await Promise.all([
-      client.from('crew_members').select('id,name,trade,phone,active').eq('tenant_id', tenantId).order('name'),
+      /* Profile columns arrive with migration 20261226100000; until it is applied, read the old columns. */
+      client.from('crew_members').select(MEMBER_COLUMNS).eq('tenant_id', tenantId).order('name').then(r => r.error ? client.from('crew_members').select(LEGACY_COLUMNS).eq('tenant_id', tenantId).order('name') : r),
       client.from('projects').select('id,name,estimate_status,work_status,requested_start_date,requested_end_date').eq('tenant_id', tenantId).order('created_at', { ascending: false }),
       client.from('crew_assignments').select('id,member_id,project_id,work_date,note').eq('tenant_id', tenantId).gte('work_date', prevDays[0]).lte('work_date', days[6]),
     ])
     if (m.error || p.error || a.error) throw m.error ?? p.error ?? a.error
     setMembers((m.data ?? []) as CrewMember[]); setProjects((p.data ?? []) as ScheduleProject[]); setAssignments((a.data ?? []) as Assignment[])
   }, [client, tenantId, days, prevDays])
+
+  useEffect(() => {
+    let live = true
+    Promise.resolve(client.from('tenant_specializations').select('code,name_uk,name_cs').eq('tenant_id', tenantId).eq('status', 'APPROVED').order('name_uk').limit(1000))
+      .then(r => { if (!live) return; if (r.error) setCatalogState('error'); else { setCatalog((r.data ?? []) as Specialization[]); setCatalogState('ready') } }, () => { if (live) setCatalogState('error') })
+    return () => { live = false }
+  }, [client, tenantId])
 
   useEffect(() => {
     let live = true
@@ -80,6 +96,11 @@ export function CrewSchedule({ client, tenantId, onOpenProject }: Props) {
     const name = form.name.trim(); if (!name) return
     void run(async () => { const r = await table('crew_members').insert({ tenant_id: tenantId, name, trade: form.trade.trim() || null, phone: form.phone.trim() || null }); if (!r.error) setForm({ name: '', trade: '', phone: '' }); return r }, name + ' додано в бригаду')
   }
+  const saveMember = async (m: CrewMember, patch: object) => {
+    setBusy(true); setMessage(null)
+    try { const { error } = await table('crew_members').update(patch).eq('id', m.id); if (error) return false; await load(); setMessage(m.name + ': профіль збережено'); return true }
+    catch { return false } finally { setBusy(false) }
+  }
   const toggleActive = (m: CrewMember) => void run(() => table('crew_members').update({ active: !m.active }).eq('id', m.id))
 
   if (status === 'loading') return <section className="crew-panel"><p role="status">Завантаження графіка…</p></section>
@@ -93,7 +114,7 @@ export function CrewSchedule({ client, tenantId, onOpenProject }: Props) {
       {visibleMembers.length === 0 ? <p className="crew-notice">У бригаді ще нікого немає. Додайте першу людину в панелі «Бригада»: ім'я, спеціальність, телефон.</p> :
       <><CrewDayView days={days} today={today} weekdayNames={WD} short={short} members={visibleMembers} assignments={weekAssignments} open={open} byProject={byProject} colors={colors} busy={busy} setCell={setCell} />
       <div className="cs-scroll"><table className="cs-grid"><thead><tr><th scope="col">Людина</th>{days.map((d, i) => <th scope="col" key={d} className={(d === today ? 'today ' : '') + (isWorkday(d) ? '' : 'off')}>{WD[i]}<small>{short(d)}</small></th>)}<th scope="col"><span className="sr">Дії</span></th></tr></thead>
-        <tbody>{visibleMembers.map(m => <tr key={m.id} className={m.active ? '' : 'inactive'}><th scope="row"><b>{m.name}</b>{m.trade && <small>{m.trade}</small>}</th>
+        <tbody>{visibleMembers.map(m => <tr key={m.id} className={m.active ? '' : 'inactive'}><th scope="row"><b>{m.name}</b>{(m.skills?.length || m.trade) && <small>{m.skills?.length ? skillNames(m.skills, catalog, true).slice(0, 2).join(', ') : m.trade}</small>}</th>
           {days.map(d => { const a = weekAssignments.find(x => x.member_id === m.id && x.work_date === d), p = a ? byProject.get(a.project_id) : undefined
             const bad = p && (p.work_status === 'finished' || p.estimate_status !== 'approved')
             return <td key={d} className={(isWorkday(d) ? '' : 'off ') + (bad ? 'bad' : '')} style={p ? { boxShadow: 'inset 4px 0 0 ' + colors.get(p.id) } : undefined}>
@@ -116,9 +137,10 @@ export function CrewSchedule({ client, tenantId, onOpenProject }: Props) {
           <input aria-label="Спеціальність" placeholder="Спеціальність (плиточник…)" maxLength={80} value={form.trade} onChange={e => setForm(f => ({ ...f, trade: e.target.value }))} />
           <input aria-label="Телефон" placeholder="Телефон" inputMode="tel" maxLength={40} value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} />
           <button type="submit" disabled={busy || !form.name.trim()}>+ Додати</button></form>
-        <ul className="cs-members">{members.filter(m => m.active || showInactive).map(m => <li key={m.id}><span>{m.name}{m.trade ? ' · ' + m.trade : ''}{m.phone ? ' · ' + m.phone : ''}</span><button type="button" disabled={busy} onClick={() => toggleActive(m)}>{m.active ? 'Не працює' : 'Повернути'}</button></li>)}</ul>
+        <ul className="cs-members">{members.filter(m => m.active || showInactive).map(m => <li key={m.id}><span className="cs-member"><b>{m.name}</b><small>{[(m.skills?.length ? skillNames(m.skills, catalog, true).join(', ') : m.trade), m.hourly_rate_cents != null ? rateLabel(m.hourly_rate_cents, true) : '', m.phone].filter(Boolean).join(' · ')}</small></span><button type="button" className="cs-profile" disabled={busy} onClick={() => setEditing(m)}>Профіль</button><button type="button" disabled={busy} onClick={() => toggleActive(m)}>{m.active ? 'Не працює' : 'Повернути'}</button></li>)}</ul>
         {members.some(m => !m.active) && <label className="cs-check"><input type="checkbox" checked={showInactive} onChange={e => setShowInactive(e.target.checked)} /> Показати тих, хто не працює</label>}
       </section>
     </aside>
+    {editing && <CrewMemberDialog member={editing} catalog={catalog} catalogState={catalogState} busy={busy} onClose={() => setEditing(null)} onSave={patch => saveMember(editing, patch)} />}
   </div>
 }
