@@ -3,14 +3,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { ENGAGEMENTS, ENGAGEMENT_LABEL, LIMIT_PRESETS, SPEEDS, filterSpecializations, parseProfile, profileInput, type CrewProfile, type Specialization } from '../../domain/crew'
 
-export type EditableMember = { id: string; name: string; phone: string | null; trade: string | null } & Partial<CrewProfile>
+export type EditableMember = { id: string; name: string; phone: string | null; trade: string | null; contact_channel?: 'telegram' | 'whatsapp' | null; telegram_linked_at?: string | null } & Partial<CrewProfile>
 type Props = { member: EditableMember; catalog: Specialization[]; catalogState: 'loading' | 'ready' | 'error'; busy: boolean
-  onSave: (patch: { name: string; phone: string | null } & CrewProfile) => Promise<boolean>; onClose: () => void }
+  onSave: (patch: { name: string; phone: string | null; contact_channel: 'telegram' | 'whatsapp' | null } & CrewProfile) => Promise<boolean>; onClose: () => void }
 
 export function CrewMemberDialog({ member, catalog, catalogState, busy, onSave, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [name, setName] = useState(member.name)
   const [phone, setPhone] = useState(member.phone ?? '')
+  const [channel, setChannel] = useState<'' | 'telegram' | 'whatsapp'>(member.contact_channel ?? '')
   const [input, setInput] = useState(() => profileInput(member))
   const [query, setQuery] = useState('')
   const [tried, setTried] = useState(false)
@@ -25,7 +26,7 @@ export function CrewMemberDialog({ member, catalog, catalogState, busy, onSave, 
     event.preventDefault(); setTried(true)
     if (nameBad || Object.keys(errors).length || busy) return
     setFailed(false)
-    const ok = await onSave({ name: name.trim(), phone: phone.trim() || null, ...profile })
+    const ok = await onSave({ name: name.trim(), phone: phone.trim() || null, contact_channel: channel || null, ...profile })
     if (ok) onClose(); else setFailed(true)
   }
   return <dialog ref={dialog} className="crew-dialog" aria-labelledby="crew-dialog-title" onCancel={event => { event.preventDefault(); if (!busy) onClose() }}>
@@ -33,7 +34,9 @@ export function CrewMemberDialog({ member, catalog, catalogState, busy, onSave, 
       <div className="crew-dialog-head"><h2 id="crew-dialog-title">Профіль працівника</h2><button type="button" className="modal-close" aria-label="Закрити" disabled={busy} onClick={onClose}><span aria-hidden="true">×</span></button></div>
       <div className="crew-dialog-grid">
         <label>Ім'я<input value={name} maxLength={120} onChange={e => setName(e.target.value)} aria-invalid={tried && nameBad} /></label>
-        <label>Телефон<input value={phone} maxLength={40} inputMode="tel" onChange={e => setPhone(e.target.value)} /></label>
+        <label>Телефон<input value={phone} maxLength={40} inputMode="tel" placeholder="+420 777 123 456" onChange={e => setPhone(e.target.value)} /></label>
+        <label>Як писати<select value={channel} onChange={e => setChannel(e.target.value as '' | 'telegram' | 'whatsapp')}><option value="">— не вказано —</option><option value="telegram">Telegram (бот сам)</option><option value="whatsapp">WhatsApp (власник одним натисканням)</option></select><small>{member.telegram_linked_at ? 'Telegram підключено ✓' : 'Telegram підключиться, коли людина відкриє запрошення.'}</small></label>
+        <span />
         <label>Ставка, Kč/год<input value={input.rate} inputMode="decimal" placeholder="напр. 350" onChange={e => setInput(v => ({ ...v, rate: e.target.value }))} aria-invalid={!!errors.rate} />{errors.rate && <small className="crew-dialog-err">Число до 10 000, наприклад 350 або 350,50</small>}</label>
         <label>Форма роботи<select value={input.engagement} onChange={e => setInput(v => ({ ...v, engagement: e.target.value }))}><option value="">— не вказано —</option>{ENGAGEMENTS.map(k => <option key={k} value={k}>{ENGAGEMENT_LABEL[k][0]}</option>)}</select></label>
         <label>Швидкість<select value={String(input.speed)} onChange={e => setInput(v => ({ ...v, speed: Number(e.target.value) }))}>{(SPEEDS.some(s => s.value === input.speed) ? SPEEDS : [...SPEEDS, { value: input.speed, label: [`Своя (${input.speed})`, ''] as [string, string] }]).map(s => <option key={s.value} value={s.value}>{s.label[0]}</option>)}</select><small>Відносно звичайного темпу; планувальник ділить години на це число.</small></label>
