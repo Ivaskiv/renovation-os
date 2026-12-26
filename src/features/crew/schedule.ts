@@ -1,7 +1,7 @@
 /* Crew schedule rules (CREW-01). Pure functions: one person, one object per day; signals for the owner. */
-export type CrewMember = { id: string; name: string; trade: string | null; phone: string | null; active: boolean } & Partial<import('../../domain/crew').CrewProfile>
+export type CrewMember = { id: string; name: string; trade: string | null; phone: string | null; active: boolean; contact_channel?: 'telegram' | 'whatsapp' | null; telegram_linked_at?: string | null } & Partial<import('../../domain/crew').CrewProfile>
 export type Assignment = { id: string; member_id: string; project_id: string; work_date: string; note: string | null }
-export type ScheduleProject = { id: string; name: string; estimate_status: string; work_status: string; requested_start_date: string | null; requested_end_date: string | null }
+export type ScheduleProject = { id: string; name: string; estimate_status: string; work_status: string; requested_start_date: string | null; requested_end_date: string | null; project_address?: string | null }
 export type Signal = { kind: 'no_crew' | 'not_approved' | 'finished' | 'idle'; date: string; projectId?: string; memberId?: string; text: string }
 
 export function isoDay(date: Date): string {

@@ -5,6 +5,8 @@ import { moveWeek, projectColorMap, weekStart } from './calendar'
 import { copyWeek, headcount, isoDay, isWorkday, plannable, scheduleSignals, weekDays, type Assignment, type CrewMember, type ScheduleProject } from './schedule'
 import { CrewDayView } from './CrewDayView'
 import { CrewMemberDialog } from './CrewMemberDialog'
+import { CrewContact } from './CrewContact'
+import { tomorrowIso } from '../../domain/messaging'
 import { rateLabel, skillNames, type Specialization } from '../../domain/crew'
 import './crewSchedule.css'
 
@@ -17,7 +19,8 @@ const WD = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд']
 const short = (iso: string) => Number(iso.slice(8, 10)) + '. ' + Number(iso.slice(5, 7)) + '.'
 
 const LEGACY_COLUMNS = 'id,name,trade,phone,active'
-const MEMBER_COLUMNS = LEGACY_COLUMNS + ',skills,hourly_rate_cents,speed,engagement,daily_hours_limit'
+const PROFILE_COLUMNS = LEGACY_COLUMNS + ',skills,hourly_rate_cents,speed,engagement,daily_hours_limit'
+const MEMBER_COLUMNS = PROFILE_COLUMNS + ',contact_channel,telegram_linked_at'
 
 export function CrewSchedule({ client, tenantId, onOpenProject }: Props) {
   const table = (name: 'crew_members' | 'crew_assignments') => client.from(name) as unknown as Table
@@ -32,19 +35,26 @@ export function CrewSchedule({ client, tenantId, onOpenProject }: Props) {
   const [showInactive, setShowInactive] = useState(false)
   const [editing, setEditing] = useState<CrewMember | null>(null)
   const [catalog, setCatalog] = useState<Specialization[]>([])
+  const [tomorrowPlan, setTomorrowPlan] = useState<Assignment[]>([])
+  const [company, setCompany] = useState('')
   const [catalogState, setCatalogState] = useState<'loading' | 'ready' | 'error'>('loading')
   const days = useMemo(() => weekDays(week), [week])
   const prevDays = useMemo(() => weekDays(moveWeek(week, -1)), [week])
   const today = isoDay(new Date())
 
   const load = useCallback(async () => {
-    const [m, p, a] = await Promise.all([
+    const [m, p, a, t, c] = await Promise.all([
       /* Profile columns arrive with migration 20261226100000; until it is applied, read the old columns. */
-      client.from('crew_members').select(MEMBER_COLUMNS).eq('tenant_id', tenantId).order('name').then(r => r.error ? client.from('crew_members').select(LEGACY_COLUMNS).eq('tenant_id', tenantId).order('name') : r),
-      client.from('projects').select('id,name,estimate_status,work_status,requested_start_date,requested_end_date').eq('tenant_id', tenantId).order('created_at', { ascending: false }),
+      client.from('crew_members').select(MEMBER_COLUMNS).eq('tenant_id', tenantId).order('name')
+        .then(r => r.error ? client.from('crew_members').select(PROFILE_COLUMNS).eq('tenant_id', tenantId).order('name') : r)
+        .then(r => r.error ? client.from('crew_members').select(LEGACY_COLUMNS).eq('tenant_id', tenantId).order('name') : r),
+      client.from('projects').select('id,name,estimate_status,work_status,requested_start_date,requested_end_date,project_address').eq('tenant_id', tenantId).order('created_at', { ascending: false }),
       client.from('crew_assignments').select('id,member_id,project_id,work_date,note').eq('tenant_id', tenantId).gte('work_date', prevDays[0]).lte('work_date', days[6]),
+      client.from('crew_assignments').select('id,member_id,project_id,work_date,note').eq('tenant_id', tenantId).eq('work_date', tomorrowIso(isoDay(new Date()))),
+      client.from('tenants').select('name').eq('id', tenantId).maybeSingle(),
     ])
     if (m.error || p.error || a.error) throw m.error ?? p.error ?? a.error
+    setTomorrowPlan((t.data ?? []) as Assignment[]); setCompany(String((c.data as { name?: unknown } | null)?.name ?? ''))
     setMembers((m.data ?? []) as CrewMember[]); setProjects((p.data ?? []) as ScheduleProject[]); setAssignments((a.data ?? []) as Assignment[])
   }, [client, tenantId, days, prevDays])
 
@@ -137,7 +147,7 @@ export function CrewSchedule({ client, tenantId, onOpenProject }: Props) {
           <input aria-label="Спеціальність" placeholder="Спеціальність (плиточник…)" maxLength={80} value={form.trade} onChange={e => setForm(f => ({ ...f, trade: e.target.value }))} />
           <input aria-label="Телефон" placeholder="Телефон" inputMode="tel" maxLength={40} value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} />
           <button type="submit" disabled={busy || !form.name.trim()}>+ Додати</button></form>
-        <ul className="cs-members">{members.filter(m => m.active || showInactive).map(m => <li key={m.id}><span className="cs-member"><b>{m.name}</b><small>{[(m.skills?.length ? skillNames(m.skills, catalog, true).join(', ') : m.trade), m.hourly_rate_cents != null ? rateLabel(m.hourly_rate_cents, true) : '', m.phone].filter(Boolean).join(' · ')}</small></span><button type="button" className="cs-profile" disabled={busy} onClick={() => setEditing(m)}>Профіль</button><button type="button" disabled={busy} onClick={() => toggleActive(m)}>{m.active ? 'Не працює' : 'Повернути'}</button></li>)}</ul>
+        <ul className="cs-members">{members.filter(m => m.active || showInactive).map(m => <li key={m.id}><span className="cs-member"><b>{m.name}</b><small>{[(m.skills?.length ? skillNames(m.skills, catalog, true).join(', ') : m.trade), m.hourly_rate_cents != null ? rateLabel(m.hourly_rate_cents, true) : '', m.phone].filter(Boolean).join(' · ')}</small></span><button type="button" className="cs-profile" disabled={busy} onClick={() => setEditing(m)}>Профіль</button><CrewContact client={client} member={m} company={company} tomorrow={tomorrowIso(today)} busy={busy} plan={(() => { const x = tomorrowPlan.find(y => y.member_id === m.id), pr = x ? byProject.get(x.project_id) : undefined; return x && pr ? { date: x.work_date, projectName: pr.name, address: pr.project_address, note: x.note } : null })()} /><button type="button" disabled={busy} onClick={() => toggleActive(m)}>{m.active ? 'Не працює' : 'Повернути'}</button></li>)}</ul>
         {members.some(m => !m.active) && <label className="cs-check"><input type="checkbox" checked={showInactive} onChange={e => setShowInactive(e.target.checked)} /> Показати тих, хто не працює</label>}
       </section>
     </aside>

@@ -1,5 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
-import { createNotifier, createTelegramCall, createWebhookHandler, type Digest, type NotifyStore, type PendingEvent, type Store } from './core.ts'
+import { createNotifier, createTelegramCall, createWebhookHandler, type CrewEvening, type CrewInvite, type CrewLink, type Digest, type NotifyStore, type PendingEvent, type Store } from './core.ts'
 
 // Service role: only this function may call the telegram_* RPCs (granted to service_role only).
 const db = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', { auth: { persistSession: false } })
@@ -12,6 +12,10 @@ const store: Store & NotifyStore = {
   consumeLink: (code, chatId) => rpc<string | null>('telegram_consume_link', { p_code: code, p_chat_id: chatId }),
   unlink: chatId => rpc<number>('telegram_unlink_chat', { p_chat_id: chatId }),
   digest: chatId => rpc<Digest[]>('telegram_digest', { p_chat_id: chatId }),
+  claimInvite: (code, chatId) => rpc<CrewInvite>('crew_claim_invite', { p_code: code, p_chat_id: chatId }),
+  confirmContact: (chatId, phone) => rpc<CrewLink>('crew_confirm_contact', { p_chat_id: chatId, p_phone: phone }),
+  unlinkCrew: chatId => rpc<number>('crew_unlink_chat', { p_chat_id: chatId }),
+  crewEvening: () => rpc<CrewEvening[]>('crew_evening'),
   pending: () => rpc<PendingEvent[]>('telegram_pending_events'),
   markNotified: async ids => { await rpc<null>('telegram_mark_notified', { p_ids: ids }) },
   linkedChats: async () => {
