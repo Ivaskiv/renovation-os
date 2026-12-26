@@ -71,3 +71,13 @@
 .crew-dialog-chips{display:flex;flex-wrap:wrap;gap:6px;max-height:180px;overflow:auto}
 .crew-dialog-actions{display:flex;justify-content:flex-end;gap:8px}
 @media(max-width:560px){.crew-dialog-grid{grid-template-columns:minmax(0,1fr)}.crew-dialog-actions .home-btn{flex:1}}
+/* Contact actions (P6a). */
+.cs-members li{flex-wrap:wrap}
+.cs-contact{display:grid;gap:4px;flex-basis:100%}
+.cs-contact small{color:var(--text-muted);font-size:12px}
+.cs-contact-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.cs-profile.wa{display:inline-flex;align-items:center;text-decoration:none;border-color:#25d36680;color:#11753a}
+.cs-badge{display:inline-flex;align-items:center;min-height:30px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:700}
+.cs-badge.ok{background:#e2f3e5;color:#256b37}
+.cs-invite{display:grid;gap:4px;padding:8px;border:1px dashed var(--border);border-radius:8px}
+.cs-contact-err{color:#a3321f!important}

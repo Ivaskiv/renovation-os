@@ -1,22 +1,29 @@
 /* Owner bot (TELEGRAM-01). One bot, one event stream: project_events → owner chats; a daily digest at 7:00 Prague.
    Everything that touches data goes through the Store (service-role RPCs), so this file stays testable. */
-type TelegramUpdate = { update_id?: unknown; message?: { text?: unknown; chat?: { id?: unknown; type?: unknown } } }
+type TelegramUpdate = { update_id?: unknown; message?: { text?: unknown; chat?: { id?: unknown; type?: unknown }; from?: { id?: unknown }; contact?: { phone_number?: unknown; user_id?: unknown } } }
 type Settings = { secret: string; miniAppUrl: string }
 type TelegramCall = (method: string, body: Record<string, unknown>) => Promise<void>
 
 export type Digest = { company: string; date: string; overdue: Inv[]; due_soon: Inv[]; waiting_approval: { project: string; sent_at: string }[]; crew_today: { project: string; people: string }[]; no_crew: string[]; idle: string[] }
 type Inv = { number: string; project: string; amount_cents: number; due_on: string }
 export type PendingEvent = { event_id: number; chat_id: number; kind: string; payload: Record<string, unknown>; created_at: string }
+export type CrewInvite = { name: string; company: string } | null
+export type CrewLink = { status: 'linked' | 'mismatch' | 'no_invite'; name?: string; company?: string }
+export type CrewEvening = { chat_id: number; member_name: string; company: string; work_date: string; project_name: string; project_address: string | null; note: string | null }
 export type Store = {
   consumeLink: (code: string, chatId: number) => Promise<string | null>
   unlink: (chatId: number) => Promise<number>
   digest: (chatId: number) => Promise<Digest[]>
+  claimInvite?: (code: string, chatId: number) => Promise<CrewInvite>
+  confirmContact?: (chatId: number, phone: string) => Promise<CrewLink>
+  unlinkCrew?: (chatId: number) => Promise<number>
 }
 export type NotifyStore = {
   pending: () => Promise<PendingEvent[]>
   markNotified: (ids: number[]) => Promise<void>
   linkedChats: () => Promise<number[]>
   digest: (chatId: number) => Promise<Digest[]>
+  crewEvening?: () => Promise<CrewEvening[]>
 }
 
 const KEYBOARD = { keyboard: [[{ text: 'Сьогодні' }]], resize_keyboard: true }
@@ -45,6 +52,26 @@ export function formatEvent(kind: string, p: Record<string, unknown>): string | 
     case 'billing.subscription': return p.status === 'past_due' || p.status === 'unpaid' ? `💳 Оплата тарифу ${p.plan ?? ''} не пройшла. Перевірте картку в «Тарифи → Керувати оплатою».` : p.status === 'canceled' ? `💳 Тариф ${p.plan ?? ''} скасовано.` : p.status === 'active' ? `💳 Тариф ${p.plan}: оплачено${p.period_end ? ', діє до ' + dm(String(p.period_end).slice(0, 10)) : ''}.` : null
     default: return null
   }
+}
+
+const SHARE_KEYBOARD = { keyboard: [[{ text: '📱 Поділитися номером', request_contact: true }]], resize_keyboard: true, one_time_keyboard: true }
+export const CREW_TEXT = {
+  invite: (i: { name: string; company: string }) => `Вітаю, ${i.name}! Це бот компанії ${i.company}.\nНатисніть «📱 Поділитися номером» — так ми переконаємося, що це саме ви.`,
+  invalid: 'Запрошення недійсне або застаріло (діє 7 днів). Попросіть власника надіслати нове.',
+  linked: (l: CrewLink) => `Готово, ${l.name ?? ''}! Ви підключені до ${l.company ?? 'компанії'}.\nЩовечора о 18:00 тут буде ваш об'єкт на завтра.`,
+  mismatch: 'Цей номер не збігається з тим, що вказав власник. Попросіть власника перевірити ваш номер у профілі й надіслати нове запрошення.',
+  foreign: 'Поділіться, будь ласка, своїм номером — кнопкою нижче, а не чужим контактом.',
+}
+/* One message per chat: tomorrow's object(s), Ukrainian; address and note only when known. */
+export function formatEvening(rows: CrewEvening[]): Map<number, string> {
+  const byChat = new Map<number, CrewEvening[]>()
+  for (const r of rows) byChat.set(r.chat_id, [...(byChat.get(r.chat_id) ?? []), r])
+  const out = new Map<number, string>()
+  for (const [chat, list] of byChat) {
+    const lines = list.map(r => `🏗 ${r.project_name}${r.project_address ? '\n📍 ' + r.project_address : ''}${r.note ? '\n📝 ' + r.note : ''}`)
+    out.set(chat, `${list[0].member_name}, завтра (${dm(list[0].work_date)}):\n${lines.join('\n\n')}`)
+  }
+  return out
 }
 
 export function formatDigest(list: Digest[]): string {
@@ -77,12 +104,27 @@ export function createWebhookHandler(settings: Settings, call: TelegramCall, sto
     if (existing) { try { await existing; return new Response('OK') } catch { return new Response('Telegram unavailable', { status: 502 }) } }
     const processing = (async () => {
       const message = update.message
+      const contact = message?.contact
+      if (message && contact && typeof message.chat?.id === 'number' && Number.isSafeInteger(message.chat.id) && message.chat.type === 'private' && store?.confirmContact) {
+        const chatId = message.chat.id
+        const reply = (body: string, extra: Record<string, unknown> = {}) => call('sendMessage', { chat_id: chatId, text: body, ...extra })
+        if (typeof contact.phone_number !== 'string' || contact.user_id !== message.from?.id) { await reply(CREW_TEXT.foreign, { reply_markup: SHARE_KEYBOARD }); return }
+        const result = await store.confirmContact(chatId, contact.phone_number)
+        await reply(result.status === 'linked' ? CREW_TEXT.linked(result) : result.status === 'mismatch' ? CREW_TEXT.mismatch : CREW_TEXT.invalid, { reply_markup: { remove_keyboard: true } })
+        return
+      }
       if (!message || typeof message.text !== 'string' || typeof message.chat?.id !== 'number' || !Number.isSafeInteger(message.chat.id)) return
       const chatId = message.chat.id, text = message.text.trim(), privateChat = message.chat.type === 'private'
       const send = (body: string, extra: Record<string, unknown> = {}) => call('sendMessage', { chat_id: chatId, text: body, ...extra })
       const start = /^\/start(?:@[A-Za-z0-9_]+)?(?:\s+(\S+))?$/.exec(text)
       if (start) {
         const code = start[1]?.match(/^link_([A-Za-z0-9]{16,64})$/)?.[1]
+        const invite = start[1]?.match(/^inv_([A-Za-z0-9]{16,64})$/)?.[1]
+        if (invite && privateChat && store?.claimInvite) {
+          const found = await store.claimInvite(invite, chatId)
+          await send(found ? CREW_TEXT.invite(found) : CREW_TEXT.invalid, found ? { reply_markup: SHARE_KEYBOARD } : {})
+          return
+        }
         if (code && store && privateChat) {
           const company = await store.consumeLink(code, chatId)
           await send(company ? LINKED(company) : 'Посилання недійсне або застаріло (діє 10 хвилин). Створіть нове в застосунку.', { reply_markup: KEYBOARD })
@@ -97,7 +139,7 @@ export function createWebhookHandler(settings: Settings, call: TelegramCall, sto
       } else if (/^(\/today(?:@[A-Za-z0-9_]+)?|сьогодні)$/i.test(text)) {
         await send(store ? formatDigest(await store.digest(chatId)) : NOT_LINKED)
       } else if (/^\/stop(?:@[A-Za-z0-9_]+)?$/.test(text)) {
-        const n = store ? await store.unlink(chatId) : 0
+        const n = store ? await store.unlink(chatId) + (store.unlinkCrew ? await store.unlinkCrew(chatId) : 0) : 0
         await send(n ? 'Сповіщення відключено. Підключити знову можна в застосунку.' : NOT_LINKED, { reply_markup: { remove_keyboard: true } })
       } else {
         await send(FALLBACK)
@@ -119,8 +161,14 @@ export function createNotifier(cronSecret: string, call: TelegramCall, store: No
     if (!cronSecret || request.headers.get('x-cron-secret') !== cronSecret) return new Response('Unauthorized', { status: 401 })
     if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 })
     let mode = 'events'
-    try { const body = await request.json() as { mode?: unknown }; if (body && body.mode === 'digest') mode = 'digest' } catch { /* default: events */ }
+    try { const body = await request.json() as { mode?: unknown }; if (body && (body.mode === 'digest' || body.mode === 'crew')) mode = body.mode } catch { /* default: events */ }
     let sent = 0, failed = 0
+    if (mode === 'crew') {
+      for (const [chat, text] of formatEvening(store.crewEvening ? await store.crewEvening() : [])) {
+        try { await call('sendMessage', { chat_id: chat, text }); sent++ } catch { failed++ }
+      }
+      return Response.json({ mode, sent, failed })
+    }
     if (mode === 'digest') {
       for (const chat of await store.linkedChats()) {
         try { await call('sendMessage', { chat_id: chat, text: formatDigest(await store.digest(chat)) }); sent++ } catch { failed++ }
