@@ -8,6 +8,9 @@ const esc = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, c => ({ 
 export const czk = (cents: number) => (cents / 100).toLocaleString('cs-CZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' Kč'
 export const czDate = (iso: string | null) => iso ? iso.slice(8, 10).replace(/^0/, '') + '. ' + iso.slice(5, 7).replace(/^0/, '') + '. ' + iso.slice(0, 4) : ''
 
+/* Last day of the invoiced month (DUZP for monthly partial supply). */
+export function periodEnd(month: string): string { const d = new Date(month.slice(0, 7) + '-01T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() + 1); d.setUTCDate(0); return d.toISOString().slice(0, 10) }
+
 export type InvoiceDocKind = 'invoice' | 'advance_request' | 'blocked'
 export function invoiceDocKind(invoice: Invoice): InvoiceDocKind {
   const vat = invoice.snapshot.supplier.vat_status
@@ -33,7 +36,7 @@ table{width:100%;border-collapse:collapse;margin-top:4mm}th,td{text-align:left;p
 <div class="top"><div><h1>${esc(heading)}</h1>${kind === 'advance_request' ? '<div class="muted">Není daňovým dokladem.</div>' : ''}</div><div class="r"><div class="no">č. ${esc(invoice.number)}</div><div>Variabilní symbol: <b>${esc(invoice.variable_symbol)}</b></div></div></div>
 <div class="cols"><div class="box"><h3>Dodavatel</h3><b>${esc(s.legal_name)}</b><br>${supplierAddr.map(esc).join('<br>')}<br>IČO: ${esc(s.ico)}${s.dic ? '<br>DIČ: ' + esc(s.dic) : ''}${s.registry ? '<br><span class="muted">' + esc(s.registry) + '</span>' : ''}${s.phone || s.email ? '<br>' + esc([s.phone, s.email].filter(Boolean).join(' · ')) : ''}</div>
 <div class="box"><h3>Odběratel</h3><b>${esc(c.name || '—')}</b>${c.address ? '<br>' + esc(c.address) : ''}${c.contact ? '<br>' + esc(c.contact) : ''}</div></div>
-<div class="pay"><span>Datum vystavení:</span><b>${czDate(invoice.issued_on)}</b><span>Datum splatnosti:</span><b>${czDate(invoice.due_on)}</b><span>Způsob platby:</span><b>převodem</b><span>Bankovní účet:</span><b>${esc(account)}</b></div>
+<div class="pay"><span>Datum vystavení:</span><b>${czDate(invoice.issued_on)}</b>${invoice.snapshot.period_month ? `<span>Datum uskutečnění plnění:</span><b>${czDate(periodEnd(invoice.snapshot.period_month))}</b><span>Období plnění:</span><b>${czDate(invoice.snapshot.period_month)} – ${czDate(periodEnd(invoice.snapshot.period_month))}</b>` : ''}<span>Datum splatnosti:</span><b>${czDate(invoice.due_on)}</b><span>Způsob platby:</span><b>převodem</b><span>Bankovní účet:</span><b>${esc(account)}</b></div>
 <table><thead><tr><th>Popis</th><th class="r">Částka</th></tr></thead><tbody>
 <tr><td>${esc(invoice.title)}<br><span class="muted">Zakázka: ${esc(p.name)}${p.address ? ', ' + esc(p.address) : ''}${p.estimate_version ? ' · rozpočet v' + esc(p.estimate_version) : ''}</span></td><td class="r">${czk(invoice.amount_cents)}</td></tr>
 ${invoice.kind === 'final' && invoice.snapshot.invoiced_before_cents > 0 ? `<tr><td class="muted">Cena díla celkem ${czk(invoice.snapshot.contract_cents)}, z toho již fakturováno ${czk(invoice.snapshot.invoiced_before_cents)}</td><td></td></tr>` : ''}
