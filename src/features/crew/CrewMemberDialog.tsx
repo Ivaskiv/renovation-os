@@ -1,11 +1,14 @@
 /* Crew member profile dialog (P12): skills from approved specializations, rate, speed, form, daily limit.
    Validation lives in src/domain/crew.ts; this component only shows it and calls onSave. */
 import { useEffect, useRef, useState } from 'react'
+import { EngagementAdvisor } from './EngagementAdvisor'
+import { parseEquipment, parseFacts, type Equipment, type WorkerFacts } from '../../domain/engagementAdvisor'
+import { RATES } from '../../domain/payroll'
 import { ENGAGEMENTS, ENGAGEMENT_LABEL, LIMIT_PRESETS, SPEEDS, filterSpecializations, parseProfile, profileInput, type CrewProfile, type Specialization } from '../../domain/crew'
 
-export type EditableMember = { id: string; name: string; phone: string | null; trade: string | null; contact_channel?: 'telegram' | 'whatsapp' | null; telegram_linked_at?: string | null; tax_declaration?: boolean } & Partial<CrewProfile>
+export type EditableMember = { id: string; name: string; phone: string | null; trade: string | null; contact_channel?: 'telegram' | 'whatsapp' | null; telegram_linked_at?: string | null; tax_declaration?: boolean; work_facts?: unknown; equipment?: unknown } & Partial<CrewProfile>
 type Props = { member: EditableMember; catalog: Specialization[]; catalogState: 'loading' | 'ready' | 'error'; busy: boolean
-  onSave: (patch: { name: string; phone: string | null; contact_channel: 'telegram' | 'whatsapp' | null; tax_declaration?: boolean } & CrewProfile) => Promise<boolean>; onClose: () => void }
+  onSave: (patch: { name: string; phone: string | null; contact_channel: 'telegram' | 'whatsapp' | null; tax_declaration?: boolean; work_facts?: WorkerFacts; equipment?: Equipment } & CrewProfile) => Promise<boolean>; onClose: () => void }
 
 export function CrewMemberDialog({ member, catalog, catalogState, busy, onSave, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -14,6 +17,11 @@ export function CrewMemberDialog({ member, catalog, catalogState, busy, onSave, 
   const [channel, setChannel] = useState<'' | 'telegram' | 'whatsapp'>(member.contact_channel ?? '')
   const [input, setInput] = useState(() => profileInput(member))
   const [declaration, setDeclaration] = useState(member.tax_declaration === true)
+  const [facts, setFacts] = useState(() => parseFacts(member.work_facts))
+  const [equipment, setEquipment] = useState(() => parseEquipment(member.equipment))
+  const [hours, setHours] = useState(80)
+  const years = RATES.map(r => r.year)
+  const [year, setYear] = useState(() => { const now = new Date(); const y = now.getFullYear() + (now.getMonth() === 11 ? 1 : 0); return years.includes(y) ? y : years[years.length - 1] })
   const [query, setQuery] = useState('')
   const [tried, setTried] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -27,7 +35,8 @@ export function CrewMemberDialog({ member, catalog, catalogState, busy, onSave, 
     event.preventDefault(); setTried(true)
     if (nameBad || Object.keys(errors).length || busy) return
     setFailed(false)
-    const ok = await onSave({ name: name.trim(), phone: phone.trim() || null, contact_channel: channel || null, ...profile, ...(member.tax_declaration !== undefined || declaration ? { tax_declaration: declaration } : {}) })
+    const ok = await onSave({ name: name.trim(), phone: phone.trim() || null, contact_channel: channel || null, ...profile, ...(member.tax_declaration !== undefined || declaration ? { tax_declaration: declaration } : {}),
+      ...(member.work_facts !== undefined ? { work_facts: facts, equipment } : {}) })
     if (ok) onClose(); else setFailed(true)
   }
   return <dialog ref={dialog} className="crew-dialog" aria-labelledby="crew-dialog-title" onCancel={event => { event.preventDefault(); if (!busy) onClose() }}>
@@ -45,6 +54,9 @@ export function CrewMemberDialog({ member, catalog, catalogState, busy, onSave, 
         <label>Ліміт годин на день<input type="number" min={1} max={24} value={input.limit} onChange={e => setInput(v => ({ ...v, limit: e.target.value }))} aria-invalid={!!errors.limit} />
           <span className="crew-dialog-presets">{LIMIT_PRESETS.map(n => <button key={n} type="button" aria-pressed={input.limit === String(n)} onClick={() => setInput(v => ({ ...v, limit: String(n) }))}>{n}{n === 24 ? ' · охорона' : ''}</button>)}</span></label>
       </div>
+      <EngagementAdvisor facts={facts} equipment={equipment} rateCents={profile.hourly_rate_cents} hours={hours} year={year} years={years}
+        onFacts={setFacts} onEquipment={setEquipment} onHours={setHours} onYear={setYear} chosen={input.engagement}
+        onPick={k => setInput(v => ({ ...v, engagement: k }))} />
       <fieldset className="crew-dialog-skills"><legend>Навички <small>зі словника спеціалізацій · обрано {input.skills.length}</small></legend>
         {catalogState === 'loading' && <p role="status">Завантажуємо спеціалізації…</p>}
         {catalogState === 'error' && <p role="alert">Не вдалося завантажити спеціалізації. Навички можна додати пізніше.</p>}

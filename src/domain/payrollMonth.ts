@@ -2,10 +2,11 @@
    The calculation itself is payroll.ts; this file only groups worklogs and members. */
 
 import { payMonth, type PayKind, type PayResult } from './payroll'
+import { travelMonth, type TravelPolicy } from './travel'
 
 export type Worklog = { id?: string; member_id: string; project_id: string; work_date: string; hours: number; rate_cents: number | null; source?: 'plan' | 'owner' | 'telegram' }
 export type PayMember = { id: string; name: string; engagement: PayKind | null; tax_declaration?: boolean; hourly_rate_cents?: number | null; active?: boolean }
-export type PayLine = { member: PayMember; hours: number; days: number; result: PayResult }
+export type PayLine = { member: PayMember; hours: number; days: number; result: PayResult; travel: number; travelSource: string | null; travelBlocked: import('./travel').TravelBlock | null }
 export type MonthStatus = 'draft' | 'checked' | 'paid'
 export const DEFAULT_DAY_HOURS = 8
 
@@ -31,35 +32,41 @@ export function planToWorklogs(month: string, today: string, plan: readonly { me
 }
 
 /* One line per person who worked this month (or is active), with the rate of each worklog (or the current rate). */
-export function payLines(month: string, members: readonly PayMember[], logs: readonly Worklog[]): PayLine[] {
+export function payLines(month: string, members: readonly PayMember[], logs: readonly Worklog[], policy?: TravelPolicy): PayLine[] {
   const year = Number(month.slice(0, 4))
   const mine = logs.filter((l) => inMonth(month, l.work_date))
   return members.filter((m) => m.active !== false || mine.some((l) => l.member_id === m.id)).map((member) => {
     const own = mine.filter((l) => l.member_id === member.id)
     const items = own.map((l) => ({ hours: Number(l.hours), rate_cents: l.rate_cents ?? member.hourly_rate_cents ?? 0, project_id: l.project_id }))
-    return { member, hours: items.reduce((s, it) => s + it.hours, 0), days: new Set(own.map((l) => l.work_date)).size,
-      result: payMonth({ year, kind: member.engagement, items, declaration: member.tax_declaration === true }) }
+    const perDay = new Map<string, number>()
+    for (const l of own) perDay.set(l.work_date, (perDay.get(l.work_date) ?? 0) + Number(l.hours))
+    const trips = policy ? travelMonth(member.engagement, [...perDay.values()].map((hours) => ({ hours })), policy, year) : null
+    return { member, hours: items.reduce((s, it) => s + it.hours, 0), days: perDay.size,
+      result: payMonth({ year, kind: member.engagement, items, declaration: member.tax_declaration === true }),
+      travel: trips?.total ?? 0, travelSource: trips && trips.total > 0 ? trips.source : null,
+      travelBlocked: trips && policy && (policy.stravne || policy.vehicle !== 'none') && (member.engagement === 'hpp' || member.engagement === 'dpp') ? trips.blocked : null }
   }).sort((a, b) => a.member.name.localeCompare(b.member.name, 'cs'))
 }
 
 export function totals(lines: readonly PayLine[]) {
-  return lines.reduce((t, l) => ({ gross: t.gross + l.result.gross, net: t.net + (l.result.net ?? 0), employerCost: t.employerCost + l.result.employerCost,
-    hours: t.hours + l.hours }), { gross: 0, net: 0, employerCost: 0, hours: 0 })
+  const r = lines.reduce((t, l) => ({ gross: t.gross + l.result.gross, net: t.net + (l.result.net ?? 0) + l.travel, employerCost: t.employerCost + l.result.employerCost + l.travel,
+    hours: t.hours + l.hours, travel: t.travel + l.travel }), { gross: 0, net: 0, employerCost: 0, hours: 0, travel: 0 })
+  return { ...r, net: Math.round(r.net * 100) / 100, employerCost: Math.round(r.employerCost * 100) / 100, travel: Math.round(r.travel * 100) / 100 }
 }
 
 /* What gets frozen when the owner marks the month checked. */
 export function snapshotOf(month: string, version: number, lines: readonly PayLine[]) {
   return { month, version, lines: lines.map((l) => ({ member_id: l.member.id, name: l.member.name, kind: l.result.kind, hours: l.hours,
     gross: l.result.gross, employee: l.result.employee, employer: l.result.employer, net: l.result.net, employerCost: l.result.employerCost,
-    byProject: l.result.byProject, warnings: l.result.warnings })), totals: totals(lines) }
+    byProject: l.result.byProject, warnings: l.result.warnings, travel: l.travel })), totals: totals(lines) }
 }
 
 /* CSV for the accountant: ; separated (Czech Excel), amounts in whole Kč, first line is the header. */
 export function accountantCsv(month: string, version: number, lines: readonly PayLine[]): string {
   const esc = (v: string | number | null) => { const s = v === null ? '' : String(v); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s }
-  const head = ['měsíc', 'verze', 'jméno', 'forma', 'hodiny', 'dny', 'hrubá', 'soc. zaměstnanec', 'zdr. zaměstnanec', 'daň', 'srážková', 'čistá', 'soc. firma', 'zdr. firma', 'náklad firmy', 'upozornění']
+  const head = ['měsíc', 'verze', 'jméno', 'forma', 'hodiny', 'dny', 'hrubá', 'soc. zaměstnanec', 'zdr. zaměstnanec', 'daň', 'srážková', 'čistá', 'soc. firma', 'zdr. firma', 'cestovní náhrady', 'náklad firmy', 'upozornění']
   const rows = lines.map((l) => [month.slice(0, 7), version, l.member.name, l.result.kind, l.hours, l.days, l.result.gross, l.result.employee.social, l.result.employee.health,
-    l.result.employee.tax, l.result.employee.withholding ? 'ano' : 'ne', l.result.net, l.result.employer.social, l.result.employer.health, l.result.employerCost, l.result.warnings.join(' ')])
+    l.result.employee.tax, l.result.employee.withholding ? 'ano' : 'ne', l.result.net, l.result.employer.social, l.result.employer.health, l.travel, l.result.employerCost + l.travel, l.result.warnings.join(' ')])
   return [head, ...rows].map((r) => r.map(esc).join(';')).join('\r\n') + '\r\n'
 }
 

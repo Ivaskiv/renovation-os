@@ -22,6 +22,7 @@ const LEGACY_COLUMNS = 'id,name,trade,phone,active'
 const PROFILE_COLUMNS = LEGACY_COLUMNS + ',skills,hourly_rate_cents,speed,engagement,daily_hours_limit'
 const MEMBER_COLUMNS = PROFILE_COLUMNS + ',contact_channel,telegram_linked_at'
 const PAY_COLUMNS = MEMBER_COLUMNS + ',tax_declaration'
+const TERMS_COLUMNS = PAY_COLUMNS + ',work_facts,equipment'
 
 export function CrewSchedule({ client, tenantId, onOpenProject }: Props) {
   const table = (name: 'crew_members' | 'crew_assignments') => client.from(name) as unknown as Table
@@ -46,7 +47,8 @@ export function CrewSchedule({ client, tenantId, onOpenProject }: Props) {
   const load = useCallback(async () => {
     const [m, p, a, t, c] = await Promise.all([
       /* Profile columns arrive with migration 20261226100000; until it is applied, read the old columns. */
-      client.from('crew_members').select(PAY_COLUMNS).eq('tenant_id', tenantId).order('name')
+      client.from('crew_members').select(TERMS_COLUMNS).eq('tenant_id', tenantId).order('name')
+        .then(r => r.error ? client.from('crew_members').select(PAY_COLUMNS).eq('tenant_id', tenantId).order('name') : r)
         .then(r => r.error ? client.from('crew_members').select(MEMBER_COLUMNS).eq('tenant_id', tenantId).order('name') : r)
         .then(r => r.error ? client.from('crew_members').select(PROFILE_COLUMNS).eq('tenant_id', tenantId).order('name') : r)
         .then(r => r.error ? client.from('crew_members').select(LEGACY_COLUMNS).eq('tenant_id', tenantId).order('name') : r),
