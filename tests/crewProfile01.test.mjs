@@ -26,7 +26,7 @@ test('profile round trip, labels and skill names', () => {
   assert.deepEqual(crew.parseProfile(crew.profileInput(p), ['tiler']).profile, p)
   assert.equal(crew.rateLabel(35000, true), '350\u00a0Kč/год'); assert.equal(crew.rateLabel(null, false), 'sazba neuvedena')
   assert.deepEqual(crew.skillNames(['tiler', 'gone'], catalog, false), ['Obkladač', 'gone'])
-  assert.deepEqual(Object.keys(crew.ENGAGEMENT_LABEL), ['osvc', 'dpp', 'fuska'])
+  assert.deepEqual(Object.keys(crew.ENGAGEMENT_LABEL), ['osvc', 'dpp', 'hpp', 'fuska'])
 })
 
 test('best people for a skill: active only, faster first, then cheaper', () => {

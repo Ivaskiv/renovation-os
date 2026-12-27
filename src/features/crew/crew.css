@@ -19,3 +19,13 @@
 .crew-page details.crew-panel{margin-top:16px}
 .crew-page details.crew-panel summary{cursor:pointer;font-weight:700;min-height:28px}
 .crew-week-controls strong{font-variant-numeric:tabular-nums;padding:0 4px}
+.pay-month{display:grid;gap:12px}.pay-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.pay-head h3{margin:0;font-size:16px}.pay-head .crew-week-controls{margin:0}
+.pay-note{margin:0;font-size:12px}.pay-status{padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;background:var(--surface-soft)}.pay-status.checked{background:var(--info-soft)}.pay-status.paid{background:#e3f1e0;color:var(--pine)}
+.pay-kpis{margin:0}.pay-actions{display:flex;gap:8px;flex-wrap:wrap}.pay-lines{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.pay-line{border:1px solid var(--border);border-radius:10px;background:var(--surface);overflow:hidden}.pay-line-head{display:grid;grid-template-columns:minmax(120px,1.4fr) minmax(110px,1fr) repeat(4,minmax(0,1fr));gap:10px;align-items:center;width:100%;padding:12px 14px;border:0;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer;font-variant-numeric:tabular-nums}
+.pay-line-head span{color:var(--text-muted);font-size:13px;min-width:0;overflow-wrap:anywhere}.pay-line-head b{color:var(--text)}.pay-kind{font-size:12px}
+.pay-warn{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 10px}.pay-warn span{padding:3px 8px;border-radius:6px;background:#fbefe6;color:#a4471c;font-size:12px;font-weight:600}
+.pay-detail{padding:0 14px 14px;font-size:13px}.pay-days{width:100%;border-collapse:collapse;table-layout:fixed}.pay-days th,.pay-days td{padding:6px 4px;border-top:1px solid var(--border);text-align:left;font-variant-numeric:tabular-nums}.pay-days input{width:70px;min-height:32px;padding:0 6px;border:1px solid var(--border);border-radius:6px;font:inherit}
+.crew-dialog-check{display:flex;gap:8px;align-items:center;margin-top:6px;font-size:13px}
+@container (max-width:760px){.pay-line-head{grid-template-columns:1fr 1fr}.pay-line-head strong{grid-column:1/-1}}
+.pay-warn span.info{background:var(--info-soft);color:var(--text)}.pay-compare{margin:0 0 8px;padding:8px 10px;border-radius:8px;background:var(--surface-soft)}
