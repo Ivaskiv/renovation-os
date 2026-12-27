@@ -8,7 +8,6 @@ import type { Project } from '../projects/ProjectsPanel'
 import './crew.css'
 import { CrewSchedule } from './CrewSchedule'
 import { SpecializationApproval } from './SpecializationApproval'
-import { PayrollMonth } from './PayrollMonth'
 
 type Props = { demoActive?: boolean; client: ReturnType<typeof createClient>; tenantId: string; language: 'ua' | 'cz'; loadProjects: (client: ReturnType<typeof createClient>, tenantId: string) => Promise<Project[]>; onNewProject: () => void; onOpenProject: (id: string) => void; onDeleteProject: (project: Project) => void; onArchiveProject: (project: Project) => void }
 
@@ -51,7 +50,6 @@ export function CrewWorkspace({ client, tenantId, language, loadProjects, onNewP
       <div className="home-panel-head"><h2 id="crew-projects">{ua ? 'Об’єкти' : 'Stavby'}{status === 'ready' && projects.length ? ` · ${projects.length}` : ''}</h2></div>
       {status === 'loading' ? <p className="home-empty" role="status">{ua ? 'Завантаження об’єктів…' : 'Načítání staveb…'}</p> : status === 'error' ? <p className="home-empty" role="alert">{ua ? 'Не вдалося завантажити об’єкти.' : 'Stavby se nepodařilo načíst.'}</p> : projects.length ? <ProjectCards projects={projects} language={language} facts={facts} onOpenProject={onOpenProject} /> : <p className="home-empty">{ua ? 'Об’єктів поки немає.' : 'Zatím nejsou žádné stavby.'}</p>}
     </section>
-    <details className="crew-panel"><summary>{ua ? 'Зарплати за місяць' : 'Mzdy za měsíc'}</summary><PayrollMonth client={client} tenantId={tenantId} language={language} /></details>
     <details className="crew-panel"><summary>{ua ? 'Довідник спеціалізацій' : 'Číselník specializací'}</summary><SpecializationApproval key={specializationRevision} client={client} tenantId={tenantId} language={language} /></details>
   </div>
 }

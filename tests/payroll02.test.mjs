@@ -75,8 +75,9 @@ test('migration: owner-only, month lock, rate snapshot, daily limit, transitions
   for (const s of ["payroll_month_locked", "daily_hours_limit", "payroll_bad_transition", "snapshot_required", "engagement in ('osvc', 'dpp', 'hpp', 'fuska')",
     'crew_worklogs_owner', 'payroll_months_owner', "m.role = 'OWNER'", 'new.version := old.version + 1', 'select c.hourly_rate_cents into new.rate_cents'])
     assert.ok(sql.includes(s), s)
-  const ws = await readFile('src/features/crew/CrewWorkspace.tsx', 'utf8')
+  const ws = await readFile('src/features/finance/FinanceWorkspace.tsx', 'utf8')
   assert.match(ws, /<PayrollMonth /)
+  assert.match(await readFile('src/app/Dashboard.tsx', 'utf8'), /active === 'finance' && [^\n]*<FinanceWorkspace /)
   const screen = await readFile('src/features/crew/PayrollMonth.tsx', 'utf8')
   assert.match(screen, /Попередній розрахунок/)
   assert.ok(screen.split('\n').length <= 600)

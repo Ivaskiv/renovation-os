@@ -7,6 +7,7 @@ import { money } from '../features/estimates'
 import type { EstimateAnalysisRequest, EstimateLeaveGuard, Language } from '../features/estimates'
 import type { OwnerIdentity } from '../features/auth/types'
 import { CrewWorkspace } from '../features/crew/CrewWorkspace'
+import { FinanceWorkspace } from '../features/finance/FinanceWorkspace'
 import { projectColorMap } from '../features/crew/calendar'
 import { ProjectsPanel, listProjects } from '../features/projects/ProjectsPanel'
 import type { Project } from '../features/projects/ProjectsPanel'
@@ -52,7 +53,7 @@ function AssistantLauncher({ language, context, analysisRequest, route, selected
           risks: ua ? 'Розділ грошей та ризиків поки недоступний.' : 'Sekce peněz a rizik zatím není dostupná.',
         })[route.workspace])
     : route.section === 'shifts' ? (ua ? 'У розділі бригади переглядайте команду та графік.' : 'V sekci týmu si můžete prohlédnout tým a rozvrh.')
-    : route.section === 'finance' ? (ua ? 'Фінансовий огляд очікує підтверджених даних.' : 'Finanční přehled čeká na potvrzené údaje.')
+    : route.section === 'finance' ? (ua ? 'Тут фінансовий огляд: зарплати бригади за місяць, відрядження й експорт для бухгалтера.' : 'Zde finanční přehled: mzdy týmu, cesty a export pro účetní.')
     : (ua ? 'На головній відкрийте об’єкти або розділ бригади та графіка.' : 'Na přehledu otevřete stavby nebo sekci týmu a rozvrhu.')
   return <>
     <button ref={launcher} type="button" className="ai-launcher" aria-label={ua ? 'Відкрити AI-помічника' : 'Otevřít AI asistenta'} aria-haspopup="dialog" onClick={() => setOpen(true)}><img src={assistantIcon} alt="" /></button>
@@ -177,7 +178,7 @@ export function Dashboard({ onSignOut, identity, client }: { onSignOut: () => vo
   const [projectRevision, setProjectRevision] = useState(0)
   const [projectResult, setProjectResult] = useState<{ status: 'loading' | 'ready' | 'error'; projects: Awaited<ReturnType<typeof listProjects>> }>({ status: 'loading', projects: [] })
   const projectColors = projectColorMap(projectResult.projects.map(project => project.id))
-  const showOverview = !projectsView && !plansView && !accountView && active !== 'shifts' && active !== 'dna'
+  const showOverview = !projectsView && !plansView && !accountView && active !== 'shifts' && active !== 'dna' && active !== 'finance'
   const todayIso = pragueToday(today)
   const homeFacts = useHomeFacts(showOverview ? client : undefined, identity.tenantId, projectRevision, todayIso)
   useEffect(() => {
@@ -233,7 +234,7 @@ export function Dashboard({ onSignOut, identity, client }: { onSignOut: () => vo
     setMenuOpen(false)
     const next = section === 'projects' ? lastProjectRoute : { section, projectId: null, workspace: 'estimate' as const, invalid: false }
     applyNavigation(next, 'push')
-    if (section === 'projects' || section === 'shifts' || section === 'dna') window.scrollTo({ top: 0, behavior: 'smooth' })
+    if (section === 'projects' || section === 'shifts' || section === 'dna' || section === 'finance') window.scrollTo({ top: 0, behavior: 'smooth' })
     else requestAnimationFrame(() => document.getElementById(section)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
   }
 
@@ -264,6 +265,7 @@ export function Dashboard({ onSignOut, identity, client }: { onSignOut: () => vo
           <footer><span>RENOVATION OS <b> / </b> {t.footer}</span></footer>
         </div>
         {active === 'shifts' && !projectsView && !plansView && !accountView && <CrewWorkspace key={identity.tenantId} client={client} tenantId={identity.tenantId} language={language} loadProjects={listProjects} onOpenProject={openProject} onDeleteProject={item => projectCardAction(item, 'delete')} onArchiveProject={item => projectCardAction(item, 'archive')} onNewProject={() => { setProjectAction(true); navigate('projects') }} />}
+        {active === 'finance' && !projectsView && !plansView && !accountView && <FinanceWorkspace key={identity.tenantId} client={client} tenantId={identity.tenantId} language={language} onCrew={() => navigate('shifts')} />}
         {active === 'dna' && !projectsView && !plansView && !accountView && <DnaDictionary key={identity.tenantId} client={client} tenantId={identity.tenantId} language={language} />}
         {accountView && <div className="content"><OwnerAccount identity={identity} language={language} client={client} tab={accountTab} onTab={setAccountTab} plans={<Plans language={language} selected={selectedPlan} onSelect={selectPlan} authorized={!!approvedUser} busy={activationBusy} active={activePlan} error={activationError} onActivate={() => void activatePlan()} billing={<BillingPanel client={client} tenantId={identity.tenantId} language={language} selected={selectedPlan} developer={!!approvedUser} returned={billingReturn} />} />} /></div>}
         {plansView && !accountView && <div className="content"><Plans language={language} selected={selectedPlan} onSelect={selectPlan} authorized={!!approvedUser} busy={activationBusy} active={activePlan} error={activationError} onActivate={() => void activatePlan()} billing={<BillingPanel client={client} tenantId={identity.tenantId} language={language} selected={selectedPlan} developer={!!approvedUser} returned={billingReturn} />} /></div>}
