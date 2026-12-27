@@ -60,7 +60,9 @@ export function payLines(month: string, members: readonly PayMember[], logs: rea
 export function totals(lines: readonly PayLine[]) {
   const r = lines.reduce((t, l) => ({ gross: t.gross + l.result.gross, net: t.net + (l.result.net ?? 0) + l.travel, employerCost: t.employerCost + l.result.employerCost + l.travel,
     hours: t.hours + l.hours, travel: t.travel + l.travel }), { gross: 0, net: 0, employerCost: 0, hours: 0, travel: 0 })
-  return { ...r, net: Math.round(r.net * 100) / 100, employerCost: Math.round(r.employerCost * 100) / 100, travel: Math.round(r.travel * 100) / 100 }
+  /* People without a chosen form have no "на руки" yet: count them instead of adding 0. */
+  const unset = lines.filter(l => l.result.kind === 'unset' && l.hours > 0).length
+  return { ...r, unset, net: Math.round(r.net * 100) / 100, employerCost: Math.round(r.employerCost * 100) / 100, travel: Math.round(r.travel * 100) / 100 }
 }
 
 /* What gets frozen when the owner marks the month checked. */
