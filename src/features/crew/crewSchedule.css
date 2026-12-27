@@ -81,3 +81,9 @@
 .cs-badge.ok{background:#e2f3e5;color:#256b37}
 .cs-invite{display:grid;gap:4px;padding:8px;border:1px dashed var(--border);border-radius:8px}
 .cs-contact-err{color:#a3321f!important}
+/* No empty blocks: below 1400px the side panels stack full width (a short "Сигнали" card no longer leaves a hole beside the long crew list); the crew list fills the width as cards. */
+.cs-side{grid-template-columns:minmax(0,1fr)}
+.cs-form{grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));align-items:stretch}
+.cs-members{grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:8px}
+.cs-members li{align-items:flex-start;align-content:flex-start;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface-soft)}
+.cs-members li>.cs-member{flex:1}
