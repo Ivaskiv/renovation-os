@@ -24,7 +24,7 @@ export function ForgotPasswordForm({ client, language, initialEmail, onBack }: {
     <h2 id="reset-title" className="auth-subtitle">{c.resetTitle}</h2>
     {state === 'sent' ? <p role="status">{c.sent}</p> : <form onSubmit={event => void send(event)}>
       <p className="auth-hint">{c.resetHint}</p>
-      <label>{c.email}<input type="email" required autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} /></label>
+      <label>{c.email}<input type="email" required autoComplete="username" inputMode="email" autoCapitalize="none" spellCheck={false} placeholder="name@firma.cz" value={email} onChange={event => setEmail(event.target.value.trim())} /></label>
       {state === 'failed' && <p className="auth-error" role="alert">{c.failed}</p>}
       <button className="auth-primary" type="submit" disabled={state === 'busy'}>{state === 'busy' ? c.sending : c.send}</button>
     </form>}
