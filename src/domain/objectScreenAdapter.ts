@@ -79,7 +79,8 @@ function workGroups(rows: DraftRow[]): { group: Group; sectionId: string | null 
       out.push(current); continue
     }
     if (!isItem(row)) continue
-    const key = row.source?.groupKey ?? (row.category || row.source?.category || undefined)
+    /* A row with an empty category (an empty A cell in the owner's sheet) stays in the group above it. */
+    const key = row.source?.groupKey ?? (row.category || row.source?.category || lastKey || undefined)
     if (!current || (!hasSections && key !== lastKey && current.group.rows.length > 0)) {
       current = { group: { id: 'auto:' + (key ?? out.length), name: key ?? 'Роботи', rows: [] }, sectionId: null }
       out.push(current)

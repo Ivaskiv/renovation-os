@@ -57,9 +57,9 @@ export function previewSheet(sheets: Sheet[], selected: string): ImportPreview {
     let type = 'NOTE'; const errors: string[] = []
     if (i === 1 && total && !description && !price) { type = 'TOTAL'; errors.push('cached') }
     else if (!description && !price && !quantity && total) { type = 'SUBTOTAL'; errors.push('reviewType', 'cached') }
-    else if (price || quantity || material) { type = 'ITEM'; if (!description) errors.push('missingDescription'); if (!quantity || !unit || !price) errors.push('missingValues'); if (material) errors.push('materialUnknown'); errors.push('reviewType') }
+    else if (price || quantity || material || (description && category)) { type = 'ITEM'; if (!description) errors.push('missingDescription'); if (!quantity || !unit || !price) errors.push('missingValues'); if (material) errors.push('materialUnknown'); errors.push('reviewType') }
     else { errors.push('reviewType') }
-    rows.push({ number: i + 1, type, description: description || category, quantity, unit, price, total, payer: '', additional: '', issues: errors })
+    rows.push({ number: i + 1, type, description: description || category, quantity, unit: type === 'ITEM' && !quantity ? '' : unit, price, total, payer: '', additional: '', issues: errors })
   }
   return { kind: 'legacy', name: selected, estimate: text(sheet.data[1]?.[t]), customer: '', contract: '', rows, issues: ['legacy', 'cached', 'missingCustomer'] }
 }
@@ -101,11 +101,12 @@ function flexibleLegacy(data: Row[], selected: string): ImportPreview {
     let type = 'NOTE'; const errors: string[] = []
     if (!seenData && total && !description && !price && !category) { type = 'TOTAL'; errors.push('cached'); estimate = total }
     else if (!description && !price && !quantity && total) { type = 'SUBTOTAL'; errors.push('reviewType', 'cached') }
-    else if (price || quantity || (material && material !== '0')) {
+    else if (price || quantity || (material && material !== '0') || (description && category)) {
       type = 'ITEM'
       if (material && material !== '0' && total) { price = total; quantity = ''; unit = ''; errors.push('materialUnknown') }
       if (!description) errors.push('missingDescription')
       if (!quantity || !unit || !price) errors.push('missingValues')
+      if (!quantity) unit = ''
       errors.push('reviewType')
     } else errors.push('reviewType')
     seenData = true
