@@ -2,9 +2,9 @@
    person, then Checked (frozen) → Paid, and a CSV for the accountant. A preliminary calculation: files nothing. */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { createClient } from '@supabase/supabase-js'
-import { ENGAGEMENT_LABEL } from '../../domain/crew'
+import { ENGAGEMENTS, ENGAGEMENT_LABEL, type Engagement } from '../../domain/crew'
 import { PAY_WARNING_LABEL, compareForms } from '../../domain/payroll'
-import { accountantCsv, monthActions, monthEnd, monthStart, payLines, planToWorklogs, shiftMonth, snapshotOf, totals, type MonthStatus, type PayMember, type Payout, type Worklog } from '../../domain/payrollMonth'
+import { accountantCsv, monthActions, monthEnd, monthStart, monthsWithData, payLines, planToWorklogs, splitIdle, shiftMonth, snapshotOf, totals, type MonthStatus, type PayMember, type Payout, type Worklog } from '../../domain/payrollMonth'
 import { crowns } from '../../domain/portfolio'
 import { pragueToday } from '../../app/home/useHomeFacts'
 import { DEFAULT_TRAVEL_POLICY, TRAVEL_BLOCK_LABEL, parseTravelPolicy, type TravelPolicy } from '../../domain/travel'
@@ -17,7 +17,7 @@ type Client = ReturnType<typeof createClient>
 type Done = PromiseLike<{ error: { message: string } | null }>
 type Writable = { insert: (rows: object[]) => Done; upsert: (row: object, opts: { onConflict: string }) => Done; update: (patch: object) => { eq: (c: string, v: string) => Done }; delete: () => { eq: (c: string, v: string) => Done } }
 type Props = { client: Client; tenantId: string; language: 'ua' | 'cz' }
-type State = { payouts: Payout[]; members: PayMember[]; projects: Map<string, string>; logs: Worklog[]; plan: { member_id: string; project_id: string; work_date: string }[]; status: MonthStatus; version: number; policy: TravelPolicy; policyStored: boolean }
+type State = { months: string[]; payouts: Payout[]; members: PayMember[]; projects: Map<string, string>; logs: Worklog[]; plan: { member_id: string; project_id: string; work_date: string }[]; status: MonthStatus; version: number; policy: TravelPolicy; policyStored: boolean }
 
 const MONTHS_UA = ['січень', 'лютий', 'березень', 'квітень', 'травень', 'червень', 'липень', 'серпень', 'вересень', 'жовтень', 'листопад', 'грудень']
 const MONTHS_CZ = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec']
@@ -49,17 +49,20 @@ export function PayrollMonth({ client, tenantId, language }: Props) {
       client.from('payroll_months').select('status,version').eq('tenant_id', tenantId).eq('month', month).maybeSingle(),
       client.from('tenant_payroll_settings').select('travel').eq('tenant_id', tenantId).maybeSingle(),
       client.from('crew_payouts').select('member_id,month,kind,amount_cents,paid_on').eq('tenant_id', tenantId).eq('month', month),
-    ]).then(([m, p, w, a, pm, ts, po]) => {
+      client.from('crew_worklogs').select('work_date').eq('tenant_id', tenantId).gte('work_date', shiftMonth(monthStart(today), -18)).limit(5000),
+      client.from('crew_payouts').select('month').eq('tenant_id', tenantId).limit(2000),
+    ]).then(([m, p, w, a, pm, ts, po, wd, pd]) => {
       if (!current) return
       if (m.error || w.error || pm.error) { setLoad(w.error?.code === '42P01' || m.error?.code === '42703' || pm.error?.code === '42P01' ? 'missing' : 'error'); return }
       const row = pm.data as { status: MonthStatus; version: number } | null
       setState({ members: (m.data ?? []) as PayMember[], projects: new Map(((p.data ?? []) as { id: string; name: string }[]).map(x => [x.id, x.name])),
         logs: (w.data ?? []) as Worklog[], plan: (a.data ?? []) as State['plan'], status: row?.status ?? 'draft', version: row?.version ?? 1,
+        months: monthsWithData(((wd.data ?? []) as { work_date: string }[]).map(x => x.work_date), ((pd.data ?? []) as { month: string }[]).map(x => x.month)),
         payouts: po.error ? [] : (po.data ?? []) as Payout[], policy: ts.error ? DEFAULT_TRAVEL_POLICY : parseTravelPolicy((ts.data as { travel?: unknown } | null)?.travel), policyStored: !ts.error })
       setLoad('ready')
     }).catch(() => { if (current) setLoad('error') })
     return () => { current = false }
-  }, [client, tenantId, month, revision])
+  }, [client, tenantId, month, revision, today])
 
   const view = useMemo(() => state && demo ? { ...state, payouts: [], members: DEMO_MEMBERS, logs: demoMonth(month, today), projects: new Map(DEMO_PROJECTS), status: 'draft' as MonthStatus, version: 1 } : state, [state, demo, month, today])
   const lines = useMemo(() => view ? payLines(month, view.members, view.logs, view.policy, view.payouts) : [], [view, month])
@@ -88,6 +91,7 @@ export function PayrollMonth({ client, tenantId, language }: Props) {
       status === 'checked' ? (ua ? 'Місяць перевірено й закрито' : 'Měsíc zkontrolován a uzamčen') : status === 'paid' ? (ua ? 'Позначено як виплачено' : 'Označeno jako vyplaceno') : (ua ? 'Місяць відкрито знову (нова версія)' : 'Měsíc znovu otevřen (nová verze)'))
   }
   const savePolicy = (travel: TravelPolicy) => void run(() => write('tenant_payroll_settings').upsert({ tenant_id: tenantId, travel }, { onConflict: 'tenant_id' }), ua ? 'Правила відряджень збережено' : 'Pravidla cest uložena')
+  const setForm = (id: string, engagement: Engagement) => void run(() => write('crew_members').update({ engagement }).eq('id', id), ua ? 'Форму роботи збережено' : 'Forma práce uložena')
   const addFirst = (m: { name: string; phone: string | null; hourly_rate_cents: number | null; engagement: string }) =>
     void run(() => write('crew_members').insert([{ tenant_id: tenantId, ...m }]).then(r => { if (!r.error) { setAdding(false); setDemo(false) } return r }), ua ? `${m.name} додано. Поставте його в графік — і години з’являться тут.` : `${m.name} přidán.`)
   const download = () => {
@@ -105,6 +109,7 @@ export function PayrollMonth({ client, tenantId, language }: Props) {
         <button type="button" disabled={month >= monthStart(today)} onClick={() => setMonth(m => shiftMonth(m, 1))} aria-label={ua ? 'Наступний місяць' : 'Další měsíc'}>›</button>
         {state && <span className={'pay-status ' + state.status}>{statusLabel[state.status]}{state.version > 1 ? ` · v${state.version}` : ''}</span>}</div>
     </div>
+    {state && state.months.length > 0 && !demo && <nav className="pay-months" aria-label={ua ? 'Місяці з годинами' : 'Měsíce s hodinami'}>{state.months.slice(0, 12).map(m => <button key={m} type="button" className={m === month ? 'on' : ''} aria-current={m === month ? 'true' : undefined} onClick={() => setMonth(m)}>{(ua ? MONTHS_UA : MONTHS_CZ)[Number(m.slice(5, 7)) - 1]}{m.slice(0, 4) !== today.slice(0, 4) ? ' ' + m.slice(0, 4) : ''}</button>)}</nav>}
     <p className="pay-note">{ua ? 'Попередній розрахунок за ставками року. Звітів не подає — підсумки звіряє бухгалтер.' : 'Předběžný výpočet podle sazeb roku. Nic nepodává — výsledky ověří účetní.'}</p>
     {load === 'loading' && <p role="status">{ua ? 'Завантаження…' : 'Načítání…'}</p>}
     {load === 'missing' && <p className="crew-notice" role="status">{ua ? 'Облік годин ще не увімкнено в базі. Після оновлення бази тут з’являться зарплати.' : 'Evidence hodin zatím není v databázi zapnutá.'}</p>}
@@ -133,21 +138,22 @@ export function PayrollMonth({ client, tenantId, language }: Props) {
       {lines.length === 0 ? (adding || importing ? null : <div className="home-empty pay-empty"><b>{ua ? 'У бригаді поки нікого немає' : 'V týmu zatím nikdo není'}</b>
         <p>{ua ? 'Додайте людей — ім’я, телефон, ставку. Потім поставте їх у графік, і тут з’являться години та зарплати.' : 'Přidejte lidi a dejte je do rozvrhu.'}</p>
         <span className="pay-actions"><button type="button" className="home-btn primary" onClick={() => setAdding(true)}>{ua ? '＋ Додати першого працівника' : '＋ Přidat prvního pracovníka'}</button><button type="button" className="home-btn" onClick={() => setImporting(true)}>{ua ? 'Імпорт табеля з Excel' : 'Import výkazu z Excelu'}</button><button type="button" className="home-btn" onClick={() => setDemo(true)}>{ua ? 'Показати на прикладі' : 'Ukázat na příkladu'}</button></span></div>) :
-      <ul className="pay-lines">{lines.map(line => {
+      <ul className="pay-lines">{splitIdle(lines).busy.map(line => {
         const r = line.result, own = view!.logs.filter(l => l.member_id === line.member.id).sort((a, b) => a.work_date.localeCompare(b.work_date))
         return <li key={line.member.id} className="pay-line">
           <button type="button" className="pay-line-head" aria-expanded={open === line.member.id} onClick={() => setOpen(o => o === line.member.id ? null : line.member.id)}>
             <strong>{line.member.name}</strong>
-            <span className="pay-kind">{line.member.engagement ? ENGAGEMENT_LABEL[line.member.engagement][ua ? 0 : 1] : (ua ? 'форма не вказана' : 'forma neuvedena')}</span>
+            <span className="pay-kind">{line.member.engagement ? ENGAGEMENT_LABEL[line.member.engagement][ua ? 0 : 1] : (ua ? 'форма не обрана' : 'forma nezvolena')}</span>
             <span>{line.hours.toLocaleString('cs-CZ')} {ua ? 'год' : 'h'} · {line.days} {ua ? 'дн.' : 'dní'}</span>
             <span>{ua ? 'брутто' : 'hrubé'} <b>{kc(r.gross)}</b></span>
             <span>{ua ? 'на руки' : 'na ruku'} <b>{kc(r.net)}</b></span>
             <span>{ua ? 'фірмі' : 'firmě'} <b>{kc(Math.round(r.employerCost + line.travel))}</b></span>
           </button>
+          {!line.member.engagement && !demo && <div className="pay-warn pay-form"><label>{ua ? 'Форма роботи:' : 'Forma práce:'} <select value="" disabled={busy} onChange={e => e.target.value && setForm(line.member.id, e.target.value as Engagement)}><option value="">{ua ? '— оберіть —' : '— zvolte —'}</option>{ENGAGEMENTS.map(k => <option key={k} value={k}>{ENGAGEMENT_LABEL[k][ua ? 0 : 1]}</option>)}</select></label><small>{ua ? 'Не знаєте? «Бригада й форми роботи» → профіль → порадник.' : 'Poradce je v profilu pracovníka.'}</small></div>}
           {line.advances > 0 && <div className="pay-warn"><span className="info">{ua ? `аванси −${kc(Math.round(line.advances))} · до виплати ${kc(Math.round(line.toPay))}` : `zálohy −${kc(Math.round(line.advances))} · k výplatě ${kc(Math.round(line.toPay))}`}</span></div>}
           {line.travel > 0 && <div className="pay-warn"><span className="info">{ua ? `+ відрядження ${kc(Math.round(line.travel))} без податку` : `+ cestovní náhrady ${kc(Math.round(line.travel))}`}</span></div>}
           {line.travelBlocked && <div className="pay-warn"><span>{TRAVEL_BLOCK_LABEL[line.travelBlocked][ua ? 0 : 1]}</span></div>}
-          {r.warnings.length > 0 && <div className="pay-warn">{r.warnings.map(w => <span key={w} className={w === 'osvc_invoice' ? 'info' : undefined}>{PAY_WARNING_LABEL[w][ua ? 0 : 1]}</span>)}{r.dppLeft !== null && r.dppLeft > 0 && <span>{ua ? `до ліміту DPP: ${kc(r.dppLeft)}` : `do limitu DPP: ${kc(r.dppLeft)}`}</span>}</div>}
+          {r.warnings.filter(w => w !== 'form_unset' || demo).length > 0 && <div className="pay-warn">{r.warnings.filter(w => w !== 'form_unset' || demo).map(w => <span key={w} className={w === 'osvc_invoice' ? 'info' : undefined}>{PAY_WARNING_LABEL[w][ua ? 0 : 1]}</span>)}{r.dppLeft !== null && r.dppLeft > 0 && <span>{ua ? `до ліміту DPP: ${kc(r.dppLeft)}` : `do limitu DPP: ${kc(r.dppLeft)}`}</span>}</div>}
           {open === line.member.id && <div className="pay-detail">
             {r.kind === 'fuska' && (() => { const [dpp] = compareForms(Number(month.slice(0, 4)), view!.logs.filter(l => l.member_id === line.member.id).map(l => ({ hours: Number(l.hours), rate_cents: l.rate_cents ?? line.member.hourly_rate_cents ?? 0 })))
               return <p className="pay-compare">{ua ? `Якби це була DPP: на руки ${kc(dpp.net)}, фірмі ${kc(dpp.employerCost)}. Оформіть DPP у профілі працівника.` : `Jako DPP: na ruku ${kc(dpp.net)}, firmě ${kc(dpp.employerCost)}. Uzavřete DPP v profilu pracovníka.`}</p> })()}
@@ -160,7 +166,7 @@ export function PayrollMonth({ client, tenantId, language }: Props) {
                 <td>{l.rate_cents != null ? kc(Math.round(l.rate_cents / 100)) : '—'}</td></tr>)}</tbody></table>}
           </div>}
         </li>
-      })}</ul>}
+      })}{(() => { const idle = splitIdle(lines).idle; return idle.length > 0 && <li className="pay-idle">{ua ? 'Без годин цього місяця: ' : 'Bez hodin tento měsíc: '}{idle.map(l => l.member.name).join(', ')}</li> })()}</ul>}
     </>}
   </section>
 }

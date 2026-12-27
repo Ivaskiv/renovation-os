@@ -5,7 +5,7 @@
 
 import type { Engagement } from './crew'
 
-export type PayKind = Engagement | 'hpp'
+export type PayKind = Engagement | 'hpp' | 'unset'
 export type YearRates = {
   year: number
   avgWage: number          // průměrná mzda for the year
@@ -41,7 +41,7 @@ export function ratesFor(year: number): { rates: YearRates; stale: boolean } {
 
 export type WorkItem = { hours: number; rate_cents: number; project_id?: string | null }
 export type PayWarning = 'stale_rates' | 'below_min_hourly' | 'below_min_wage' | 'dpp_near_limit' | 'dpp_over_limit'
-  | 'fuska_unregistered' | 'osvc_invoice' | 'no_rate' | 'high_tax_band'
+  | 'fuska_unregistered' | 'form_unset' | 'osvc_invoice' | 'no_rate' | 'high_tax_band'
 export type PayResult = {
   kind: PayKind
   gross: number
@@ -97,7 +97,7 @@ export type PayInput = { year: number; kind: PayKind | null; items: readonly Wor
 export function payMonth(input: PayInput): PayResult {
   const { rates: r, stale } = ratesFor(input.year)
   const { gross, byProject, noRate } = grossOf(input.items)
-  const kind: PayKind = input.kind ?? 'fuska'
+  const kind: PayKind = input.kind ?? 'unset'
   const warnings: PayWarning[] = []
   if (stale) warnings.push('stale_rates')
   if (noRate) warnings.push('no_rate')
@@ -110,6 +110,8 @@ export function payMonth(input: PayInput): PayResult {
 
   if (kind === 'osvc') { warnings.push('osvc_invoice'); return base }
   if (kind === 'fuska') { warnings.push('fuska_unregistered'); return base }
+  /* No form chosen yet: show the gross, never guess the deductions. */
+  if (kind === 'unset') { warnings.push('form_unset'); return base }
 
   if (kind === 'dpp' && gross < r.dppInsuredFrom) {
     const left = r.dppInsuredFrom - 1 - gross
@@ -139,6 +141,7 @@ export const PAY_WARNING_LABEL: Record<PayWarning, [string, string]> = {
   below_min_wage: ['Місяць нижче мінімальної зарплати', 'Měsíc je pod minimální mzdou'],
   dpp_near_limit: ['DPP близько до ліміту без страхування', 'DPP se blíží limitu bez pojištění'],
   dpp_over_limit: ['DPP вище ліміту — повне страхування', 'DPP nad limitem — plné pojištění'],
+  form_unset: ['Оберіть форму роботи — тоді порахуємо, скільки на руки', 'Zvolte formu práce — pak spočítáme čistou mzdu'],
   fuska_unregistered: ['Фушка без договору — оформіть DPP або OSVČ', 'Fuška bez smlouvy — uzavřete DPP nebo OSVČ'],
   osvc_invoice: ['OSVČ виставляє вам рахунок сам — утримань немає', 'OSVČ vám fakturuje sám — bez srážek'],
   no_rate: ['Немає ставки — частину годин не пораховано', 'Chybí sazba — část hodin nezapočtena'],

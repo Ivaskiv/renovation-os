@@ -1,12 +1,13 @@
 /* Payroll month (P11b): hours of a month → one pay line per person, the plan → hours, and the accountant export.
    The calculation itself is payroll.ts; this file only groups worklogs and members. */
 
-import { payMonth, type PayKind, type PayResult } from './payroll'
+import { payMonth, type PayResult } from './payroll'
 import { travelMonth, type TravelPolicy } from './travel'
+import type { Engagement } from './crew'
 
 export type Payout = { member_id: string; month: string; kind: 'advance' | 'bonus'; amount_cents: number; paid_on?: string | null }
 export type Worklog = { id?: string; member_id: string; project_id: string | null; work_date: string; hours: number; rate_cents: number | null; source?: 'plan' | 'owner' | 'telegram' | 'import' }
-export type PayMember = { id: string; name: string; engagement: PayKind | null; tax_declaration?: boolean; hourly_rate_cents?: number | null; active?: boolean }
+export type PayMember = { id: string; name: string; engagement: Engagement | null; tax_declaration?: boolean; hourly_rate_cents?: number | null; active?: boolean }
 export type PayLine = { member: PayMember; hours: number; days: number; result: PayResult; travel: number; advances: number; bonus: number; toPay: number; travelSource: string | null; travelBlocked: import('./travel').TravelBlock | null }
 export type MonthStatus = 'draft' | 'checked' | 'paid'
 export const DEFAULT_DAY_HOURS = 8
@@ -83,4 +84,14 @@ export function monthActions(status: MonthStatus): ('check' | 'pay' | 'reopen' |
   if (status === 'draft') return ['fill', 'edit', 'check']
   if (status === 'checked') return ['pay', 'reopen']
   return ['reopen']
+}
+
+/* Months that have hours or payouts, newest first: shown as quick links so imported months are one click away. */
+export function monthsWithData(dates: readonly string[], payoutMonths: readonly string[]): string[] {
+  return [...new Set([...dates.map(monthStart), ...payoutMonths.map(monthStart)])].sort().reverse()
+}
+/* Lines with nothing this month go into one short "no hours" row instead of a card each. */
+export function splitIdle(lines: readonly PayLine[]) {
+  const idle = (l: PayLine) => l.hours === 0 && l.advances === 0 && l.bonus === 0
+  return { busy: lines.filter(l => !idle(l)), idle: lines.filter(idle) }
 }
