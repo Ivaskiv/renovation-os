@@ -15,7 +15,7 @@ export type Party = Record<string, string | null>
 export type Invoice = {
   id: string; number: string; kind: InvoiceKind; title: string; amount_cents: number; issued_on: string; due_on: string
   paid_on: string | null; status: 'issued' | 'paid' | 'cancelled'; variable_symbol: string
-  snapshot: { supplier: Party; customer: Party; project: Party & { estimate_version?: number | null }; contract_cents: number; invoiced_before_cents: number }
+  snapshot: { supplier: Party; customer: Party; project: Party & { estimate_version?: number | null }; contract_cents: number; invoiced_before_cents: number; period_month?: string | null }
 }
 export type LifecycleAction = 'send' | 'approve' | 'reject' | 'reopen' | 'start' | 'finish'
 
