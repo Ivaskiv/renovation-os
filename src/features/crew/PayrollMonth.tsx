@@ -7,12 +7,14 @@ import { PAY_WARNING_LABEL, compareForms } from '../../domain/payroll'
 import { accountantCsv, monthActions, monthEnd, monthStart, payLines, planToWorklogs, shiftMonth, snapshotOf, totals, type MonthStatus, type PayMember, type Worklog } from '../../domain/payrollMonth'
 import { crowns } from '../../domain/portfolio'
 import { pragueToday } from '../../app/home/useHomeFacts'
+import { DEFAULT_TRAVEL_POLICY, TRAVEL_BLOCK_LABEL, parseTravelPolicy, type TravelPolicy } from '../../domain/travel'
+import { TravelSettings } from './TravelSettings'
 
 type Client = ReturnType<typeof createClient>
 type Done = PromiseLike<{ error: { message: string } | null }>
 type Writable = { insert: (rows: object[]) => Done; upsert: (row: object, opts: { onConflict: string }) => Done; update: (patch: object) => { eq: (c: string, v: string) => Done }; delete: () => { eq: (c: string, v: string) => Done } }
 type Props = { client: Client; tenantId: string; language: 'ua' | 'cz' }
-type State = { members: PayMember[]; projects: Map<string, string>; logs: Worklog[]; plan: { member_id: string; project_id: string; work_date: string }[]; status: MonthStatus; version: number }
+type State = { members: PayMember[]; projects: Map<string, string>; logs: Worklog[]; plan: { member_id: string; project_id: string; work_date: string }[]; status: MonthStatus; version: number; policy: TravelPolicy; policyStored: boolean }
 
 const MONTHS_UA = ['січень', 'лютий', 'березень', 'квітень', 'травень', 'червень', 'липень', 'серпень', 'вересень', 'жовтень', 'листопад', 'грудень']
 const MONTHS_CZ = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec']
@@ -39,23 +41,25 @@ export function PayrollMonth({ client, tenantId, language }: Props) {
       client.from('crew_worklogs').select('id,member_id,project_id,work_date,hours,rate_cents,source').eq('tenant_id', tenantId).gte('work_date', month).lte('work_date', end),
       client.from('crew_assignments').select('member_id,project_id,work_date').eq('tenant_id', tenantId).gte('work_date', month).lte('work_date', end),
       client.from('payroll_months').select('status,version').eq('tenant_id', tenantId).eq('month', month).maybeSingle(),
-    ]).then(([m, p, w, a, pm]) => {
+      client.from('tenant_payroll_settings').select('travel').eq('tenant_id', tenantId).maybeSingle(),
+    ]).then(([m, p, w, a, pm, ts]) => {
       if (!current) return
       if (m.error || w.error || pm.error) { setLoad(w.error?.code === '42P01' || m.error?.code === '42703' || pm.error?.code === '42P01' ? 'missing' : 'error'); return }
       const row = pm.data as { status: MonthStatus; version: number } | null
       setState({ members: (m.data ?? []) as PayMember[], projects: new Map(((p.data ?? []) as { id: string; name: string }[]).map(x => [x.id, x.name])),
-        logs: (w.data ?? []) as Worklog[], plan: (a.data ?? []) as State['plan'], status: row?.status ?? 'draft', version: row?.version ?? 1 })
+        logs: (w.data ?? []) as Worklog[], plan: (a.data ?? []) as State['plan'], status: row?.status ?? 'draft', version: row?.version ?? 1,
+        policy: ts.error ? DEFAULT_TRAVEL_POLICY : parseTravelPolicy((ts.data as { travel?: unknown } | null)?.travel), policyStored: !ts.error })
       setLoad('ready')
     }).catch(() => { if (current) setLoad('error') })
     return () => { current = false }
   }, [client, tenantId, month, revision])
 
-  const lines = useMemo(() => state ? payLines(month, state.members, state.logs) : [], [state, month])
+  const lines = useMemo(() => state ? payLines(month, state.members, state.logs, state.policy) : [], [state, month])
   const sum = totals(lines)
   const actions = state ? monthActions(state.status) : []
   const toAdd = state ? planToWorklogs(month, today, state.plan, state.logs) : []
 
-  const write = (name: 'crew_worklogs' | 'payroll_months') => client.from(name) as unknown as Writable
+  const write = (name: 'crew_worklogs' | 'payroll_months' | 'tenant_payroll_settings') => client.from(name) as unknown as Writable
   async function run(job: () => Done, done: string) {
     setBusy(true); setMessage(null)
     try { const { error } = await job(); setMessage(error ? (ua ? 'Не вдалося: ' : 'Nepodařilo se: ') + error.message : done); if (!error) reload() }
@@ -75,6 +79,7 @@ export function PayrollMonth({ client, tenantId, language }: Props) {
     void run(() => write('payroll_months').upsert({ tenant_id: tenantId, month, status, ...(snapshot ? { snapshot } : {}) }, { onConflict: 'tenant_id,month' }),
       status === 'checked' ? (ua ? 'Місяць перевірено й закрито' : 'Měsíc zkontrolován a uzamčen') : status === 'paid' ? (ua ? 'Позначено як виплачено' : 'Označeno jako vyplaceno') : (ua ? 'Місяць відкрито знову (нова версія)' : 'Měsíc znovu otevřen (nová verze)'))
   }
+  const savePolicy = (travel: TravelPolicy) => void run(() => write('tenant_payroll_settings').upsert({ tenant_id: tenantId, travel }, { onConflict: 'tenant_id' }), ua ? 'Правила відряджень збережено' : 'Pravidla cest uložena')
   const download = () => {
     if (!state) return
     const blob = new Blob(['\ufeff' + accountantCsv(month, state.version, lines)], { type: 'text/csv;charset=utf-8' })
@@ -98,9 +103,10 @@ export function PayrollMonth({ client, tenantId, language }: Props) {
       <div className="home-kpis pay-kpis">
         <article><span>{ua ? 'Години' : 'Hodiny'}</span><strong>{sum.hours.toLocaleString('cs-CZ')}</strong></article>
         <article><span>{ua ? 'Брутто' : 'Hrubé'}</span><strong>{kc(sum.gross)}</strong></article>
-        <article><span>{ua ? 'На руки' : 'Na ruku'}</span><strong>{kc(sum.net)}</strong><small>{ua ? 'без OSVČ і фушки' : 'bez OSVČ a fušek'}</small></article>
-        <article><span>{ua ? 'Коштує фірмі' : 'Náklad firmy'}</span><strong>{kc(sum.employerCost)}</strong></article>
+        <article><span>{ua ? 'На руки' : 'Na ruku'}</span><strong>{kc(Math.round(sum.net))}</strong><small>{ua ? 'без OSVČ і фушки' : 'bez OSVČ a fušek'}</small></article>
+        <article><span>{ua ? 'Коштує фірмі' : 'Náklad firmy'}</span><strong>{kc(Math.round(sum.employerCost))}</strong>{sum.travel > 0 && <small>{ua ? `з них відрядження ${kc(Math.round(sum.travel))}` : `z toho cesty ${kc(Math.round(sum.travel))}`}</small>}</article>
       </div>
+      {state.policyStored && <TravelSettings key={JSON.stringify(state.policy)} policy={state.policy} year={Number(month.slice(0, 4))} busy={busy} onSave={savePolicy} />}
       <div className="pay-actions">
         {actions.includes('fill') && <button type="button" className="home-btn" disabled={busy || toAdd.length === 0} onClick={fill}>{ua ? `Заповнити з графіка (${toAdd.length} дн. × 8 год)` : `Doplnit z rozvrhu (${toAdd.length} dní × 8 h)`}</button>}
         {actions.includes('check') && <button type="button" className="home-btn primary" disabled={busy || lines.every(l => l.hours === 0)} onClick={() => setStatus('checked')}>{ua ? 'Перевірено — закрити місяць' : 'Zkontrolováno — uzamknout'}</button>}
@@ -119,8 +125,10 @@ export function PayrollMonth({ client, tenantId, language }: Props) {
             <span>{line.hours.toLocaleString('cs-CZ')} {ua ? 'год' : 'h'} · {line.days} {ua ? 'дн.' : 'dní'}</span>
             <span>{ua ? 'брутто' : 'hrubé'} <b>{kc(r.gross)}</b></span>
             <span>{ua ? 'на руки' : 'na ruku'} <b>{kc(r.net)}</b></span>
-            <span>{ua ? 'фірмі' : 'firmě'} <b>{kc(r.employerCost)}</b></span>
+            <span>{ua ? 'фірмі' : 'firmě'} <b>{kc(Math.round(r.employerCost + line.travel))}</b></span>
           </button>
+          {line.travel > 0 && <div className="pay-warn"><span className="info">{ua ? `+ відрядження ${kc(Math.round(line.travel))} без податку` : `+ cestovní náhrady ${kc(Math.round(line.travel))}`}</span></div>}
+          {line.travelBlocked && <div className="pay-warn"><span>{TRAVEL_BLOCK_LABEL[line.travelBlocked][ua ? 0 : 1]}</span></div>}
           {r.warnings.length > 0 && <div className="pay-warn">{r.warnings.map(w => <span key={w} className={w === 'osvc_invoice' ? 'info' : undefined}>{PAY_WARNING_LABEL[w][ua ? 0 : 1]}</span>)}{r.dppLeft !== null && r.dppLeft > 0 && <span>{ua ? `до ліміту DPP: ${kc(r.dppLeft)}` : `do limitu DPP: ${kc(r.dppLeft)}`}</span>}</div>}
           {open === line.member.id && <div className="pay-detail">
             {r.kind === 'fuska' && (() => { const [dpp] = compareForms(Number(month.slice(0, 4)), state.logs.filter(l => l.member_id === line.member.id).map(l => ({ hours: Number(l.hours), rate_cents: l.rate_cents ?? line.member.hourly_rate_cents ?? 0 })))
