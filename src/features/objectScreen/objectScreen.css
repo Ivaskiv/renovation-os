@@ -316,3 +316,8 @@
 .object-screen .calc-result b{font-size:18px}
 @media(max-width:560px){.object-screen .calc-dialog .cgrid{grid-template-columns:1fr 1fr}}
 .object-screen .dlg-x{position:absolute;top:10px;right:10px;width:32px;height:32px;min-height:0;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--surface);font-size:20px;line-height:1;cursor:pointer}
+.object-screen .inv-company{display:grid;gap:10px;margin-top:14px;padding:14px;border:2px solid #d9a441;border-radius:10px;background:#fffaf0}
+.object-screen .inv-company .company-profile h2{font-size:15px;margin:0 0 8px}
+.object-screen .inv-company .company-profile-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:10px}
+.object-screen .inv-company label{display:grid;gap:4px;font-size:13px}
+.object-screen .inv-company .company-need input{border-color:#d9a441;box-shadow:0 0 0 2px rgba(217,164,65,.25)}

@@ -14,7 +14,8 @@ import { emptyEstimate } from '../estimates/utils/estimate'
 import { useWorkCatalog } from './useWorkCatalog'
 import { MaterialCalcDialog, QtyCalcDialog } from './CalcTools'
 import { invoiceSlots, lifecycleError, useLifecycle } from './useLifecycle'
-import { readWorkingEstimate, saveWorkingEstimate } from '../estimates/services/estimate'
+import { readWorkingEstimate, saveWorkingCosts, saveWorkingEstimate } from '../estimates/services/estimate'
+import { onlyCostsChanged } from '../../domain/estimateCosts'
 import { CATS, assistantNotes, chatReply, estimateTotals, fmt, readiness, type Lang, type ObjectState } from '../../domain/objectScreen'
 import { contractPriceCents } from '../../domain/portfolio'
 import { setPrice, setWorkField, toScreenModel, briefPatchFromDraft, type BriefDraft, type BriefValues, type ProjectRecord, addMaterialCost } from '../../domain/objectScreenAdapter'
@@ -104,7 +105,7 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
   const priceLocked = L.estimate_status === 'sent' || L.estimate_status === 'approved'
   /* P1a: the server saves only a draft estimate; a sent, approved or rejected one changes only through a new version (before work starts) or, later, an addendum. */
   const estimateLocked = lc.status === 'loading' || (lc.status === 'ready' && L.estimate_status !== 'draft' && L.estimate_status !== 'rejected')
-  const lockText = L.work_status !== 'not_started' ? 'Роботи вже йдуть: кошторис зафіксовано. Зміни — окремим додатком.' : lc.status === 'loading' ? 'Завантажуємо стан кошторису…' : `Кошторис v${L.estimate_version} ${L.estimate_status === 'approved' ? 'погоджено' : 'надіслано'}: правки лише в новій версії (крок 2 → «Нова версія»).`
+  const lockText = L.work_status !== 'not_started' ? 'Роботи вже йдуть: ціна й роботи для замовника зафіксовані (зміни — окремим додатком). «Мої витрати» змінюйте вільно.' : lc.status === 'loading' ? 'Завантажуємо стан кошторису…' : `Кошторис v${L.estimate_version} ${L.estimate_status === 'approved' ? 'погоджено' : 'надіслано'}: роботи й ціну змінює лише нова версія (крок 2 → «Нова версія»). «Мої витрати» змінюйте вільно.`
   const R = readiness(S)
   const dirty = status !== 'loading' && status !== 'loadError' && JSON.stringify(doc) !== JSON.stringify(saved)
   const notes = assistantNotes(S, R)
@@ -157,6 +158,8 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
     return () => window.clearTimeout(timer)
   }, [briefDraft, briefState, saveBriefDraft])
   function edit(fn: (current: WorkingEstimate) => WorkingEstimate): boolean { if (estimateLocked) { showToast(lockText); return false } editSequence.current++; setDoc(current => fn(current)); if (status === 'error') setStatus('ready'); return true }
+  /* Owner costs stay editable after sending, approval and start: only the customer part is frozen. */
+  function editCosts(fn: (current: WorkingEstimate) => WorkingEstimate): boolean { if (lc.status === 'loading') { showToast(lockText); return false } editSequence.current++; setDoc(current => fn(current)); if (status === 'error') setStatus('ready'); return true }
   async function save(): Promise<boolean> {
     if (saving.current || status === 'conflict' || status === 'loading' || status === 'loadError') return false
     if (!dirty) return true
@@ -164,7 +167,8 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
     saving.current = true; setStatus('saving')
     const snapshot = doc
     try {
-      const next = await saveWorkingEstimate(client, tenantId, project.id, revision, snapshot, estimateVersion)
+      if (estimateLocked && !onlyCostsChanged(saved, snapshot)) { setDoc(saved); setStatus('ready'); showToast(lockText); return false }
+      const next = await (estimateLocked ? saveWorkingCosts : saveWorkingEstimate)(client, tenantId, project.id, revision, snapshot, estimateVersion)
       setRevision(next); setSaved(snapshot); setStatus('ready'); setSavedAt(new Date())
       return true
     } catch (error) {
@@ -285,15 +289,15 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
           {estimateLocked && <LockedStage language={language} text={lockText} />}
           <EstimateCard ownerTerms={ownerTerms} language={language} S={S} R={R} doc={doc} edit={edit} ui={ui} showToast={showToast} setFocus={setFocusId} legacyHidden={model.legacyHidden} catalog={catalog} onQtyCalc={r => setCalc({ kind: 'qty', rowId: r.id, name: r.name, unit: r.unit })} />
           <PriceCard language={language} S={S} R={R} doc={doc} edit={edit} takePrice={takePrice} go={go} locked={priceLocked || estimateLocked} />
-          <CostsCard ownerTerms={ownerTerms} language={language} S={S} R={R} edit={edit} ui={ui} showToast={showToast} setFocus={setFocusId} origin={model.costOrigin} onMatCalc={() => setCalc({ kind: 'mat' })} />
+          <CostsCard ownerTerms={ownerTerms} language={language} S={S} R={R} edit={editCosts} ui={ui} showToast={showToast} setFocus={setFocusId} origin={model.costOrigin} onMatCalc={() => setCalc({ kind: 'mat' })} />
         </>}
         {view === 2 && <SendCard language={language} S={S} R={R} busy={lc.busy || status === 'saving'} invoices={lc.invoices} run={lifecycle} />}
         {view === 3 && (S.approved ? <StartCard language={language} S={S} R={R} busy={lc.busy} finished={L.work_status === 'finished'} run={lifecycle} /> : <LockedStage language={language} text="Відкриється, коли замовник погодить кошторис." />)}
-        {view === 4 && <InvoicesCard language={language} S={S} lc={lc} contractCents={contractCents} showToast={showToast} />}
+        {view === 4 && <InvoicesCard language={language} S={S} lc={lc} contractCents={contractCents} showToast={showToast} client={client} tenantId={tenantId} />}
       </div><MoneyPanel language={language} S={S} R={R} invoices={lc.invoices} contractCents={contractCents} /></div>
     </div>
     {calc?.kind === 'qty' && <QtyCalcDialog language={language} workName={displayOwnerTerm(calc.name, language, ownerTerms)} objectArea={S.project.area} onClose={() => setCalc(null)} onApply={qty => { const c0 = calc; const ok = edit(current => { const next = setWorkField(current, c0.rowId, 'qty', qty); return c0.unit ? next : setWorkField(next, c0.rowId, 'unit', 'м²') }); setCalc(null); if (ok) showToast('Кількість: ' + qty + ' м²') }} />}
-    {calc?.kind === 'mat' && <MaterialCalcDialog language={language} objectArea={S.project.area} purchase={S.project.purchase} onClose={() => setCalc(null)} onApply={(name, amount, payer) => { const ok = edit(current => addMaterialCost(current, name, amount, payer)); setCalc(null); if (ok) showToast('Матеріал додано в «Мої витрати»') }} />}
+    {calc?.kind === 'mat' && <MaterialCalcDialog language={language} objectArea={S.project.area} purchase={S.project.purchase} onClose={() => setCalc(null)} onApply={(name, amount, payer) => { const ok = editCosts(current => addMaterialCost(current, name, amount, payer)); setCalc(null); if (ok) showToast('Матеріал додано в «Мої витрати»') }} />}
     {drawer && <Drawer n={drawer.n} S={S} R={R} saved={{ ...savedModel.state, price: shownPrice(saved.contractPrice) }} dirty={dirty} lang={lang} setLang={setLang} chat={chat} chatText={chatText} setChatText={setChatText} sendChat={sendChat} close={() => setDrawer(null)} openDrawer={openDrawer} go={id => { setDrawer(null); go(id) }} startTour={startTour} />}
     {!drawer && <button className="launcher" data-component="AssistantLauncher" type="button" aria-label={t((lang === 'cz' ? 'Otevřít AI asistenta' : 'Відкрити AI-помічника') + (notes.length ? (lang === 'cz' ? '. Poznámek: ' : '. Зауважень: ') + notes.length : ''))} title={t((lang === 'cz' ? 'Otevřít AI asistenta' : 'Відкрити AI-помічника') + (notes.length ? (lang === 'cz' ? '. Poznámek: ' : '. Зауважень: ') + notes.length : ''))} onClick={() => openDrawer(0)}><img src={launcherIcon} alt="" width={64} height={64} />{notes.length > 0 && <span className="bell"><i>🔔</i><b>{notes.length}</b></span>}</button>}
     {dialog === 'leave' && <div className="overlay" onClick={event => { if (event.target === event.currentTarget) setDialog(null) }}><div className="dialog" role="dialog" aria-modal="true" aria-labelledby="dh"><h3 id="dh">{t("Є незбережені зміни")}</h3><p>{t("Якщо вийти зараз, зміни не буде збережено.")}</p>{(status === 'error' || status === 'conflict') && <p role="alert" className="msg bad">{t(status === 'conflict' ? 'Кошторис змінився в іншому місці. Оновіть сторінку.' : 'Не вдалося зберегти. Спробуйте ще раз.')}</p>}<div className="btns"><button className="btn primary" type="button" autoFocus onClick={() => setDialog(null)}>{t("Залишитись")}</button><button className="btn" type="button" disabled={status === 'saving' || status === 'conflict'} onClick={() => void leaveSave()}>{t("Зберегти і вийти")}</button><button className="btn" type="button" onClick={leaveOut}>{t("Вийти без збереження")}</button></div></div></div>}

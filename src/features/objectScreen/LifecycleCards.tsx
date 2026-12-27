@@ -4,6 +4,9 @@ import { invoiceTotals, lifecycleError, useLifecycle, type Invoice, type Invoice
 import { czDate, czk, invoiceDocKind, printInvoice } from './invoicePdf'
 import { fmtDate, fmt, marginCalc, num, pct, toCents, type ObjectState, type Readiness } from '../../domain/objectScreen'
 import type { Run } from './types'
+import type { createClient } from '@supabase/supabase-js'
+import { CompanyProfileEditor } from '../company/CompanyProfile'
+import { INVOICE_REQUIRED } from '../company/requiredFields'
 
 function Req({ ok, children }: { ok: boolean; children: React.ReactNode }) {
   return <div className="ck" style={{ gridTemplateColumns: '1fr' }}><span style={{ display: 'flex', gap: 9, padding: '4px 0' }}><span style={{ width: 16, height: 16, borderRadius: '50%', border: '2px solid ' + (ok ? 'var(--ok)' : 'var(--line)'), background: ok ? 'var(--ok)' : 'transparent', flex: 'none', marginTop: 3 }}></span><span>{children}</span></span></div>
@@ -48,18 +51,20 @@ export function StartCard({ language, S, busy, finished, run }: { language: 'ua'
 
 const KIND_UA: Record<InvoiceKind, string> = { advance: 'Аванс', progress: 'Проміжний', final: 'Фінальний' }
 
-export function InvoicesCard({ language, S, lc, contractCents, showToast }: { language: 'ua' | 'cz'; S: ObjectState; lc: ReturnType<typeof useLifecycle>; contractCents: number; showToast: (text: string) => void }) {
+export function InvoicesCard({ language, S, lc, contractCents, showToast, client, tenantId }: { language: 'ua' | 'cz'; S: ObjectState; lc: ReturnType<typeof useLifecycle>; contractCents: number; showToast: (text: string) => void; client: ReturnType<typeof createClient>; tenantId: string }) {
   const t = useT(language)
   const [kind, setKind] = useState<InvoiceKind>('advance')
   const [amount, setAmount] = useState('')
   const [due, setDue] = useState('14')
   const [paidOn, setPaidOn] = useState<Record<string, string>>({})
+  const [needCompany, setNeedCompany] = useState(false)
   if (!S.approved) return <section className="card" id="sec-invoices" data-component="InvoicesCard"><div className="card-h"><h2>{t("Рахунки й гроші")}</h2></div><div className="empty">{t("Рахунки відкриються після погодження кошторису.")}</div></section>
   const T = invoiceTotals(lc.invoices, contractCents), today = new Date().toISOString().slice(0, 10)
   const amountCents = kind === 'final' ? T.left : toCents(num(amount))
   const valid = T.left > 0 && !T.hasFinal && amountCents > 0 && amountCents <= T.left && Number(due) >= 0 && Number(due) <= 90
   async function issue() {
-    try { const inv = await lc.issue(kind, kind === 'final' ? null : amountCents, '', Number(due)); setAmount(''); showToast('Виставлено ' + inv.number + ' на ' + fmt(inv.amount_cents)) } catch (error) { showToast(lifecycleError(error)) }
+    try { const inv = await lc.issue(kind, kind === 'final' ? null : amountCents, '', Number(due)); setAmount(''); setNeedCompany(false); showToast('Виставлено ' + inv.number + ' на ' + fmt(inv.amount_cents)) }
+    catch (error) { const text = error && typeof error === 'object' && 'message' in error ? String((error as { message: unknown }).message) : ''; if (text.includes('company_profile_incomplete')) { setNeedCompany(true); window.setTimeout(() => document.getElementById('inv-company')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50) } else showToast(lifecycleError(error)) }
   }
   async function mark(inv: Invoice, action: 'paid' | 'unpaid' | 'cancel') {
     try { await lc.setInvoice(inv.id, action, action === 'paid' ? (paidOn[inv.id] || today) : null); showToast(action === 'paid' ? inv.number + ': оплачено' : action === 'cancel' ? inv.number + ' скасовано' : inv.number + ': знову очікує оплату') } catch (error) { showToast(lifecycleError(error)) }
@@ -88,6 +93,10 @@ export function InvoicesCard({ language, S, lc, contractCents, showToast }: { la
       <div className="btn-row"><button className="btn primary" type="button" disabled={!valid || lc.busy} onClick={() => void issue()}>{t('Виставити ' + (kind === 'final' ? 'фінальний' : '') + ' рахунок ' + (amountCents > 0 ? fmt(amountCents) : ''))}</button></div></div>
       : <div className="note ok"><span>✓</span><span>{t("Уся сума договору виставлена.")}</span></div>}
     {lc.status === 'error' && <div className="msg bad" role="alert">{t("Не вдалося завантажити рахунки. Оновіть сторінку.")}</div>}
+    {needCompany && <div className="inv-company" id="inv-company" role="region" aria-label={t('Реквізити вашої фірми')}>
+      <div className="msg warn"><b>{t('Ще один крок: реквізити вашої фірми.')}</b> {t('Без них рахунок не можна виставити — вони друкуються на рахунку. Обов’язкові поля позначені *. Їх можна змінити пізніше в «Кабінет власника» → «Компанія».')}</div>
+      <CompanyProfileEditor client={client} tenantId={tenantId} language={language} startEditing required={INVOICE_REQUIRED} saveLabel={t('ЗБЕРЕГТИ Й ВИСТАВИТИ РАХУНОК')} onSaved={() => { setNeedCompany(false); void issue() }} />
+    </div>}
     <div className="msg">{t("Номер, змінний символ і реквізити фіксуються в момент виставлення. PDF: кнопка відкриває друк → «Зберегти як PDF».")}</div>
   </section>
 }
