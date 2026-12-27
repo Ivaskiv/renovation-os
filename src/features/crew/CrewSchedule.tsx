@@ -42,7 +42,7 @@ export function CrewSchedule({ client, tenantId, onOpenProject }: Props) {
   const [catalogState, setCatalogState] = useState<'loading' | 'ready' | 'error'>('loading')
   const days = useMemo(() => weekDays(week), [week])
   const prevDays = useMemo(() => weekDays(moveWeek(week, -1)), [week])
-  const today = isoDay(new Date())
+  const [today] = useState(() => isoDay(new Date()))
 
   const load = useCallback(async () => {
     const [m, p, a, t, c] = await Promise.all([

@@ -1,10 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { populateTestRows, exampleSheetRows, originalId, testGroups } from '../src/features/estimates/fixtures/testEstimateOwner03.ts'
-import { sectionSum, rowTotal } from '../src/features/estimates/utils/estimate.ts'
-import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
-import { createServer } from 'vite'
+import { sectionSum } from '../src/features/estimates/utils/estimate.ts'
 
 test('test population preserves edits, groups the original, and adds eleven rows once', () => {
   const original = { id: 1, stableId: originalId, kind: 'item', description: 'uklid stavby edited', quantity: '44', unit: 'hod.', rate: '300', purchaser: '', category: 'Úklid', costs: { other: '9' } }

@@ -34,13 +34,15 @@ try {
     const czServer = await createServer({ configFile: false, envDir: false, plugins: [{ name: 'dashboard-cz-test', enforce: 'pre', transform(code, id) { return id.endsWith('/src/app/Dashboard.tsx') ? code.replace("useState<Language>('ua')", "useState<Language>('cz')") : null } }], server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' })
     try {
       const { Dashboard: CzechDashboard } = await czServer.ssrLoadModule('/src/app/Dashboard.tsx')
-      for (const [Component, nav, action] of [[Dashboard, 'ГОЛОВНА', 'КОШТОРИСИ'], [CzechDashboard, 'PŘEHLED', 'ROZPOČTY']]) {
+      /* Current home: one sidebar menu (9 sections, the unfinished ones marked "скоро"), one row of head actions. */
+      for (const [Component, nav, action, crew] of [[Dashboard, 'Головна', 'Новий об’єкт', 'Графік бригади'], [CzechDashboard, 'Přehled', 'Nová stavba', 'Rozvrh týmu']]) {
         const html = renderToStaticMarkup(createElement(Component, { identity: { tenantId: 'a', companyName: 'Company' }, onSignOut: () => {} }))
         assert.doesNotMatch(html, /section-kicker|0[1-5] \/ (?:ОГЛЯД|PŘEHLED|ACTIONS|PROJECTS|SHIFTS|FINANCE)|id="projects"/)
-        assert.match(html, new RegExp(nav)); assert.match(html, new RegExp(action))
-        assert.equal((html.match(/class="nav-item/g) ?? []).length, 4)
+        assert.match(html, new RegExp(`<span>${nav}</span>`)); assert.match(html, new RegExp(action))
+        assert.equal((html.match(/class="nav-item/g) ?? []).length, 9)
+        assert.equal((html.match(/class="nav-soon"/g) ?? []).length, 4)
         assert.doesNotMatch(html, />ЩЕ<|>DALŠÍ<|>···</)
-        assert.equal((html.match(/class="dashboard-quick-actions"/g) ?? []).length, 1); assert.match(html, /БРИГАДА І ГРАФІК|TÝM A ROZVRH/)
+        assert.equal((html.match(/class="home-head-actions"/g) ?? []).length, 1); assert.match(html, new RegExp(crew))
         const profile = html.match(/<div class="profile-panel">(.*?)<\/div>/)?.[1]
         assert.ok(profile); assert.equal((profile.match(/<button/g) ?? []).length, 3)
         assert.match(profile, /КАБІНЕТ ВЛАСНИКА|ÚČET MAJITELE/)

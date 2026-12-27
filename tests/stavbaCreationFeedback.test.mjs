@@ -6,10 +6,10 @@ import { readFile } from 'node:fs/promises'
 import { createServer } from 'vite'
 
 const project = { id: 'one', tenant_id: 'tenant', name: 'Original', customer_name: null, state: 'DRAFT' }
-const hooks = `export const useEffect = () => {}; export const useRef = value => ({ current: value }); export const useState = value => [typeof value === 'function' ? value() : value, next => globalThis.__stavbaStates.push(next)]`
+const hooks = `export const useEffect = () => {}; export const useCallback = fn => fn; export const useId = () => 'fixture-id'; export const useRef = value => ({ current: value }); export const useState = value => [typeof value === 'function' ? value() : value, next => globalThis.__stavbaStates.push(next)]`
 const server = await createServer({ configFile: false, envDir: false, plugins: [{ name: 'creation-feedback-boundary', enforce: 'pre', resolveId(id) { if (id === 'virtual:stavba-hooks') return '\0stavba-hooks' }, load(id) { if (id === '\0stavba-hooks') return hooks }, transform(code, id) {
   if (!id.endsWith('/src/features/projects/ProjectsPanel.tsx')) return null
-  return code.replace("import { useEffect, useRef, useState } from 'react'", "import { useEffect, useRef, useState } from 'virtual:stavba-hooks'").replace('function CreationChoices(', 'export function CreationChoices(').replace('useState<Project | null>(null)\n  const [deleteError', `useState<Project | null>(${JSON.stringify(project)})\n  const [deleteError`)
+  return code.replace(/import \{([^}]*)\} from 'react'/, "import {$1} from 'virtual:stavba-hooks'").replace('function CreationChoices(', 'export function CreationChoices(').replace('useState<Project | null>(null)\n  const [deleteError', `useState<Project | null>(${JSON.stringify(project)})\n  const [deleteError`)
 } }], server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' })
 try {
   const { CreationChoices, ProjectsPanel } = await server.ssrLoadModule('/src/features/projects/ProjectsPanel.tsx')
