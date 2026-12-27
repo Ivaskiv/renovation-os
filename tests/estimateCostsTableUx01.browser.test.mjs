@@ -19,7 +19,7 @@ test('cost category table preserves edits, save, navigation guard and responsive
    const summaryHint=page.locator('.estimate-summary-heading .financial-hint'), summaryToggle=summaryHint.locator('summary'), summaryPopup=summaryHint.locator('p'); const activate=async locator => width === 390 ? locator.tap() : locator.click();
    await activate(summaryToggle); assert.equal(await summaryPopup.isVisible(),true); await activate(summaryPopup); assert.equal(await summaryPopup.isVisible(),true); await activate(page.locator('.estimate-summary-heading h3')); assert.equal(await summaryPopup.isVisible(),false);
    await activate(summaryToggle); await activate(summaryToggle); assert.equal(await summaryPopup.isVisible(),false); await activate(summaryToggle); await page.keyboard.press('Escape'); assert.equal(await summaryPopup.isVisible(),false); assert.equal(await summaryToggle.evaluate(el=>document.activeElement===el),true)
-   const costs=page.locator('.estimate-cost-inputs'), transport=page.locator('.estimate-cost-categories tr').nth(1)
+   const costs=page.locator('.estimate-cost-inputs')
    assert.equal(await costs.getByRole('button',{name:ua?'Редагувати витрати':'Upravit náklady',exact:true}).count(),1)
    assert.equal(await costs.locator('.estimate-cost-categories button').count(),0)
    const materials=costs.locator('.estimate-cost-categories tr').first();assert.match(await materials.innerText(),/100,00/);assert.match(await materials.innerText(),ua?/неповні дані/:/neúplné údaje/)

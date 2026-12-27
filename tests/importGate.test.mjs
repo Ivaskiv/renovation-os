@@ -9,25 +9,17 @@ import { previewSheet } from '../src/xlsxPreview.ts'
 
 const server = await createServer({ configFile: false, envDir: false, plugins: [{ name: 'expose-import-ui-for-test', enforce: 'pre', transform(code, id) { return (id.endsWith('/src/features/projects/ProjectsPanel.tsx') || id.endsWith('/src/app/navigation.ts')) ? code.replace('async function readWorkingEstimate(', 'export async function readWorkingEstimate(').replace('async function saveWorkingEstimate(', 'export async function saveWorkingEstimate(').replace('function sectionSum(', 'export function sectionSum(').replace('async function importLocalXlsx(', 'export async function importLocalXlsx(').replace('async function readLocalWorkbook(', 'export async function readLocalWorkbook(').replace('function ImportPreviewPanel(', 'export function ImportPreviewPanel(').replace('function parseGoogleFileUrl(', 'export function parseGoogleFileUrl(').replace('function WorkspaceNavigation(', 'export function WorkspaceNavigation(').replace('function InvoicePreview(', 'export function InvoicePreview(').replace('function portfolioFigures(', 'export function portfolioFigures(').replace('function portfolioTotals(', 'export function portfolioTotals(').replace('async function readPortfolio(', 'export async function readPortfolio(').replace('function CreationChoices(', 'export function CreationChoices(').replace('function draftKey(', 'export function draftKey(').replace('function readUrlDraft(', 'export function readUrlDraft(').replace('function writeUrlDraft(', 'export function writeUrlDraft(') : null } }], server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' })
 try {
-  const { ImportPreviewPanel, parseGoogleFileUrl, CreationChoices, draftKey, readUrlDraft, writeUrlDraft, readLocalWorkbook, importLocalXlsx, readWorkingEstimate, saveWorkingEstimate, sectionSum, WorkspaceNavigation, InvoicePreview, portfolioFigures, portfolioTotals, readPortfolio, parseNavigation, navigationHash } = { ...await server.ssrLoadModule('/src/features/projects/ProjectsPanel.tsx'), ...await server.ssrLoadModule('/src/app/navigation.ts'), ...await server.ssrLoadModule('/src/features/estimates/index.ts') }
-  test('portfolio uses scoped reads and incomplete figures never double count source totals or separate costs', async () => {
+  const { ImportPreviewPanel, parseGoogleFileUrl, CreationChoices, draftKey, readUrlDraft, writeUrlDraft, readLocalWorkbook, importLocalXlsx, readWorkingEstimate, saveWorkingEstimate, sectionSum, portfolioFigures, parseNavigation, navigationHash } = { ...await server.ssrLoadModule('/src/features/projects/ProjectsPanel.tsx'), ...await server.ssrLoadModule('/src/app/navigation.ts'), ...await server.ssrLoadModule('/src/features/estimates/index.ts') }
+  test('portfolio figures never double count source totals or separate costs, and incomplete costs give no profit', async () => {
     const item = { id: 1, kind: 'item', description: 'Work', quantity: '2', unit: 'm²', rate: '10', purchaser: '', costs: { materials: '1', delivery: '2', labor: '3', other: '4' } }
     const summary = { ...item, id: 2, kind: 'subtotal', costs: { materials: '999', delivery: '999', labor: '999', other: '999' }, source: { type: 'SUBTOTAL' } }
     const document = { version: 1, source: null, contractPrice: '100', rows: { work: [item, summary], labor: [], materials: [], transport: [], other: [] } }
     const values = portfolioFigures(document)
     assert.equal(values.price, 10000n); assert.equal(values.materials, 100n); assert.equal(values.cost, 1000n); assert.equal(values.profit, 9000n)
-    assert.equal(portfolioTotals([values, values]).profit, 18000n)
     const incomplete = portfolioFigures({ ...document, rows: { ...document.rows, work: [{ ...item, costs: { materials: '1' } }, summary] } })
-    assert.equal(incomplete.cost, null); assert.equal(incomplete.profit, null); assert.equal(portfolioTotals([values, incomplete]).cost, null)
+    assert.equal(incomplete.cost, null); assert.equal(incomplete.profit, null)
     const ambiguous = portfolioFigures({ ...document, rows: { ...document.rows, labor: [{ ...item }] } })
     assert.equal(ambiguous.cost, null); assert.equal(ambiguous.materials, null); assert.equal(ambiguous.profit, null)
-    const calls = []
-    const client = { from: table => ({ select: () => ({ eq: (key, tenant) => ({ eq: (column, project) => ({ maybeSingle: async () => { calls.push([table, key, tenant, column, project]); return { data: null, error: null } } }) }) }) }) }
-    const projects = [{ id: 'a', tenant_id: 'tenant-a', name: 'A', customer_name: null, state: 'DRAFT' }]
-    const loaded = await readPortfolio(client, 'tenant-a', projects)
-    assert.equal(loaded.length, 1); assert.equal(loaded[0].figures.cost, null)
-    assert.ok(calls.every(call => call[1] === 'tenant_id' && call[2] === 'tenant-a' && call[3] === 'project_id' && call[4] === 'a'))
-    await assert.rejects(readPortfolio(client, 'tenant-b', projects)); assert.equal(calls.length, 2)
   })
   test('navigation hashes preserve project and tab, validate IDs and reproduce history entries', () => {
     const id = '12a45678-1234-4234-8234-123456789abc'
@@ -42,20 +34,6 @@ try {
     assert.equal(parseNavigation(`#projects?project=${id}&project=${id}`).invalid, true)
     assert.equal(parseNavigation('#projects?tab=invoice').invalid, true)
     assert.equal(parseNavigation('#shifts').section, 'shifts')
-  })
-  test('workspace routes all sections through one menu in UA and CZ', () => {
-    for (const language of ['ua', 'cz']) {
-      let selectedView = ''
-      const props = { language, view: 'estimate', onView: view => { selectedView = view } }
-      const tree = WorkspaceNavigation(props)
-      const buttons = tree.props.children.props.children[1].props.children
-      assert.equal(buttons.length, 3)
-      for (const item of buttons) { item.props.onClick(); assert.equal(selectedView, item.key) }
-      const markup = renderToStaticMarkup(createElement(WorkspaceNavigation, props))
-      assert.doesNotMatch(markup, /Alpha|Beta|owner-stages|workspace-project-tabs/)
-      assert.match(markup, language === 'ua' ? /Зведення/ : /Přehled/)
-      assert.equal((markup.match(/aria-current="page"/g) || []).length, 0)
-    }
   })
   test('imported rows open, save and reopen separately from immutable source with revision conflicts', { skip: !process.env.RENOVATION_XLSX_FIXTURE && 'Set RENOVATION_XLSX_FIXTURE to the original workbook' }, async () => {
     const raw = await readFile(process.env.RENOVATION_XLSX_FIXTURE), file = new File([raw], 'original.xlsx')

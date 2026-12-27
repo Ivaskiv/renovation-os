@@ -73,7 +73,7 @@ export function SpecializationApproval({ client, tenantId, language }: { client:
   }
   const drafts = entries.filter(item => item.status === 'DRAFT')
   const filtered = entries.filter(item => (filter === 'all' || (filter === 'draft' ? item.status === 'DRAFT' : item.status === 'APPROVED')) && `${item.name_cs} ${item.name_uk} ${item.code}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
-  function toggle(code: string, checked: boolean) { setSelected(previous => { const next = new Set(previous); checked ? next.add(code) : next.delete(code); return next }) }
+  function toggle(code: string, checked: boolean) { setSelected(previous => { const next = new Set(previous); if (checked) next.add(code); else next.delete(code); return next }) }
   return <section className="crew-panel specialization-panel">
     <h2>{ua ? 'Спеціалізації команди' : 'Specializace týmu'}</h2>
     <p>{ua ? 'Завантажте словник і перевірте спеціалізації перед затвердженням.' : 'Nahrajte slovník a před schválením zkontrolujte specializace.'}</p>

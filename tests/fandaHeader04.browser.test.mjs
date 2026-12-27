@@ -24,7 +24,6 @@ test('project header remains usable at desktop and mobile widths in both languag
       assert.ok(boxes.every(box => box.scroll <= box.client + 1), 'metadata is not clipped')
       assert.equal((await header.innerText()).split(lang === 'ua' ? 'Не вказано' : 'Neuvedeno').length - 1, 0)
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
-      const nav = page.getByRole('navigation', { name: lang === 'ua' ? 'Навігація об’єкта' : 'Navigace stavby' })
       await page.locator('.object-stage-rail').getByRole('button', { name: lang === 'ua' ? 'Фактури та оплати' : 'Faktury a platby', exact: true }).click()
       assert.match(await header.innerText(), lang === 'ua' ? /Фактура клієнту/ : /Faktura zákazníkovi/)
       await header.getByRole('button', { name: lang === 'ua' ? 'Об’єкти' : 'Stavby', exact: true }).click()

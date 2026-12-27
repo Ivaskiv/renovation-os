@@ -46,11 +46,11 @@ try {
 
 test('the existing confirmation handler locks while the first delete is pending', async () => {
   const project = { id: 'one', tenant_id: 'tenant', name: 'One', customer_name: null, state: 'DRAFT' }
-  const hookSource = "export const useEffect = () => {}; export const useId = () => 'fixture-id'; export const useRef = value => ({ current: value }); export const useState = value => [typeof value === 'function' ? value() : value, () => {}]"
+  const hookSource = "export const useEffect = () => {}; export const useCallback = fn => fn; export const useId = () => 'fixture-id'; export const useRef = value => ({ current: value }); export const useState = value => [typeof value === 'function' ? value() : value, () => {}]"
   const harness = await createServer({ configFile: false, envDir: false, plugins: [{ name: 'delete-handler-harness', enforce: 'pre', resolveId(id) { if (id === 'virtual:delete-hooks') return '\0delete-hooks' }, load(id) { if (id === '\0delete-hooks') return hookSource }, transform(code, id) {
     if (id.endsWith('/src/shared/ui/useBackdropDismiss.ts')) return code.replace("from 'react'", "from 'virtual:delete-hooks'")
     if (!id.endsWith('/src/features/projects/ProjectsPanel.tsx')) return null
-    return code.replace("import { useEffect, useId, useRef, useState } from 'react'", "import { useEffect, useId, useRef, useState } from 'virtual:delete-hooks'").replace('useState<Project | null>(null)\n  const [deleteError', `useState<Project | null>(${JSON.stringify(project)})\n  const [deleteError`)
+    return code.replace(/import \{([^}]*)\} from 'react'/, "import {$1} from 'virtual:delete-hooks'").replace('useState<Project | null>(null)\n  const [deleteError', `useState<Project | null>(${JSON.stringify(project)})\n  const [deleteError`)
   } }], server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' })
   try {
     const { ProjectsPanel } = await harness.ssrLoadModule('/src/features/projects/ProjectsPanel.tsx')

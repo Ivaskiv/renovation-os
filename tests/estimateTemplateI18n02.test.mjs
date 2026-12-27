@@ -1,12 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { populateTestRows, originalId, testGroups, exampleWorkName, exampleCategoryName, displayUnit } from '../src/features/estimates/fixtures/testEstimateOwner03.ts'
+import { populateTestRows, exampleSheetRows, originalId, testGroups, exampleWorkName, exampleCategoryName, displayUnit } from '../src/features/estimates/fixtures/testEstimateOwner03.ts'
 import { sectionSum, normalizeWorkingEstimate, emptyEstimate } from '../src/features/estimates/utils/estimate.ts'
 
 test('only unchanged controlled example content is localized without mutating the document', () => {
   let next = 2
-  const original = { id: 1, stableId: originalId, description: 'uklid stavby', quantity: '44', unit: 'hod.', rate: '300', purchaser: '' }
-  const rows = populateTestRows([original], () => next++)
+  const original = { id: 1, stableId: originalId, description: 'uklid stavby', quantity: '44', unit: 'hod.', rate: '300', purchaser: '', category: 'Úklid' }
+  /* The historical row joins the third group only through exampleSheetRows, as on the screen. */
+  const rows = exampleSheetRows(populateTestRows([original], () => next++))
   const snapshot = structuredClone(rows)
   const cz = ['Odstranění staré dlažby', 'Příprava stěn', 'Odvoz stavebního odpadu', 'Penetrace povrchů', 'Montáž elektroinstalačních bodů', 'Pokládka kabelů', 'Vodovodní přípojné body', 'Montáž sanitárních zařízení', 'Omítání stěn', 'Malování stěn a stropů', 'Pokládka podlahové krytiny', 'Úklid stavby po rekonstrukci']
   assert.deepEqual(rows.map(row => exampleWorkName(row, 'cz')), cz)
