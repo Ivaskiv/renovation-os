@@ -1,4 +1,5 @@
 /* Crew and week schedule on real data (CREW-01): people × days, one object per cell. */
+import { SchedulePlanner } from './SchedulePlanner'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { createClient } from '@supabase/supabase-js'
 import { moveWeek, projectColorMap, weekStart } from './calendar'
@@ -141,6 +142,8 @@ export function CrewSchedule({ client, tenantId, onOpenProject }: Props) {
       </table></div></>}
       {message && <p className="cs-msg" role="status">{message}</p>}
     </section>
+
+    <SchedulePlanner client={client} tenantId={tenantId} members={members} projects={open} today={today} version={assignments} busy={busy} short={short} onApply={(cells, msg) => void run(() => table('crew_assignments').insert(cells.map(c => ({ ...c, tenant_id: tenantId }))), msg)} />
 
     <aside className="cs-side">
       <section className="crew-panel"><h2>Сигнали власнику</h2>{signals.length === 0 ? <p>Конфліктів на цьому тижні немає.</p> :
