@@ -44,3 +44,5 @@
 .pay-empty{display:grid;gap:8px;padding:18px;border:1px dashed var(--border);border-radius:10px}.pay-empty p{margin:0}.pay-demo{display:grid;gap:8px}.pay-quick{margin:0}
 .pay-quick input:not([type=radio]){min-height:40px;padding:0 10px;border:1px solid var(--border);border-radius:8px;font:inherit;background:var(--surface)}
 .pay-kpis strong{font-size:clamp(18px,5.2vw,28px);overflow-wrap:anywhere;white-space:normal}
+.ts-import{margin:0}.ts-people,.ts-months{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px;font-size:13px}.ts-months li{display:grid;gap:2px;padding:8px 10px;border:1px solid var(--border);border-radius:8px}.ts-new{color:var(--pine);font-weight:700}.ts-file{cursor:pointer;justify-self:start}.ts-import select{min-height:38px;max-width:420px}
+.ts-file{display:inline-flex;align-items:center;min-height:40px}
