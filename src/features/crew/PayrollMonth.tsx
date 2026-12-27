@@ -1,0 +1,140 @@
+/* Payroll month screen (P11b): hours of the month from the schedule, corrected by the owner, one pay line per
+   person, then Checked (frozen) → Paid, and a CSV for the accountant. A preliminary calculation: files nothing. */
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { createClient } from '@supabase/supabase-js'
+import { ENGAGEMENT_LABEL } from '../../domain/crew'
+import { PAY_WARNING_LABEL, compareForms } from '../../domain/payroll'
+import { accountantCsv, monthActions, monthEnd, monthStart, payLines, planToWorklogs, shiftMonth, snapshotOf, totals, type MonthStatus, type PayMember, type Worklog } from '../../domain/payrollMonth'
+import { crowns } from '../../domain/portfolio'
+import { pragueToday } from '../../app/home/useHomeFacts'
+
+type Client = ReturnType<typeof createClient>
+type Done = PromiseLike<{ error: { message: string } | null }>
+type Writable = { insert: (rows: object[]) => Done; upsert: (row: object, opts: { onConflict: string }) => Done; update: (patch: object) => { eq: (c: string, v: string) => Done }; delete: () => { eq: (c: string, v: string) => Done } }
+type Props = { client: Client; tenantId: string; language: 'ua' | 'cz' }
+type State = { members: PayMember[]; projects: Map<string, string>; logs: Worklog[]; plan: { member_id: string; project_id: string; work_date: string }[]; status: MonthStatus; version: number }
+
+const MONTHS_UA = ['січень', 'лютий', 'березень', 'квітень', 'травень', 'червень', 'липень', 'серпень', 'вересень', 'жовтень', 'листопад', 'грудень']
+const MONTHS_CZ = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec']
+const kc = (n: number | null) => n === null ? '—' : crowns(n * 100)
+
+export function PayrollMonth({ client, tenantId, language }: Props) {
+  const ua = language === 'ua'
+  const [today] = useState(() => pragueToday(new Date()))
+  const [month, setMonth] = useState(() => monthStart(today))
+  const [state, setState] = useState<State | null>(null)
+  const [load, setLoad] = useState<'loading' | 'ready' | 'missing' | 'error'>('loading')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
+  const [open, setOpen] = useState<string | null>(null)
+  const [revision, setRevision] = useState(0)
+  const reload = useCallback(() => setRevision(r => r + 1), [])
+
+  useEffect(() => {
+    let current = true
+    const end = monthEnd(month)
+    void Promise.all([
+      client.from('crew_members').select('id,name,engagement,tax_declaration,hourly_rate_cents,active').eq('tenant_id', tenantId).order('name'),
+      client.from('projects').select('id,name').eq('tenant_id', tenantId),
+      client.from('crew_worklogs').select('id,member_id,project_id,work_date,hours,rate_cents,source').eq('tenant_id', tenantId).gte('work_date', month).lte('work_date', end),
+      client.from('crew_assignments').select('member_id,project_id,work_date').eq('tenant_id', tenantId).gte('work_date', month).lte('work_date', end),
+      client.from('payroll_months').select('status,version').eq('tenant_id', tenantId).eq('month', month).maybeSingle(),
+    ]).then(([m, p, w, a, pm]) => {
+      if (!current) return
+      if (m.error || w.error || pm.error) { setLoad(w.error?.code === '42P01' || m.error?.code === '42703' || pm.error?.code === '42P01' ? 'missing' : 'error'); return }
+      const row = pm.data as { status: MonthStatus; version: number } | null
+      setState({ members: (m.data ?? []) as PayMember[], projects: new Map(((p.data ?? []) as { id: string; name: string }[]).map(x => [x.id, x.name])),
+        logs: (w.data ?? []) as Worklog[], plan: (a.data ?? []) as State['plan'], status: row?.status ?? 'draft', version: row?.version ?? 1 })
+      setLoad('ready')
+    }).catch(() => { if (current) setLoad('error') })
+    return () => { current = false }
+  }, [client, tenantId, month, revision])
+
+  const lines = useMemo(() => state ? payLines(month, state.members, state.logs) : [], [state, month])
+  const sum = totals(lines)
+  const actions = state ? monthActions(state.status) : []
+  const toAdd = state ? planToWorklogs(month, today, state.plan, state.logs) : []
+
+  const write = (name: 'crew_worklogs' | 'payroll_months') => client.from(name) as unknown as Writable
+  async function run(job: () => Done, done: string) {
+    setBusy(true); setMessage(null)
+    try { const { error } = await job(); setMessage(error ? (ua ? 'Не вдалося: ' : 'Nepodařilo se: ') + error.message : done); if (!error) reload() }
+    catch { setMessage(ua ? 'Немає з’єднання. Спробуйте ще раз.' : 'Bez připojení. Zkuste to znovu.') } finally { setBusy(false) }
+  }
+  const fill = () => void run(() => write('crew_worklogs').insert(toAdd.map(l => ({ ...l, tenant_id: tenantId }))), ua ? `Додано днів із графіка: ${toAdd.length}` : `Přidáno dní z rozvrhu: ${toAdd.length}`)
+  const setHours = (log: Worklog, value: string) => {
+    const hours = Number(value.replace(',', '.'))
+    if (!log.id) return
+    if (value.trim() === '' || hours === 0) return void run(() => write('crew_worklogs').delete().eq('id', log.id!), ua ? 'День прибрано' : 'Den odebrán')
+    if (!(hours > 0 && hours <= 24)) { setMessage(ua ? 'Години: від 0,5 до 24' : 'Hodiny: 0,5 až 24'); return }
+    void run(() => write('crew_worklogs').update({ hours, source: 'owner' }).eq('id', log.id!), ua ? 'Години збережено' : 'Hodiny uloženy')
+  }
+  const setStatus = (status: MonthStatus) => {
+    if (!state) return
+    const snapshot = status === 'checked' ? snapshotOf(month, state.version, lines) : undefined
+    void run(() => write('payroll_months').upsert({ tenant_id: tenantId, month, status, ...(snapshot ? { snapshot } : {}) }, { onConflict: 'tenant_id,month' }),
+      status === 'checked' ? (ua ? 'Місяць перевірено й закрито' : 'Měsíc zkontrolován a uzamčen') : status === 'paid' ? (ua ? 'Позначено як виплачено' : 'Označeno jako vyplaceno') : (ua ? 'Місяць відкрито знову (нова версія)' : 'Měsíc znovu otevřen (nová verze)'))
+  }
+  const download = () => {
+    if (!state) return
+    const blob = new Blob(['\ufeff' + accountantCsv(month, state.version, lines)], { type: 'text/csv;charset=utf-8' })
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `mzdy-${month.slice(0, 7)}-v${state.version}.csv`; a.click(); URL.revokeObjectURL(a.href)
+  }
+
+  const label = (ua ? MONTHS_UA : MONTHS_CZ)[Number(month.slice(5, 7)) - 1] + ' ' + month.slice(0, 4)
+  const statusLabel: Record<MonthStatus, string> = ua ? { draft: 'Чернетка', checked: 'Перевірено · закрито', paid: 'Виплачено' } : { draft: 'Koncept', checked: 'Zkontrolováno · uzamčeno', paid: 'Vyplaceno' }
+  return <section className="pay-month" aria-labelledby="pay-title">
+    <div className="pay-head">
+      <h3 id="pay-title">{ua ? 'Зарплати' : 'Mzdy'} · {label}</h3>
+      <div className="crew-week-controls"><button type="button" onClick={() => setMonth(m => shiftMonth(m, -1))} aria-label={ua ? 'Попередній місяць' : 'Předchozí měsíc'}>‹</button>
+        <button type="button" disabled={month >= monthStart(today)} onClick={() => setMonth(m => shiftMonth(m, 1))} aria-label={ua ? 'Наступний місяць' : 'Další měsíc'}>›</button>
+        {state && <span className={'pay-status ' + state.status}>{statusLabel[state.status]}{state.version > 1 ? ` · v${state.version}` : ''}</span>}</div>
+    </div>
+    <p className="pay-note">{ua ? 'Попередній розрахунок за ставками року. Звітів не подає — підсумки звіряє бухгалтер.' : 'Předběžný výpočet podle sazeb roku. Nic nepodává — výsledky ověří účetní.'}</p>
+    {load === 'loading' && <p role="status">{ua ? 'Завантаження…' : 'Načítání…'}</p>}
+    {load === 'missing' && <p className="crew-notice" role="status">{ua ? 'Облік годин ще не увімкнено в базі. Після оновлення бази тут з’являться зарплати.' : 'Evidence hodin zatím není v databázi zapnutá.'}</p>}
+    {load === 'error' && <p role="alert">{ua ? 'Не вдалося завантажити зарплати.' : 'Mzdy se nepodařilo načíst.'}</p>}
+    {load === 'ready' && state && <>
+      <div className="home-kpis pay-kpis">
+        <article><span>{ua ? 'Години' : 'Hodiny'}</span><strong>{sum.hours.toLocaleString('cs-CZ')}</strong></article>
+        <article><span>{ua ? 'Брутто' : 'Hrubé'}</span><strong>{kc(sum.gross)}</strong></article>
+        <article><span>{ua ? 'На руки' : 'Na ruku'}</span><strong>{kc(sum.net)}</strong><small>{ua ? 'без OSVČ і фушки' : 'bez OSVČ a fušek'}</small></article>
+        <article><span>{ua ? 'Коштує фірмі' : 'Náklad firmy'}</span><strong>{kc(sum.employerCost)}</strong></article>
+      </div>
+      <div className="pay-actions">
+        {actions.includes('fill') && <button type="button" className="home-btn" disabled={busy || toAdd.length === 0} onClick={fill}>{ua ? `Заповнити з графіка (${toAdd.length} дн. × 8 год)` : `Doplnit z rozvrhu (${toAdd.length} dní × 8 h)`}</button>}
+        {actions.includes('check') && <button type="button" className="home-btn primary" disabled={busy || lines.every(l => l.hours === 0)} onClick={() => setStatus('checked')}>{ua ? 'Перевірено — закрити місяць' : 'Zkontrolováno — uzamknout'}</button>}
+        {actions.includes('pay') && <button type="button" className="home-btn primary" disabled={busy} onClick={() => setStatus('paid')}>{ua ? 'Виплачено' : 'Vyplaceno'}</button>}
+        {actions.includes('reopen') && <button type="button" className="home-btn" disabled={busy} onClick={() => setStatus('draft')}>{ua ? 'Відкрити знову' : 'Znovu otevřít'}</button>}
+        <button type="button" className="home-btn" disabled={lines.length === 0} onClick={download}>{ua ? 'CSV для бухгалтера' : 'CSV pro účetní'}</button>
+      </div>
+      {message && <p className="crew-notice" role="status">{message}</p>}
+      {lines.length === 0 ? <p className="home-empty">{ua ? 'У бригаді поки нікого немає.' : 'V týmu zatím nikdo není.'}</p> :
+      <ul className="pay-lines">{lines.map(line => {
+        const r = line.result, own = state.logs.filter(l => l.member_id === line.member.id).sort((a, b) => a.work_date.localeCompare(b.work_date))
+        return <li key={line.member.id} className="pay-line">
+          <button type="button" className="pay-line-head" aria-expanded={open === line.member.id} onClick={() => setOpen(o => o === line.member.id ? null : line.member.id)}>
+            <strong>{line.member.name}</strong>
+            <span className="pay-kind">{line.member.engagement ? ENGAGEMENT_LABEL[line.member.engagement][ua ? 0 : 1] : (ua ? 'форма не вказана' : 'forma neuvedena')}</span>
+            <span>{line.hours.toLocaleString('cs-CZ')} {ua ? 'год' : 'h'} · {line.days} {ua ? 'дн.' : 'dní'}</span>
+            <span>{ua ? 'брутто' : 'hrubé'} <b>{kc(r.gross)}</b></span>
+            <span>{ua ? 'на руки' : 'na ruku'} <b>{kc(r.net)}</b></span>
+            <span>{ua ? 'фірмі' : 'firmě'} <b>{kc(r.employerCost)}</b></span>
+          </button>
+          {r.warnings.length > 0 && <div className="pay-warn">{r.warnings.map(w => <span key={w} className={w === 'osvc_invoice' ? 'info' : undefined}>{PAY_WARNING_LABEL[w][ua ? 0 : 1]}</span>)}{r.dppLeft !== null && r.dppLeft > 0 && <span>{ua ? `до ліміту DPP: ${kc(r.dppLeft)}` : `do limitu DPP: ${kc(r.dppLeft)}`}</span>}</div>}
+          {open === line.member.id && <div className="pay-detail">
+            {r.kind === 'fuska' && (() => { const [dpp] = compareForms(Number(month.slice(0, 4)), state.logs.filter(l => l.member_id === line.member.id).map(l => ({ hours: Number(l.hours), rate_cents: l.rate_cents ?? line.member.hourly_rate_cents ?? 0 })))
+              return <p className="pay-compare">{ua ? `Якби це була DPP: на руки ${kc(dpp.net)}, фірмі ${kc(dpp.employerCost)}. Оформіть DPP у профілі працівника.` : `Jako DPP: na ruku ${kc(dpp.net)}, firmě ${kc(dpp.employerCost)}. Uzavřete DPP v profilu pracovníka.`}</p> })()}
+            {r.net !== null && <p>{ua ? 'Утримано' : 'Sraženo'}: {ua ? 'соц.' : 'soc.'} {kc(r.employee.social)} · {ua ? 'мед.' : 'zdr.'} {kc(r.employee.health)} · {r.employee.withholding ? (ua ? 'податок одразу 15 %' : 'srážková daň') : (ua ? 'податок' : 'daň')} {kc(r.employee.tax)}
+              {' · '}{ua ? 'фірма платить' : 'firma platí'} {kc(r.employer.social + r.employer.health)}</p>}
+            {own.length === 0 ? <p>{ua ? 'Годин за місяць немає.' : 'Žádné hodiny v měsíci.'}</p> :
+            <table className="pay-days"><thead><tr><th>{ua ? 'Дата' : 'Datum'}</th><th>{ua ? 'Об’єкт' : 'Stavba'}</th><th>{ua ? 'Годин' : 'Hodin'}</th><th>{ua ? 'Ставка' : 'Sazba'}</th></tr></thead>
+              <tbody>{own.map(l => <tr key={l.id ?? l.work_date + l.project_id}><td>{l.work_date.slice(8, 10)}.{l.work_date.slice(5, 7)}.</td><td>{state.projects.get(l.project_id) ?? '—'}</td>
+                <td>{actions.includes('edit') ? <input key={String(l.hours)} defaultValue={String(l.hours).replace('.', ',')} inputMode="decimal" aria-label={ua ? 'Годин' : 'Hodin'} disabled={busy} onBlur={e => { if (e.target.value !== String(l.hours).replace('.', ',')) setHours(l, e.target.value) }} /> : String(l.hours).replace('.', ',')}</td>
+                <td>{l.rate_cents != null ? kc(Math.round(l.rate_cents / 100)) : '—'}</td></tr>)}</tbody></table>}
+          </div>}
+        </li>
+      })}</ul>}
+    </>}
+  </section>
+}

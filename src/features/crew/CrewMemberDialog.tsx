@@ -3,9 +3,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { ENGAGEMENTS, ENGAGEMENT_LABEL, LIMIT_PRESETS, SPEEDS, filterSpecializations, parseProfile, profileInput, type CrewProfile, type Specialization } from '../../domain/crew'
 
-export type EditableMember = { id: string; name: string; phone: string | null; trade: string | null; contact_channel?: 'telegram' | 'whatsapp' | null; telegram_linked_at?: string | null } & Partial<CrewProfile>
+export type EditableMember = { id: string; name: string; phone: string | null; trade: string | null; contact_channel?: 'telegram' | 'whatsapp' | null; telegram_linked_at?: string | null; tax_declaration?: boolean } & Partial<CrewProfile>
 type Props = { member: EditableMember; catalog: Specialization[]; catalogState: 'loading' | 'ready' | 'error'; busy: boolean
-  onSave: (patch: { name: string; phone: string | null; contact_channel: 'telegram' | 'whatsapp' | null } & CrewProfile) => Promise<boolean>; onClose: () => void }
+  onSave: (patch: { name: string; phone: string | null; contact_channel: 'telegram' | 'whatsapp' | null; tax_declaration?: boolean } & CrewProfile) => Promise<boolean>; onClose: () => void }
 
 export function CrewMemberDialog({ member, catalog, catalogState, busy, onSave, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -13,6 +13,7 @@ export function CrewMemberDialog({ member, catalog, catalogState, busy, onSave, 
   const [phone, setPhone] = useState(member.phone ?? '')
   const [channel, setChannel] = useState<'' | 'telegram' | 'whatsapp'>(member.contact_channel ?? '')
   const [input, setInput] = useState(() => profileInput(member))
+  const [declaration, setDeclaration] = useState(member.tax_declaration === true)
   const [query, setQuery] = useState('')
   const [tried, setTried] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -26,7 +27,7 @@ export function CrewMemberDialog({ member, catalog, catalogState, busy, onSave, 
     event.preventDefault(); setTried(true)
     if (nameBad || Object.keys(errors).length || busy) return
     setFailed(false)
-    const ok = await onSave({ name: name.trim(), phone: phone.trim() || null, contact_channel: channel || null, ...profile })
+    const ok = await onSave({ name: name.trim(), phone: phone.trim() || null, contact_channel: channel || null, ...profile, ...(member.tax_declaration !== undefined || declaration ? { tax_declaration: declaration } : {}) })
     if (ok) onClose(); else setFailed(true)
   }
   return <dialog ref={dialog} className="crew-dialog" aria-labelledby="crew-dialog-title" onCancel={event => { event.preventDefault(); if (!busy) onClose() }}>
@@ -38,7 +39,8 @@ export function CrewMemberDialog({ member, catalog, catalogState, busy, onSave, 
         <label>Як писати<select value={channel} onChange={e => setChannel(e.target.value as '' | 'telegram' | 'whatsapp')}><option value="">— не вказано —</option><option value="telegram">Telegram (бот сам)</option><option value="whatsapp">WhatsApp (власник одним натисканням)</option></select><small>{member.telegram_linked_at ? 'Telegram підключено ✓' : 'Telegram підключиться, коли людина відкриє запрошення.'}</small></label>
         <span />
         <label>Ставка, Kč/год<input value={input.rate} inputMode="decimal" placeholder="напр. 350" onChange={e => setInput(v => ({ ...v, rate: e.target.value }))} aria-invalid={!!errors.rate} />{errors.rate && <small className="crew-dialog-err">Число до 10 000, наприклад 350 або 350,50</small>}</label>
-        <label>Форма роботи<select value={input.engagement} onChange={e => setInput(v => ({ ...v, engagement: e.target.value }))}><option value="">— не вказано —</option>{ENGAGEMENTS.map(k => <option key={k} value={k}>{ENGAGEMENT_LABEL[k][0]}</option>)}</select></label>
+        <label>Форма роботи<select value={input.engagement} onChange={e => setInput(v => ({ ...v, engagement: e.target.value }))}><option value="">— не вказано —</option>{ENGAGEMENTS.map(k => <option key={k} value={k}>{ENGAGEMENT_LABEL[k][0]}</option>)}</select>
+          {(input.engagement === 'dpp' || input.engagement === 'hpp') && <label className="crew-dialog-check"><input type="checkbox" checked={declaration} onChange={e => setDeclaration(e.target.checked)} /> Підписав prohlášení poplatníka (знижка 2 570 Kč)</label>}</label>
         <label>Швидкість<select value={String(input.speed)} onChange={e => setInput(v => ({ ...v, speed: Number(e.target.value) }))}>{(SPEEDS.some(s => s.value === input.speed) ? SPEEDS : [...SPEEDS, { value: input.speed, label: [`Своя (${input.speed})`, ''] as [string, string] }]).map(s => <option key={s.value} value={s.value}>{s.label[0]}</option>)}</select><small>Відносно звичайного темпу; планувальник ділить години на це число.</small></label>
         <label>Ліміт годин на день<input type="number" min={1} max={24} value={input.limit} onChange={e => setInput(v => ({ ...v, limit: e.target.value }))} aria-invalid={!!errors.limit} />
           <span className="crew-dialog-presets">{LIMIT_PRESETS.map(n => <button key={n} type="button" aria-pressed={input.limit === String(n)} onClick={() => setInput(v => ({ ...v, limit: String(n) }))}>{n}{n === 24 ? ' · охорона' : ''}</button>)}</span></label>

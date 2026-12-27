@@ -1,15 +1,16 @@
 /* Crew member profile (P12): one source for labels, validation and skill matching.
    Skills are codes of the company's approved specializations (tenant_specializations). */
 
-export type Engagement = 'osvc' | 'dpp' | 'fuska'
+export type Engagement = 'osvc' | 'dpp' | 'hpp' | 'fuska'
 export type CrewProfile = { skills: string[]; hourly_rate_cents: number | null; speed: number; engagement: Engagement | null; daily_hours_limit: number }
 export type Specialization = { code: string; name_uk: string; name_cs: string }
 
 export const DEFAULT_PROFILE: CrewProfile = { skills: [], hourly_rate_cents: null, speed: 1, engagement: null, daily_hours_limit: 12 }
-export const ENGAGEMENTS: Engagement[] = ['osvc', 'dpp', 'fuska']
+export const ENGAGEMENTS: Engagement[] = ['osvc', 'dpp', 'hpp', 'fuska']
 export const ENGAGEMENT_LABEL: Record<Engagement, [string, string]> = {
   osvc: ['OSVČ (ФОП, фактура)', 'OSVČ (IČO, faktura)'],
   dpp: ['DPP (угода)', 'DPP (dohoda)'],
+  hpp: ['Трудовий договір (HPP)', 'Pracovní smlouva (HPP)'],
   fuska: ['Фушка (разова робота)', 'Fuška (jednorázově)'],
 }
 /* Speed is relative to a normal pace: 1.0 = norm; the planner (P13) divides planned hours by it. */
