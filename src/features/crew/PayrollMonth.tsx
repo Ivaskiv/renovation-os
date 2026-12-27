@@ -120,7 +120,7 @@ export function PayrollMonth({ client, tenantId, language }: Props) {
       {(lines.length > 0 || demo) && <><div className="home-kpis pay-kpis">
         <article><span>{ua ? 'Години' : 'Hodiny'}</span><strong>{sum.hours.toLocaleString('cs-CZ')}</strong></article>
         <article><span>{ua ? 'Брутто' : 'Hrubé'}</span><strong>{kc(sum.gross)}</strong></article>
-        <article><span>{ua ? 'На руки' : 'Na ruku'}</span><strong>{kc(Math.round(sum.net))}</strong><small>{ua ? 'без OSVČ і фушки' : 'bez OSVČ a fušek'}</small></article>
+        <article><span>{ua ? 'На руки' : 'Na ruku'}</span><strong>{sum.unset && sum.unset === lines.filter(l => l.hours > 0).length ? '—' : kc(Math.round(sum.net))}</strong><small>{sum.unset ? (ua ? `оберіть форму роботи: ${sum.unset} ${sum.unset === 1 ? 'людина' : 'людей'}` : `vyberte formu práce: ${sum.unset}`) : (ua ? 'без OSVČ і фушки' : 'bez OSVČ a fušek')}</small></article>
         <article><span>{ua ? 'Коштує фірмі' : 'Náklad firmy'}</span><strong>{kc(Math.round(sum.employerCost))}</strong>{sum.travel > 0 && <small>{ua ? `з них відрядження ${kc(Math.round(sum.travel))}` : `z toho cesty ${kc(Math.round(sum.travel))}`}</small>}</article>
       </div>
       {state.policyStored && <TravelSettings key={JSON.stringify(state.policy)} policy={state.policy} year={Number(month.slice(0, 4))} busy={busy} onSave={savePolicy} />}

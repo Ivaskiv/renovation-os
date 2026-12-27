@@ -107,3 +107,11 @@ test('first run: empty crew offers add and example; the example is never saved a
   assert.match(screen, /Додати першого працівника/); assert.match(screen, /Показати на прикладі/); assert.match(screen, /нічого не зберігається/)
   assert.match(screen, /const actions = state && !demo \?/)
 })
+
+test('no form chosen: "на руки" is not counted as 0 — totals say how many people still need a form', () => {
+  const members = [{ id: 'd', name: 'Dima', engagement: null, hourly_rate_cents: 20000, active: true }]
+  const logs = [{ member_id: 'd', project_id: 'p', work_date: '2026-12-01', hours: 10, rate_cents: null }]
+  const t = m.totals(m.payLines('2026-12-01', members, logs))
+  assert.equal(t.unset, 1)
+  assert.equal(t.gross, 2000)
+})
