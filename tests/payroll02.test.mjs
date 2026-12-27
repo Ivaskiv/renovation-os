@@ -95,3 +95,15 @@ test('travel compensation joins the pay line: employees only, per day, in the to
   assert.equal(m.totals(lines).travel, 384)
   assert.match(m.accountantCsv('2027-01-01', 1, lines), /;384;/)
 })
+
+test('first run: empty crew offers add and example; the example is never saved and shows every form', async () => {
+  const d = await server.ssrLoadModule('/src/domain/payrollDemo.ts')
+  const logs = d.demoMonth('2026-12-01', '2026-12-27')
+  assert.ok(logs.every(l => l.work_date >= '2026-12-01' && l.work_date <= '2026-12-27' && ![0, 6].includes(new Date(l.work_date + 'T12:00:00Z').getUTCDay())))
+  const lines = m.payLines('2026-12-01', d.DEMO_MEMBERS, logs)
+  assert.deepEqual(lines.map(l => l.member.engagement).sort(), ['dpp', 'fuska', 'hpp', 'osvc'])
+  assert.ok(lines.find(l => l.member.engagement === 'dpp').result.gross < 12000)
+  const screen = await readFile('src/features/crew/PayrollMonth.tsx', 'utf8')
+  assert.match(screen, /Додати першого працівника/); assert.match(screen, /Показати на прикладі/); assert.match(screen, /нічого не зберігається/)
+  assert.match(screen, /const actions = state && !demo \?/)
+})
