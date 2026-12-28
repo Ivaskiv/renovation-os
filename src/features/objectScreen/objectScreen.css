@@ -336,6 +336,8 @@
 .profit-group th{background:#fafbf9;text-align:left!important;font-size:12px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted,#5c6b62)}
 .object-screen .profit-norm{width:84px!important;max-width:84px;min-height:32px;padding:0 8px;border:1px solid var(--line,#d6ddd5);border-radius:6px;font:inherit;text-align:right}
 .profit-norm.need{border:2px solid #d97706;background:#fff7e6}
+.profit-norm.typical{border-style:dashed;color:#5c6b62;font-style:italic}
+.profit-typical{margin:0 0 10px;padding:8px 12px;border-radius:8px;background:#f3f7f1;color:#3d4b43;font-size:13px}
 .profit-loss .profit-left b{color:#b42318}.profit-loss{background:#fff5f4}.profit-thin .profit-left b{color:#a15c00}.profit-ok .profit-left b{color:#11753a}
 .profit-loss th[scope=row] small,.profit-thin th[scope=row] small{color:#a15c00}
 .profit-sum{display:grid;gap:8px}

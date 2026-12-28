@@ -59,8 +59,14 @@ export function ProfitCard({ client, tenantId, projectId, S, contractCents, taxM
   const inputs = S.groups.flatMap(g => g.rows.map(r => ({ id: r.id, group: g.name, name: r.name, qty: r.qty, unit: r.unit, price: r.price })))
   const keyOf = (r: (typeof inputs)[number]) => normKey(r.name, r.unit, r.unit === 'паушально' || String(r.qty).trim() === '')
   /* ДЕМО uses its own norms and never writes to the company's norms. */
-  const demo = isDemoName(S.project.name), normOf = (k: string) => demo ? DEMO_NORMS[k] : norms[k]
-  const rows: RowProfit[] = inputs.map(r => { const k = keyOf(r), v = typed[k]; return rowProfit(r, v !== undefined ? num(v) || null : normOf(k), crew.who) })
+  /* Norm: what the owner typed → the company's saved norm → a typical norm for this kind of work (marked «типова»).
+     ДЕМО uses its own norms and never writes to the company's norms. */
+  const demo = isDemoName(S.project.name)
+  const typicalOf = (r: (typeof inputs)[number]) => typicalNorm(r.name, r.unit)
+  const normOf = (k: string, r: (typeof inputs)[number]) => demo ? DEMO_NORMS[k] ?? typicalOf(r) : norms[k] ?? typicalOf(r)
+  const isTypical = (k: string, r: (typeof inputs)[number]) => typed[k] === undefined && (demo ? DEMO_NORMS[k] === undefined : norms[k] === undefined) && typicalOf(r) !== null
+  const rows: RowProfit[] = inputs.map(r => { const k = keyOf(r), v = typed[k]; return rowProfit(r, v !== undefined ? num(v) || null : normOf(k, r), crew.who) })
+  const typicalCount = inputs.filter(r => isTypical(keyOf(r), r)).length
   const F = costForecast(S)
   const laborInCosts = S.costs.labor.rows.reduce((s, r) => s + (r.payer === 'we' && num(r.amount) > 0 ? num(r.amount) : 0), 0)
   const other = Math.max(0, F.known / 100 - laborInCosts)
@@ -93,22 +99,23 @@ export function ProfitCard({ client, tenantId, projectId, S, contractCents, taxM
       <div className="profit-scroll"><table className="profit-table">
         <thead><tr><th scope="col">{t('Робота')}</th><th scope="col">{t('Обсяг')}</th><th scope="col">{t('Клієнт платить')}</th><th scope="col">{t('Норма за день')}</th><th scope="col">{t('Годин')}</th><th scope="col">{t('Працівнику')}</th><th scope="col">{t('Коштує вам')}</th><th scope="col">{t('Лишається')}</th></tr></thead>
         {groups.map(g => <tbody key={g}>{g && <tr className="profit-group"><th colSpan={8} scope="rowgroup">{g}</th></tr>}
-          {shown.filter(r => r.group === g).map(r => { const src = inputs.find(i => i.id === r.id)!, k = keyOf(src), hint = typicalNorm(r.name, r.unit)
+          {shown.filter(r => r.group === g).map(r => { const src = inputs.find(i => i.id === r.id)!, k = keyOf(src), typical = isTypical(k, src)
             return <tr key={r.id} className={'profit-' + r.status}>
               <th scope="row" data-label={t('Робота')}>{r.name || '—'}{(r.status === 'loss' || r.status === 'thin') && r.minNorm !== null && r.maxRate !== null &&
                 <small>{t('Щоб не в мінус')}: {t('норма від')} {num1(r.minNorm)} {r.unit}/{t('день')} {t('або ставка до')} {Math.floor(r.maxRate)} Kč/{t('год')}</small>}</th>
               <td data-label={t('Обсяг')}>{r.lump ? t('паушально') : `${num1(r.qty)} ${r.unit}`}</td>
               <td data-label={t('Клієнт платить')}>{kc(r.revenue)}{!r.lump && <small>{kc(r.revenue / r.qty)}/{r.unit}</small>}</td>
-              <td data-label={t('Норма за день')}><input className={'profit-norm' + (r.status === 'no_norm' ? ' need' : '')} inputMode="decimal" aria-label={t('Норма за день') + ': ' + r.name}
-                value={typed[k] ?? (r.norm ?? '').toString().replace('.', ',')} placeholder={hint ? t('напр.') + ' ' + hint : t('вкажіть')}
+              <td data-label={t('Норма за день')}><input className={'profit-norm' + (r.status === 'no_norm' ? ' need' : typical ? ' typical' : '')} inputMode="decimal" aria-label={t('Норма за день') + ': ' + r.name}
+                value={typed[k] ?? (r.norm ?? '').toString().replace('.', ',')} placeholder={t('вкажіть')} title={typical ? t('Типова норма. Впишіть свою — вона збережеться для всіх об’єктів.') : undefined}
                 onChange={e => setTyped(m => ({ ...m, [k]: e.target.value }))} onBlur={() => void saveNorm(k)} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
-                <small>{r.lump ? t('днів на всю роботу') : r.unit + '/' + t('день')}</small></td>
+                <small>{r.lump ? t('днів на всю роботу') : r.unit + '/' + t('день')}{typical ? ' · ' + t('типова') : ''}</small></td>
               <td data-label={t('Годин')}>{num1(r.hours)}</td>
               <td data-label={t('Працівнику')}>{kc(r.pay)}</td>
               <td data-label={t('Коштує вам')}>{kc(r.cost)}</td>
               <td data-label={t('Лишається')} className="profit-left"><b>{kc(r.left)}</b>{r.leftPct !== null && <small>{Math.round(r.leftPct)} %{r.leftPerUnit !== null ? ` · ${kc(r.leftPerUnit)}/${r.unit}` : ''}</small>}
                 {r.status === 'no_norm' && <small>{t('вкажіть норму')}</small>}{r.status === 'no_rate' && <small>{t('немає ставки')}</small>}</td></tr> })}</tbody>)}
       </table></div>}
+    {typicalCount > 0 && <p className="profit-typical">{t('Норми з пунктиром — типові для такої роботи, щоб рахунок був одразу. Якщо ваша бригада робить інакше — впишіть своє число: воно збережеться для всіх об’єктів.')} ({typicalCount})</p>}
     <div className="profit-sum">
       <dl>
         <div><dt>{t('Клієнт платить (ціна договору)')}</dt><dd>{kc(sum.price)}</dd></div>

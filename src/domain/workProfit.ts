@@ -86,14 +86,25 @@ export function profitSummary(rows: readonly RowProfit[], price: number, otherCo
 }
 
 /* Typical day norms, shown only as a hint in the empty field (never counted until the owner types a number). */
+/* Typical day norms of an ordinary worker (speed 1, 8 h), UA and CZ names. Used until the owner types the company's own
+   norm. Kinds: m = m² or running metre, m3 = m³, ks = pieces, '' = lump-sum work (days for the whole work). First match wins. */
 const TYPICAL: [RegExp, string, number][] = [
+  [/zámkov|zamkov|бруківк|брусчат|бруковк|dlažb.*zámk|pokládk.*dlažb/i, 'm', 15], [/obrub|бордюр|поребрик/i, 'm', 20],
+  [/podsyp|štěrk|sterk|щебін|щебен|підсип|піщан/i, 'm', 40], [/geotext|геотекст/i, 'm', 200],
+  [/výkop|vykop|викоп|копанн|земн/i, 'm3', 3], [/betonáž|betonaz|бетонув|заливк.*бетон|бетон/i, 'm3', 2.5], [/beton|бетон/i, 'm', 12],
+  [/zatepl|утепл|termoizol|теплоізол/i, 'm', 6], [/lešen|риштуван|леса/i, 'm', 60], [/hydroizol|гідроізол|izolac/i, 'm', 20],
+  [/zdění|zdeni|мурув|кладк/i, 'm', 6], [/omítk|omitk/i, 'm', 20],
   [/sádrokarton|sadrokarton|гіпсокартон|гипсокартон|sdk/i, 'm', 16], [/obklad|плитк.*стін|облицюв/i, 'm', 8], [/dlažb|підлог.*плит|плитк.*підлог/i, 'm', 10],
-  [/malov|фарбув|малюв|покраск/i, 'm', 80], [/štuk|stěrk|шпакл|штукатур/i, 'm', 25], [/penetr|ґрунтув|грунтув/i, 'm', 150],
-  [/demont|bour|демонт|знос/i, 'm', 20], [/vinyl|lamin|ламін|вініл/i, 'm', 30], [/silikon|силікон/i, 'm', 60], [/zásuvk|vypínač|розетк|вимикач/i, 'ks', 12],
+  [/tapet|шпалер/i, 'm', 25], [/malov|фарбув|малюв|покраск|nátěr|natěr/i, 'm', 80], [/štuk|stěrk|шпакл|штукатур/i, 'm', 25], [/penetr|ґрунтув|грунтув/i, 'm', 150],
+  [/demont|bour|демонт|знос/i, 'm', 20], [/vinyl|lamin|ламін|вініл|parket|паркет/i, 'm', 30], [/lišt|plint|плінтус/i, 'm', 40],
+  [/silikon|силікон|spárov|затирк/i, 'm', 60], [/kabel|кабел|провод/i, 'm', 60], [/potrub|trubk|труб/i, 'm', 25],
+  [/zásuv|zasuv|vypína|vypina|розетк|вимикач/i, 'ks', 12], [/svítid|světl|світильн|люстр/i, 'ks', 8],
+  [/dveř|двер/i, 'ks', 2], [/okn|вікн/i, 'ks', 2], [/wc|záchod|унітаз|umyvadl|умивальн|sprch|душ|ван[нa]|baterie|змішувач/i, 'ks', 3],
+  [/úklid|uklid|прибиранн|прибрат/i, '', 1], [/odvoz|suť|sut|вивіз|сміт/i, '', 0.5],
 ]
 export function typicalNorm(name: string, unit: string): number | null {
   const u = unit.toLowerCase()
-  const kind = /м²|m2|м2|m²|м\.п|bm|m\.b/.test(u) ? 'm' : /шт|ks/.test(u) ? 'ks' : ''
+  const kind = /м³|m3|м3|m³/.test(u) ? 'm3' : /м²|m2|м2|m²|м\.п|bm|m\.b|п\.м|пог|^\s*(m|м|mb)\.?\s*$/.test(u) ? 'm' : /шт|ks|ks\.|kus/.test(u) ? 'ks' : ''
   const hit = TYPICAL.find(([re, k]) => re.test(name) && k === kind)
   return hit ? hit[2] : null
 }
