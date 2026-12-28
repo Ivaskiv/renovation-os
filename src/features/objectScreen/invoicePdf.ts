@@ -31,8 +31,9 @@ h1{font-size:20pt;margin:0 0 2mm}.top{display:flex;justify-content:space-between
 .no{font-size:13pt;font-weight:bold}.cols{display:grid;grid-template-columns:1fr 1fr;gap:8mm;margin:6mm 0}.box h3{font-size:9pt;text-transform:uppercase;letter-spacing:.06em;color:#555;margin:0 0 1.5mm}
 table{width:100%;border-collapse:collapse;margin-top:4mm}th,td{text-align:left;padding:2.5mm 2mm;border-bottom:1px solid #ccc;vertical-align:top}th{font-size:9pt;color:#555;text-transform:uppercase}
 .r{text-align:right;white-space:nowrap}.total td{font-size:13pt;font-weight:bold;border-bottom:2px solid #111}.pay{display:grid;grid-template-columns:auto 1fr;gap:1.5mm 6mm;margin-top:6mm}
-.pay b{white-space:nowrap}.note{margin-top:8mm;font-size:9.5pt;color:#333}.muted{color:#555}
+.pay b{white-space:nowrap}.note{margin-top:8mm;font-size:9.5pt;color:#333}.demo{position:fixed;top:40%;left:0;right:0;text-align:center;transform:rotate(-24deg);font-size:64pt;font-weight:bold;color:rgba(180,35,24,.14);pointer-events:none}.muted{color:#555}
 </style></head><body>
+${(invoice.snapshot as { demo?: boolean }).demo ? '<div class="demo">DEMO · VZOR</div><div class="muted">Ukázkový doklad z DEMO firmy. Není daňovým dokladem.</div>' : ''}
 <div class="top"><div><h1>${esc(heading)}</h1>${kind === 'advance_request' ? '<div class="muted">Není daňovým dokladem.</div>' : ''}</div><div class="r"><div class="no">č. ${esc(invoice.number)}</div><div>Variabilní symbol: <b>${esc(invoice.variable_symbol)}</b></div></div></div>
 <div class="cols"><div class="box"><h3>Dodavatel</h3><b>${esc(s.legal_name)}</b><br>${supplierAddr.map(esc).join('<br>')}<br>IČO: ${esc(s.ico)}${s.dic ? '<br>DIČ: ' + esc(s.dic) : ''}${s.registry ? '<br><span class="muted">' + esc(s.registry) + '</span>' : ''}${s.phone || s.email ? '<br>' + esc([s.phone, s.email].filter(Boolean).join(' · ')) : ''}</div>
 <div class="box"><h3>Odběratel</h3><b>${esc(c.name || '—')}</b>${c.address ? '<br>' + esc(c.address) : ''}${c.contact ? '<br>' + esc(c.contact) : ''}</div></div>
