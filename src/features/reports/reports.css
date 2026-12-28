@@ -1,0 +1,15 @@
+/* Sidebar «Звітність»: totals on top, one full-width list of objects with their numbers (no side columns). */
+.rep-period{min-height:44px;padding:0 12px;border:1px solid var(--border);border-radius:9px;background:var(--surface);font:inherit;font-weight:700;color:var(--pine)}
+.rep-lead{margin:0;color:var(--text-muted);font-size:13px;line-height:1.5}
+.rep-row{display:grid;grid-template-columns:minmax(180px,1fr) minmax(0,3fr);gap:16px;align-items:center;padding:12px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+.rep-row.loss{border-color:#f1b3ab;background:#fff5f4}
+.rep-nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px 14px;margin:0}
+.rep-nums div{display:grid;gap:2px;min-width:0}
+.rep-nums dt{font-size:12px;color:var(--text-muted)}
+.rep-nums dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rep-nums dd small{display:block;font-weight:500;font-size:12px;color:var(--text-muted)}
+.rep-profit dd{color:var(--sidebar);font-size:16px}
+.rep-row.loss .rep-profit dd{color:#b42318}
+.rep-row.unbilled{border-color:#f0d39a;background:#fffaf0}
+.bill-msg.rep-warn{color:#8a5a00}
+@media (max-width:760px){.rep-page .home-head{flex-direction:column;align-items:stretch}.rep-row{grid-template-columns:minmax(0,1fr)}.rep-nums{grid-template-columns:repeat(2,minmax(0,1fr))}.rep-page .home-head-actions{width:100%}.rep-page .home-head-actions>*{flex:1}}
