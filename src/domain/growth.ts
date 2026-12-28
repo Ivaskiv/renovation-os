@@ -3,7 +3,7 @@
    for a review, and ready texts for new orders. Pure rules on the company's own data; no AI, nothing leaves the app.
    ДЕМО is never part of the advice. */
 import { isDemoName } from './demoWorkspace'
-import { normKey, rowProfit, THIN_PCT, type ProfitRowInput } from './workProfit'
+import { normKey, rowProfit, THIN_PCT, typicalNorm, type ProfitRowInput } from './workProfit'
 
 export type GrowthObject = { id: string; name: string; customer: string; contact: string; workStatus: string; estimateStatus: string; sentAt: string | null; rows: ProfitRowInput[]; accepted: boolean }
 export type Crew = { rateKc: number | null; costPerHour: number | null; speed: number }
@@ -22,7 +22,7 @@ export function workKinds(objects: GrowthObject[], norms: Record<string, number>
     if (isDemoName(o.name) || o.estimateStatus !== 'approved') continue
     for (const r of o.rows) {
       const lump = lumpOf(r), key = normKey(r.name, r.unit, lump)
-      const p = rowProfit(r, norms[key], crew)
+      const p = rowProfit(r, norms[key] ?? typicalNorm(r.name, r.unit), crew)
       if (p.status === 'skip') continue
       const k = map.get(key) ?? { key, name: r.name.trim(), unit: r.unit, lump, objects: 0, qty: 0, revenue: 0, left: null, leftPct: null, avgPrice: null, fairPrice: null, noNorm: false, ids: new Set<string>(), cost: 0, priced: 0 }
       k.ids.add(o.id); k.objects = k.ids.size
