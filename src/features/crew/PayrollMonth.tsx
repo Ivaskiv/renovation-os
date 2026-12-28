@@ -12,6 +12,7 @@ import { TravelSettings } from './TravelSettings'
 import { QuickMember } from './QuickMember'
 import { TimesheetImport } from './TimesheetImport'
 import { DEMO_MEMBERS, DEMO_PROJECTS, demoMonth } from '../../domain/payrollDemo'
+import { isDemoName } from '../../domain/demoWorkspace'
 
 type Client = ReturnType<typeof createClient>
 type Done = PromiseLike<{ error: { message: string } | null }>
@@ -29,6 +30,7 @@ export function PayrollMonth({ client, tenantId, language }: Props) {
   const [month, setMonth] = useState(() => monthStart(today))
   const [state, setState] = useState<State | null>(null)
   const [load, setLoad] = useState<'loading' | 'ready' | 'missing' | 'error'>('loading')
+  const [demoHidden, setDemoHidden] = useState(0)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [open, setOpen] = useState<string | null>(null)
@@ -55,8 +57,13 @@ export function PayrollMonth({ client, tenantId, language }: Props) {
       if (!current) return
       if (m.error || w.error || pm.error) { setLoad(w.error?.code === '42P01' || m.error?.code === '42703' || pm.error?.code === '42P01' ? 'missing' : 'error'); return }
       const row = pm.data as { status: MonthStatus; version: number } | null
-      setState({ members: (m.data ?? []) as PayMember[], projects: new Map(((p.data ?? []) as { id: string; name: string }[]).map(x => [x.id, x.name])),
-        logs: (w.data ?? []) as Worklog[], plan: (a.data ?? []) as State['plan'], status: row?.status ?? 'draft', version: row?.version ?? 1,
+      /* ДЕМО never enters payroll: demo workers, demo objects and their hours are left out (and said so below). */
+      const allMembers = (m.data ?? []) as PayMember[], allProjects = (p.data ?? []) as { id: string; name: string }[]
+      const demoMembers = new Set(allMembers.filter(x => isDemoName(x.name)).map(x => x.id)), demoProjects = new Set(allProjects.filter(x => isDemoName(x.name)).map(x => x.id))
+      const realWork = <T extends { member_id: string; project_id: string | null }>(x: T) => !demoMembers.has(x.member_id) && !(x.project_id && demoProjects.has(x.project_id))
+      setDemoHidden(demoMembers.size)
+      setState({ members: allMembers.filter(x => !demoMembers.has(x.id)), projects: new Map(allProjects.filter(x => !demoProjects.has(x.id)).map(x => [x.id, x.name])),
+        logs: ((w.data ?? []) as Worklog[]).filter(realWork), plan: ((a.data ?? []) as State['plan']).filter(realWork), status: row?.status ?? 'draft', version: row?.version ?? 1,
         months: monthsWithData(((wd.data ?? []) as { work_date: string }[]).map(x => x.work_date), ((pd.data ?? []) as { month: string }[]).map(x => x.month)),
         payouts: po.error ? [] : (po.data ?? []) as Payout[], policy: ts.error ? DEFAULT_TRAVEL_POLICY : parseTravelPolicy((ts.data as { travel?: unknown } | null)?.travel), policyStored: !ts.error })
       setLoad('ready')
@@ -111,6 +118,7 @@ export function PayrollMonth({ client, tenantId, language }: Props) {
     </div>
     {state && state.months.length > 0 && !demo && <nav className="pay-months" aria-label={ua ? 'Місяці з годинами' : 'Měsíce s hodinami'}>{state.months.slice(0, 12).map(m => <button key={m} type="button" className={m === month ? 'on' : ''} aria-current={m === month ? 'true' : undefined} onClick={() => setMonth(m)}>{(ua ? MONTHS_UA : MONTHS_CZ)[Number(m.slice(5, 7)) - 1]}{m.slice(0, 4) !== today.slice(0, 4) ? ' ' + m.slice(0, 4) : ''}</button>)}</nav>}
     <p className="pay-note">{ua ? 'Попередній розрахунок за ставками року. Звітів не подає — підсумки звіряє бухгалтер.' : 'Předběžný výpočet podle sazeb roku. Nic nepodává — výsledky ověří účetní.'}</p>
+    {demoHidden > 0 && <p className="pay-note">{ua ? `ДЕМО-працівники (${demoHidden}) і ДЕМО-об’єкт у зарплати не входять.` : `DEMO pracovníci (${demoHidden}) a DEMO stavba se do mezd nepočítají.`}</p>}
     {load === 'loading' && <p role="status">{ua ? 'Завантаження…' : 'Načítání…'}</p>}
     {load === 'missing' && <p className="crew-notice" role="status">{ua ? 'Облік годин ще не увімкнено в базі. Після оновлення бази тут з’являться зарплати.' : 'Evidence hodin zatím není v databázi zapnutá.'}</p>}
     {load === 'error' && <p role="alert">{ua ? 'Не вдалося завантажити зарплати.' : 'Mzdy se nepodařilo načíst.'}</p>}
