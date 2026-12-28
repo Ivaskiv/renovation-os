@@ -10,14 +10,14 @@ drop policy if exists project_files_owner_write on storage.objects;
 drop policy if exists project_files_owner_delete on storage.objects;
 create policy project_files_owner_read on storage.objects for select to authenticated using (
   bucket_id = 'project-files' and exists (select 1 from public.tenant_members m where m.user_id = (select auth.uid()) and m.role = 'OWNER'
-    and m.tenant_id::text = (storage.foldername(name))[1]));
+    and m.tenant_id::text = (storage.foldername(objects.name))[1]));
 create policy project_files_owner_write on storage.objects for insert to authenticated with check (
   bucket_id = 'project-files' and exists (select 1 from public.tenant_members m where m.user_id = (select auth.uid()) and m.role = 'OWNER'
-    and m.tenant_id::text = (storage.foldername(name))[1])
-  and exists (select 1 from public.projects p where p.id::text = (storage.foldername(name))[2] and p.tenant_id::text = (storage.foldername(name))[1]));
+    and m.tenant_id::text = (storage.foldername(objects.name))[1])
+  and exists (select 1 from public.projects p where p.id::text = (storage.foldername(objects.name))[2] and p.tenant_id::text = (storage.foldername(objects.name))[1]));
 create policy project_files_owner_delete on storage.objects for delete to authenticated using (
   bucket_id = 'project-files' and exists (select 1 from public.tenant_members m where m.user_id = (select auth.uid()) and m.role = 'OWNER'
-    and m.tenant_id::text = (storage.foldername(name))[1]));
+    and m.tenant_id::text = (storage.foldername(objects.name))[1]));
 
 create table if not exists public.project_files (
   id uuid primary key default gen_random_uuid(),

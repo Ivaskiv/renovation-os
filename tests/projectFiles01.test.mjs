@@ -31,7 +31,7 @@ test('migration: private bucket, owner-only storage and table rules, path bound 
   const sql = readFileSync('supabase/migrations/20261228220000_project_files.sql', 'utf8')
   assert.match(sql, /'project-files', 'project-files', false/)
   assert.equal((sql.match(/m\.role = 'OWNER'/g) || []).length, 5)
-  assert.match(sql, /\(storage\.foldername\(name\)\)\[2\]/)
+  assert.match(sql, /\(storage\.foldername\(objects\.name\)\)\[2\]/)
   assert.match(sql, /check \(path like tenant_id::text \|\| '\/' \|\| project_id::text \|\| '\/%'\)/)
   assert.doesNotMatch(sql, /to anon|public = true/)
 })
