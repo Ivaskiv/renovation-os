@@ -85,7 +85,7 @@ export function HandoverWorkspace({ client, tenantId, language, onOpenProject }:
       {error && <p className="bill-msg err">{error}</p>}
       {list.length === 0 ? <p className="bill-empty">{L('Протоколу ще немає. «Протокол здачі» — коли здаєте весь об’єкт: усі роботи з кошторису вже будуть у ньому. «Частковий» — коли здаєте етап.', 'Zatím žádný protokol. «Předávací protokol» — při předání celého díla, práce z rozpočtu budou předvyplněny. «Dílčí» — při předání etapy.')}</p>
         : list.length > 1 && <div className="home-filter" role="group" aria-label={L('Протоколи', 'Protokoly')}>{list.map(h => <button key={h.id} type="button" aria-pressed={current?.id === h.id} onClick={() => setHandoverId(h.id)}>№ {h.number} {h.kind === 'partial' ? L('частковий', 'dílčí') : ''}{h.status === 'signed' ? ' ✓' : ''}</button>)}</div>}
-      {current && <HandoverEditor key={current.id} client={client} language={language} today={today} project={project} handover={current} data={data!} onSaved={saved} />}
+      {current && <HandoverEditor key={current.id} client={client} tenantId={tenantId} language={language} today={today} project={project} handover={current} data={data!} onSaved={saved} />}
     </section>}
   </div>
 }
