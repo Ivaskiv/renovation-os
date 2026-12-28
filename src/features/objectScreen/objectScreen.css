@@ -321,3 +321,33 @@
 .object-screen .inv-company .company-profile-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:10px}
 .object-screen .inv-company label{display:grid;gap:4px;font-size:13px}
 .object-screen .inv-company .company-need input{border-color:#d9a441;box-shadow:0 0 0 2px rgba(217,164,65,.25)}
+/* PROFIT-01 «Скільки лишається» */
+.object-screen .profit{display:grid;gap:12px;container-type:inline-size}
+.profit-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}.profit-head h2{margin:0}
+.profit-lead{margin:4px 0 0;max-width:70ch;color:var(--muted,#5c6b62);font-size:13px;line-height:1.5}
+.profit-who{display:grid;gap:4px;font-size:12px;color:var(--muted,#5c6b62)}.profit-who select{min-height:38px;padding:0 10px;border:1px solid var(--line,#d6ddd5);border-radius:8px;font:inherit;font-size:14px;background:#fff;color:inherit}
+.profit-scroll{overflow-x:auto;border:1px solid var(--line,#dfe5de);border-radius:10px}
+.profit-table{width:100%;border-collapse:collapse;font-size:13px;min-width:860px}
+.profit-table th,.profit-table td{padding:8px 10px;border-bottom:1px solid var(--line,#eef1ed);text-align:right;vertical-align:top}
+.profit-table th:first-child,.profit-table td:first-child{text-align:left}
+.profit-table thead th{font-size:12px;color:var(--muted,#5c6b62);font-weight:700;background:#f6f8f5;white-space:nowrap}
+.profit-table th[scope=row]{font-weight:600;max-width:280px}
+.profit-table small{display:block;color:var(--muted,#5c6b62);font-size:11px;font-weight:400}
+.profit-group th{background:#fafbf9;text-align:left!important;font-size:12px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted,#5c6b62)}
+.object-screen .profit-norm{width:84px!important;max-width:84px;min-height:32px;padding:0 8px;border:1px solid var(--line,#d6ddd5);border-radius:6px;font:inherit;text-align:right}
+.profit-norm.need{border:2px solid #d97706;background:#fff7e6}
+.profit-loss .profit-left b{color:#b42318}.profit-loss{background:#fff5f4}.profit-thin .profit-left b{color:#a15c00}.profit-ok .profit-left b{color:#11753a}
+.profit-loss th[scope=row] small,.profit-thin th[scope=row] small{color:#a15c00}
+.profit-sum{display:grid;gap:8px}
+.profit-sum dl{margin:0;display:grid;border:1px solid var(--line,#dfe5de);border-radius:10px;background:#fff;overflow:hidden}
+.profit-sum dl div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:9px 14px;border-bottom:1px solid var(--line,#eef1ed)}
+.profit-sum dt{font-size:13px;color:var(--muted,#5c6b62)}.profit-sum dd{margin:0;font-size:15px;font-weight:800;text-align:right;white-space:nowrap}.profit-sum dd small{display:block;font-size:11px;font-weight:600;color:var(--muted,#5c6b62)}
+.profit-sum .profit-total{background:#17392b;border-bottom:0}.profit-sum .profit-total dt,.profit-sum .profit-total dd,.profit-sum .profit-total small{color:#fff}.profit-sum .profit-total dd{font-size:19px}
+.profit-warn{margin:0;padding:8px 10px;border-radius:8px;background:#fff7e6;border:1px solid #f3d29a;font-size:13px}
+.profit-note,.profit-empty{margin:0;font-size:13px;color:var(--muted,#5c6b62)}.profit-msg{margin:0;font-size:13px;font-weight:700;color:#11753a}
+@container (max-width:700px){
+  .profit-table{min-width:0}.profit-table thead{display:none}
+  .profit-table tr{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;padding:10px;border-bottom:1px solid var(--line,#eef1ed)}
+  .profit-table th,.profit-table td{border:0;padding:0;text-align:left!important}.profit-table th[scope=row],.profit-group th{grid-column:1/-1}
+  .profit-table td::before{content:attr(data-label);display:block;font-size:11px;color:var(--muted,#5c6b62)}
+}
