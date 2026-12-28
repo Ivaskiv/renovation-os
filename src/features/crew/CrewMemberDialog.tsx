@@ -8,9 +8,9 @@ import { ENGAGEMENTS, ENGAGEMENT_LABEL, LIMIT_PRESETS, SPEEDS, filterSpecializat
 
 export type EditableMember = { id: string; name: string; phone: string | null; trade: string | null; contact_channel?: 'telegram' | 'whatsapp' | null; telegram_linked_at?: string | null; tax_declaration?: boolean; work_facts?: unknown; equipment?: unknown } & Partial<CrewProfile>
 type Props = { member: EditableMember; catalog: Specialization[]; catalogState: 'loading' | 'ready' | 'error'; busy: boolean
-  onSave: (patch: { name: string; phone: string | null; contact_channel: 'telegram' | 'whatsapp' | null; tax_declaration?: boolean; work_facts?: WorkerFacts; equipment?: Equipment } & CrewProfile) => Promise<boolean>; onClose: () => void }
+  onSave: (patch: { name: string; phone: string | null; contact_channel: 'telegram' | 'whatsapp' | null; tax_declaration?: boolean; work_facts?: WorkerFacts; equipment?: Equipment } & CrewProfile) => Promise<boolean>; onClose: () => void; extra?: React.ReactNode }
 
-export function CrewMemberDialog({ member, catalog, catalogState, busy, onSave, onClose }: Props) {
+export function CrewMemberDialog({ member, catalog, catalogState, busy, onSave, onClose, extra }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [name, setName] = useState(member.name)
   const [phone, setPhone] = useState(member.phone ?? '')
@@ -67,6 +67,7 @@ export function CrewMemberDialog({ member, catalog, catalogState, busy, onSave, 
           {member.trade && input.skills.length === 0 && <small>Раніше вказано текстом: «{member.trade}». Оберіть відповідні навички зі списку.</small>}
         </>}
       </fieldset>
+      {extra}
       {failed && <p className="crew-dialog-err" role="alert">Не вдалося зберегти. Перевірте з'єднання й спробуйте ще раз.</p>}
       <div className="crew-dialog-actions"><button type="button" className="home-btn" disabled={busy} onClick={onClose}>Скасувати</button><button type="submit" className="home-btn primary" disabled={busy}>{busy ? 'Зберігаємо…' : 'Зберегти'}</button></div>
     </form>

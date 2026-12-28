@@ -432,6 +432,10 @@ verify_jwt = false
 # Checkout and portal check the user token themselves; the Stripe webhook is verified by its signature.
 verify_jwt = false
 
+[functions.portal]
+# Public portal for customers and workers: the link token + last 4 phone digits are checked in SQL.
+verify_jwt = false
+
 [functions.import-google-sheet]
 verify_jwt = true
 
