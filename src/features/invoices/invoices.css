@@ -1,0 +1,24 @@
+/* Sidebar «Фактури»: totals on top, one full-width list (no side columns, no empty blocks). */
+.inv-page .inv-kpis{margin-bottom:16px}
+.inv-panel{display:grid;gap:12px}
+.inv-controls{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.inv-search{display:flex;gap:8px;flex-wrap:wrap}
+.inv-search select,.inv-search input,.inv-acts input{min-height:40px;padding:0 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);font:inherit;color:var(--text)}
+.inv-search input{min-width:200px}
+.inv-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.inv-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(170px,.8fr) 330px;gap:12px;align-items:center;padding:12px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+.inv-row.overdue{border-color:#f1b3ab;background:#fff5f4}
+.inv-row.cancelled{opacity:.65}
+.inv-what{display:grid;gap:3px;min-width:0}
+.inv-what strong{font-variant-numeric:tabular-nums;display:flex;gap:8px;align-items:center}
+.inv-what small{color:var(--text-muted);font-size:12px}
+.inv-project{justify-self:start;padding:0;border:0;background:none;text-align:left;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.inv-demo{font-style:normal;font-size:11px;font-weight:700;padding:2px 6px;border-radius:6px;background:#eef1f4;color:#5b6b60}
+.inv-sum{display:grid;gap:4px;justify-items:start}.inv-sum b{font-size:16px;font-variant-numeric:tabular-nums}
+.inv-badge{font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px;background:#fff4df;color:#8a5a00}
+.inv-badge.paid{background:#e7f4ea;color:#1f6b35}.inv-badge.overdue{background:#fde4e1;color:#b42318}.inv-badge.cancelled{background:#eef1f4;color:#5b6b60}
+.inv-acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.inv-acts .home-btn{min-height:40px}
+.inv-controls .home-filter{flex-wrap:wrap;max-width:100%}
+@media (max-width:900px){.inv-page .inv-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:760px){.inv-page .inv-kpis strong{font-size:20px}.inv-controls .home-filter{display:flex;width:100%}.inv-controls .home-filter button{flex:1 1 auto}.inv-row{grid-template-columns:minmax(0,1fr)}.inv-acts{justify-content:flex-start}.inv-search,.inv-search input{width:100%}.inv-search select{flex:1}}

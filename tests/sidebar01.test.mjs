@@ -12,9 +12,9 @@ test('actual sidebar renders the reference order and every section, unfinished o
       const html = renderToStaticMarkup(createElement(Dashboard, { identity: { tenantId: 't', companyName: 'Company' }, onSignOut() {} }))
       const nav = html.match(/<nav class="navigation"[\s\S]*?<\/nav>/)[0]
       const buttons = [...nav.matchAll(/<button\b[\s\S]*?<\/button>/g)].map(match => match[0])
-      /* All nine sections are listed; those without a working screen yet (3, 6, 7, 8) are disabled and marked «скоро». */
+      /* All nine sections are listed; those without a working screen yet (3, 7, 8) are disabled and marked «скоро». */
       assert.equal(buttons.length, labels.length)
-      buttons.forEach((button, i) => { const soon = [3, 6, 7, 8].includes(i); assert.ok(button.includes(labels[i]), labels[i]); assert.equal(/ disabled=""/.test(button), soon); assert.equal(button.includes('nav-soon'), soon); assert.equal(/aria-current="page"/.test(button), i === 0) })
+      buttons.forEach((button, i) => { const soon = [3, 7, 8].includes(i); assert.ok(button.includes(labels[i]), labels[i]); assert.equal(/ disabled=""/.test(button), soon); assert.equal(button.includes('nav-soon'), soon); assert.equal(/aria-current="page"/.test(button), i === 0) })
     } finally { await server.close() }
   }
 })

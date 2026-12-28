@@ -1,6 +1,6 @@
 import type { WorkspaceView } from '../features/estimates'
-export type Section = 'overview' | 'projects' | 'shifts' | 'finance' | 'dna'
-export const sections: Section[] = ['overview', 'projects', 'shifts', 'finance', 'dna']
+export type Section = 'overview' | 'projects' | 'shifts' | 'finance' | 'dna' | 'invoices'
+export const sections: Section[] = ['overview', 'projects', 'shifts', 'finance', 'dna', 'invoices']
 export type NavigationState = { section: Section; projectId: string | null; workspace: WorkspaceView; invalid: boolean }
 const workspaceViews: WorkspaceView[] = ['estimate', 'invoice', 'overview', 'schedule', 'risks']
 export function parseNavigation(hash: string): NavigationState {
