@@ -1,0 +1,66 @@
+/* Portal (customer / worker page opened from a link) — pure helpers shared by the page and the owner's link card. */
+export type PortalWork = { description?: unknown; quantity?: unknown; unit?: unknown; rate?: unknown; category?: unknown }
+export type PortalInvoice = { number: string; title: string; amount_cents: number; issued_on: string; due_on: string; paid_on: string | null; status: string; variable_symbol: string; period_month?: string | null }
+export type CustomerView = {
+  status: 'ok'; kind: 'customer'; company: string
+  project: { name: string; address: string | null; estimate_status: string; estimate_version: number; sent_at: string | null; approved_at: string | null; work_status: string; started_at: string | null; finished_at: string | null; price_cents: number | null }
+  tax_mode: string | null; works: PortalWork[]; invoices: PortalInvoice[]
+  pay_to: { legal_name: string | null; ico: string | null; bank_account: string | null; iban: string | null } | null
+}
+export type WorkerView = { status: 'ok'; kind: 'worker'; company: string; name: string; days: { date: string; project: string; address: string | null; note: string | null }[] }
+export type PortalView = CustomerView | WorkerView | { status: 'expired' }
+
+export const PORTAL_HASH = '#portal='
+export function tokenFromHash(hash: string): string | null {
+  if (!hash.startsWith(PORTAL_HASH)) return null
+  const token = hash.slice(PORTAL_HASH.length).trim().toLowerCase()
+  return /^[0-9a-f]{48}$/.test(token) ? token : null
+}
+export const portalUrl = (origin: string, pathname: string, token: string) => origin + pathname + PORTAL_HASH + token
+export const sessionKey = (token: string) => 'ros-portal:' + token
+
+/* Amount like the owner's sheet: empty quantity = the price is for the whole work. */
+const n = (v: unknown) => { const x = Number(String(v ?? '').replace(/\s/g, '').replace(',', '.')); return Number.isFinite(x) ? x : 0 }
+export function workTotal(w: PortalWork): number {
+  const q = String(w.quantity ?? '').trim()
+  return q === '' ? n(w.rate) : n(w.rate) * n(q)
+}
+export function groupWorks(works: readonly PortalWork[]): { category: string; rows: PortalWork[]; total: number }[] {
+  const out: { category: string; rows: PortalWork[]; total: number }[] = []
+  for (const w of works) {
+    if (!String(w.description ?? '').trim() && !workTotal(w)) continue
+    const category = String(w.category ?? '').trim()
+    const g = out.find(x => x.category === category) ?? (out.push({ category, rows: [], total: 0 }), out[out.length - 1])
+    g.rows.push(w); g.total += workTotal(w)
+  }
+  return out
+}
+
+export type InvoiceState = 'paid' | 'overdue' | 'open'
+export const invoiceState = (i: PortalInvoice, today: string): InvoiceState => i.status === 'paid' ? 'paid' : i.due_on < today ? 'overdue' : 'open'
+
+/* Where the job is, for the customer: 1 estimate sent → 2 approved → 3 works running → 4 done. */
+export function customerStep(p: CustomerView['project']): 0 | 1 | 2 | 3 | 4 {
+  if (p.work_status === 'finished') return 4
+  if (p.work_status === 'in_progress') return 3
+  if (p.estimate_status === 'approved') return 2
+  if (p.estimate_status === 'sent') return 1
+  return 0
+}
+
+/* Digits of a phone for wa.me / sms: links (Czech numbers without a prefix get +420). */
+export function phoneDigits(phone: string | null | undefined): string | null {
+  const first = String(phone ?? '').split(',')[0]
+  let d = first.replace(/[^\d+]/g, '')
+  if (d.startsWith('00')) d = '+' + d.slice(2)
+  if (!d.startsWith('+') && d.replace(/\D/g, '').length === 9) d = '+420' + d
+  const digits = d.replace(/\D/g, '')
+  return digits.length >= 9 ? digits : null
+}
+
+/* Message the owner sends with the link: Czech for the customer, Ukrainian for the worker. */
+export function shareText(kind: 'customer' | 'worker', name: string, url: string) {
+  return kind === 'customer'
+    ? `Dobrý den, posíláme přehled vaší zakázky „${name}“: rozpočet, faktury a platby na jednom místě. Pro vstup zadejte poslední 4 číslice svého telefonu.\n${url}`
+    : `Привіт! Тут твій графік робіт на 2 тижні: ${url}\nДля входу введи останні 4 цифри свого телефону.`
+}

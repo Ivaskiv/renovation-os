@@ -6,6 +6,7 @@ import { moveWeek, projectColorMap, weekStart } from './calendar'
 import { copyWeek, headcount, isoDay, isWorkday, plannable, scheduleSignals, weekDays, type Assignment, type CrewMember, type ScheduleProject } from './schedule'
 import { CrewDayView } from './CrewDayView'
 import { CrewMemberDialog } from './CrewMemberDialog'
+import { PortalLinkCard } from '../portal/PortalLinkCard'
 import { CrewContact } from './CrewContact'
 import { tomorrowIso } from '../../domain/messaging'
 import { rateLabel, skillNames, type Specialization } from '../../domain/crew'
@@ -158,6 +159,7 @@ export function CrewSchedule({ client, tenantId, onOpenProject }: Props) {
         {members.some(m => !m.active) && <label className="cs-check"><input type="checkbox" checked={showInactive} onChange={e => setShowInactive(e.target.checked)} /> Показати тих, хто не працює</label>}
       </section>
     </aside>
-    {editing && <CrewMemberDialog member={editing} catalog={catalog} catalogState={catalogState} busy={busy} onClose={() => setEditing(null)} onSave={patch => saveMember(editing, patch)} />}
+    {editing && <CrewMemberDialog member={editing} catalog={catalog} catalogState={catalogState} busy={busy} onClose={() => setEditing(null)} onSave={patch => saveMember(editing, patch)}
+      extra={<PortalLinkCard client={client} kind="worker" targetId={editing.id} name={editing.name} phone={editing.phone} />} />}
   </div>
 }
