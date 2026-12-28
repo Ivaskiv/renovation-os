@@ -436,6 +436,10 @@ verify_jwt = false
 # Public portal for customers and workers: the link token + last 4 phone digits are checked in SQL.
 verify_jwt = false
 
+[functions.voice-command]
+# Owner only: the function checks the user token and the OWNER role itself.
+verify_jwt = true
+
 [functions.import-google-sheet]
 verify_jwt = true
 

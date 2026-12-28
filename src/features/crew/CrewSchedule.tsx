@@ -7,6 +7,7 @@ import { copyWeek, headcount, isoDay, isWorkday, plannable, scheduleSignals, wee
 import { CrewDayView } from './CrewDayView'
 import { CrewMemberDialog } from './CrewMemberDialog'
 import { PortalLinkCard } from '../portal/PortalLinkCard'
+import { VoiceWorkerCard } from './VoiceWorkerCard'
 import { CrewContact } from './CrewContact'
 import { tomorrowIso } from '../../domain/messaging'
 import { rateLabel, skillNames, type Specialization } from '../../domain/crew'
@@ -23,7 +24,7 @@ const short = (iso: string) => Number(iso.slice(8, 10)) + '. ' + Number(iso.slic
 const LEGACY_COLUMNS = 'id,name,trade,phone,active'
 const PROFILE_COLUMNS = LEGACY_COLUMNS + ',skills,hourly_rate_cents,speed,engagement,daily_hours_limit'
 const MEMBER_COLUMNS = PROFILE_COLUMNS + ',contact_channel,telegram_linked_at'
-const PAY_COLUMNS = MEMBER_COLUMNS + ',tax_declaration'
+const PAY_COLUMNS = MEMBER_COLUMNS + ',tax_declaration,under_18'
 const TERMS_COLUMNS = PAY_COLUMNS + ',work_facts,equipment'
 
 export function CrewSchedule({ client, tenantId, onOpenProject }: Props) {
@@ -34,6 +35,7 @@ export function CrewSchedule({ client, tenantId, onOpenProject }: Props) {
   const [assignments, setAssignments] = useState<Assignment[]>([])
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [message, setMessage] = useState<string | null>(null)
+  const [voiceOpen, setVoiceOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [form, setForm] = useState({ name: '', trade: '', phone: '' })
   const [showInactive, setShowInactive] = useState(false)
@@ -154,7 +156,9 @@ export function CrewSchedule({ client, tenantId, onOpenProject }: Props) {
           <input aria-label="Ім'я" placeholder="Ім'я" maxLength={120} value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
           <input aria-label="Спеціальність" placeholder="Спеціальність (плиточник…)" maxLength={80} value={form.trade} onChange={e => setForm(f => ({ ...f, trade: e.target.value }))} />
           <input aria-label="Телефон" placeholder="Телефон" inputMode="tel" maxLength={40} value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} />
-          <button type="submit" disabled={busy || !form.name.trim()}>+ Додати</button></form>
+          <button type="submit" disabled={busy || !form.name.trim()}>+ Додати</button>
+          <button type="button" className="cs-voice" aria-expanded={voiceOpen} onClick={() => setVoiceOpen(v => !v)}>🎤 Надиктувати з усіма даними</button></form>
+        {voiceOpen && <VoiceWorkerCard client={client} tenantId={tenantId} onClose={() => setVoiceOpen(false)} onSaved={name => { setVoiceOpen(false); void load().then(() => setMessage(name + ': додано. Відкрийте «Профіль», щоб доповнити.')) }} />}
         <ul className="cs-members">{members.filter(m => m.active || showInactive).map(m => <li key={m.id}><span className="cs-member"><b>{m.name}</b><small>{[(m.skills?.length ? skillNames(m.skills, catalog, true).join(', ') : m.trade), m.hourly_rate_cents != null ? rateLabel(m.hourly_rate_cents, true) : '', m.phone].filter(Boolean).join(' · ')}</small></span><button type="button" className="cs-profile" disabled={busy} onClick={() => setEditing(m)}>Профіль</button><CrewContact client={client} member={m} company={company} tomorrow={tomorrowIso(today)} busy={busy} plan={(() => { const x = tomorrowPlan.find(y => y.member_id === m.id), pr = x ? byProject.get(x.project_id) : undefined; return x && pr ? { date: x.work_date, projectName: pr.name, address: pr.project_address, note: x.note } : null })()} /><button type="button" disabled={busy} onClick={() => toggleActive(m)}>{m.active ? 'Не працює' : 'Повернути'}</button></li>)}</ul>
         {members.some(m => !m.active) && <label className="cs-check"><input type="checkbox" checked={showInactive} onChange={e => setShowInactive(e.target.checked)} /> Показати тих, хто не працює</label>}
       </section>

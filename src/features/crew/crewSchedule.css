@@ -102,3 +102,22 @@
 @container (min-width:1400px){.cs-side{grid-column:2;grid-row:1 / span 2}.pl{grid-column:1}}
 .pl-scroll{overflow-x:auto;border:1px solid var(--border);border-radius:8px}
 @container (max-width:640px){.pl-table{min-width:0}.pl-table thead{display:none}.pl-table tr{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;padding:10px;border-bottom:1px solid var(--border)}.pl-table th[scope=row]{grid-column:1/-1;border:0;padding:0}.pl-table td{border:0;padding:0}.pl-table td::before{content:attr(data-label);display:block;color:var(--text-muted);font-size:11px}}
+/* VOICE-01: dictate a new worker */
+.cs-form .cs-voice{grid-column:1/-1;background:var(--surface-soft,#f3f6f1);border-style:dashed}
+.vw{margin:10px 0;padding:14px;border:1px solid var(--border);border-radius:12px;background:var(--surface);display:grid;gap:10px}
+.vw-head{display:flex;justify-content:space-between;align-items:center}.vw-head h3{margin:0;font-size:16px}.vw-close{border:0;background:none;font-size:22px;line-height:1;cursor:pointer;color:var(--text-muted)}
+.vw-lead{margin:0;font-size:13px;color:var(--text-muted);line-height:1.5}
+.vw-input{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px}.vw-input input{min-height:40px;padding:0 10px;border:1px solid var(--border);border-radius:8px;font:inherit}
+.vw-mic{min-height:40px;padding:0 14px;border:1px solid #17392b;border-radius:8px;background:#17392b;color:#fff;font:inherit;font-weight:700;cursor:pointer}.vw-mic.on{background:#b42318;border-color:#b42318}
+.vw-status,.vw-heard{margin:0;font-size:13px}.vw-heard{padding:8px 10px;border-radius:8px;background:var(--surface-soft,#f3f6f1)}
+.vw-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:10px}
+.vw-grid label{display:grid;gap:4px;font-size:12px;color:var(--text-muted)}.vw-grid input,.vw-grid select{min-height:38px;padding:0 10px;border:1px solid var(--border);border-radius:8px;font:inherit;color:var(--text);background:var(--surface)}
+.vw-grid label.vw-need input,.vw-grid label.vw-need select{border:2px solid #d97706;background:#fff7e6}
+.vw-check{display:flex!important;align-items:center;gap:8px;flex-wrap:wrap;color:var(--text)!important;font-size:14px!important}.vw-check input{min-height:auto!important;width:18px;height:18px}.vw-check small{color:var(--text-muted);font-size:12px;width:100%}
+.vw-next{margin:0;font-size:13px;color:#8a5a00}.vw-msg{margin:0;font-size:13px;color:var(--danger,#b42318);font-weight:700}
+.vw-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+@media (max-width:560px){.vw-input{grid-template-columns:1fr}}
+.crew-dialog-minor small{display:block;color:var(--text-muted);font-size:12px}
+.crew-dialog-grid label.crew-dialog-minor{display:flex;flex-wrap:wrap;align-items:center;gap:8px;align-self:end;padding-bottom:8px;font-size:14px}
+.crew-dialog-grid label.crew-dialog-minor input{width:18px;height:18px;min-height:0;padding:0;margin:0}
+.crew-dialog-grid label.crew-dialog-minor small{flex-basis:100%;margin:0}

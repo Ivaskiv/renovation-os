@@ -1,4 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
+import { createAi } from '../_shared/ai.ts'
+import type { Owner, VoiceDeps } from './voice.ts'
+import type { WorkerDraft } from '../_shared/workerDraft.ts'
 import { createNotifier, createTelegramCall, createWebhookHandler, type CrewEvening, type CrewInvite, type CrewLink, type Digest, type NotifyStore, type PendingEvent, type Store } from './core.ts'
 
 // Service role: only this function may call the telegram_* RPCs (granted to service_role only).
@@ -25,8 +28,36 @@ const store: Store & NotifyStore = {
   },
 }
 
-const call = createTelegramCall(Deno.env.get('TELEGRAM_BOT_TOKEN') ?? '')
-const webhook = createWebhookHandler({ secret: Deno.env.get('TELEGRAM_WEBHOOK_SECRET') ?? '', miniAppUrl: Deno.env.get('MINIAPP_URL') ?? '' }, call, store)
+const token = Deno.env.get('TELEGRAM_BOT_TOKEN') ?? ''
+const call = createTelegramCall(token)
+
+/* VOICE-01: owner commands by voice/text. Drafts live in telegram_drafts (service role only). */
+const voice: VoiceDeps = {
+  owner: chatId => rpc<Owner | null>('telegram_owner_of_chat', { p_chat_id: chatId }),
+  async getDraft(chatId) {
+    const { data, error } = await db.from('telegram_drafts').select('fields,asking').eq('chat_id', chatId).gt('expires_at', new Date().toISOString()).maybeSingle()
+    if (error) throw new Error('telegram_drafts failed')
+    return data ? { fields: data.fields as WorkerDraft, asking: data.asking as string | null } : null
+  },
+  async saveDraft(chatId, owner, fields, asking) {
+    const now = new Date()
+    const { error } = await db.from('telegram_drafts').upsert({ chat_id: chatId, tenant_id: owner.tenant_id, user_id: owner.user_id, kind: 'add_worker', fields, asking,
+      updated_at: now.toISOString(), expires_at: new Date(now.getTime() + 30 * 60000).toISOString() })
+    if (error) throw new Error('telegram_drafts failed')
+  },
+  async clearDraft(chatId) { const { error } = await db.from('telegram_drafts').delete().eq('chat_id', chatId); if (error) throw new Error('telegram_drafts failed') },
+  addMember: chatId => rpc<{ status: string; name?: string; reason?: string }>('telegram_add_member', { p_chat_id: chatId }),
+  async audio(fileId) {
+    const meta = await fetch(`https://api.telegram.org/bot${token}/getFile?file_id=${encodeURIComponent(fileId)}`)
+    const info = await meta.json() as { ok?: boolean; result?: { file_path?: string; file_size?: number } }
+    if (!info.ok || !info.result?.file_path || (info.result.file_size ?? 0) > 8 * 1024 * 1024) throw new Error('telegram_file')
+    const file = await fetch(`https://api.telegram.org/file/bot${token}/${info.result.file_path}`)
+    if (!file.ok) throw new Error('telegram_file')
+    return await file.blob()
+  },
+  ai: createAi(k => Deno.env.get(k)),
+}
+const webhook = createWebhookHandler({ secret: Deno.env.get('TELEGRAM_WEBHOOK_SECRET') ?? '', miniAppUrl: Deno.env.get('MINIAPP_URL') ?? '' }, call, store, voice)
 const notify = createNotifier(Deno.env.get('TELEGRAM_CRON_SECRET') ?? '', call, store)
 
 Deno.serve(request => new URL(request.url).pathname.endsWith('/notify') ? notify(request) : webhook(request))

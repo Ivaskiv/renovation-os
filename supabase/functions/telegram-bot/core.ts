@@ -1,6 +1,10 @@
+import { handleCallback, handleOwnerInput, VOICE_HINT, type VoiceDeps } from './voice.ts'
+
 /* Owner bot (TELEGRAM-01). One bot, one event stream: project_events → owner chats; a daily digest at 7:00 Prague.
    Everything that touches data goes through the Store (service-role RPCs), so this file stays testable. */
-type TelegramUpdate = { update_id?: unknown; message?: { text?: unknown; chat?: { id?: unknown; type?: unknown }; from?: { id?: unknown }; contact?: { phone_number?: unknown; user_id?: unknown } } }
+type TelegramUpdate = { update_id?: unknown
+  message?: { text?: unknown; chat?: { id?: unknown; type?: unknown }; from?: { id?: unknown }; contact?: { phone_number?: unknown; user_id?: unknown }; voice?: { file_id?: unknown; duration?: unknown } }
+  callback_query?: { id?: unknown; data?: unknown; message?: { message_id?: unknown; chat?: { id?: unknown; type?: unknown } } } }
 type Settings = { secret: string; miniAppUrl: string }
 type TelegramCall = (method: string, body: Record<string, unknown>) => Promise<void>
 
@@ -30,7 +34,7 @@ const KEYBOARD = { keyboard: [[{ text: 'Сьогодні' }]], resize_keyboard: 
 const INTRO = 'RENOVATION OS — бот власника.\nЩоб отримувати сповіщення, відкрийте застосунок → Профіль компанії → «Підключити Telegram» і натисніть посилання.'
 const LINKED = (company: string) => `Підключено: ${company}.\nСюди приходитимуть погодження кошторисів, рахунки, оплати й прострочки, а щодня о 7:00 — зведення дня.\nСьогодні — зведення зараз · /stop — відключити.`
 const NOT_LINKED = 'Цей чат ще не підключено. Відкрийте застосунок → Профіль компанії → «Підключити Telegram».'
-const FALLBACK = 'Команди: «Сьогодні» — зведення дня, /stop — відключити сповіщення.'
+const FALLBACK = 'Команди: «Сьогодні» — зведення дня, /stop — відключити сповіщення.\n' + VOICE_HINT
 
 export const kc = (cents: unknown) => typeof cents === 'number' && Number.isFinite(cents) ? Math.round(cents / 100).toLocaleString('cs-CZ').replace(/ /g, ' ') + ' Kč' : '—'
 export const dm = (iso: unknown) => typeof iso === 'string' && /^\d{4}-\d{2}-\d{2}/.test(iso) ? Number(iso.slice(8, 10)) + '. ' + Number(iso.slice(5, 7)) + '.' : ''
@@ -89,7 +93,7 @@ export function formatDigest(list: Digest[]): string {
   }).join('\n\n———\n\n')
 }
 
-export function createWebhookHandler(settings: Settings, call: TelegramCall, store?: Store) {
+export function createWebhookHandler(settings: Settings, call: TelegramCall, store?: Store, voice?: VoiceDeps) {
   // Best effort only: isolates don't share memory; eviction or restart permits replay.
   const seen = new Map<number, Promise<void>>()
   const limit = 2048
@@ -103,7 +107,22 @@ export function createWebhookHandler(settings: Settings, call: TelegramCall, sto
     const existing = seen.get(id)
     if (existing) { try { await existing; return new Response('OK') } catch { return new Response('Telegram unavailable', { status: 502 }) } }
     const processing = (async () => {
+      const cq = update.callback_query
+      if (cq && voice && typeof cq.data === 'string' && typeof cq.message?.chat?.id === 'number' && Number.isSafeInteger(cq.message.chat.id) && cq.message.chat.type === 'private') {
+        const chatId = cq.message.chat.id
+        await call('answerCallbackQuery', { callback_query_id: cq.id })
+        if (typeof cq.message.message_id === 'number') await call('editMessageReplyMarkup', { chat_id: chatId, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [] } })
+        for (const r of await handleCallback(voice, chatId, cq.data.slice(0, 64))) await call('sendMessage', { chat_id: chatId, text: r.text, ...(r.extra ?? {}) })
+        return
+      }
       const message = update.message
+      const v = message?.voice
+      if (message && v && voice && typeof v.file_id === 'string' && typeof message.chat?.id === 'number' && Number.isSafeInteger(message.chat.id) && message.chat.type === 'private') {
+        const chatId = message.chat.id
+        const replies = await handleOwnerInput(voice, chatId, { voice: { fileId: v.file_id, duration: typeof v.duration === 'number' ? v.duration : 0 } })
+        for (const r of replies ?? [{ text: NOT_LINKED }]) await call('sendMessage', { chat_id: chatId, text: r.text, ...(r.extra ?? {}) })
+        return
+      }
       const contact = message?.contact
       if (message && contact && typeof message.chat?.id === 'number' && Number.isSafeInteger(message.chat.id) && message.chat.type === 'private' && store?.confirmContact) {
         const chatId = message.chat.id
@@ -142,7 +161,9 @@ export function createWebhookHandler(settings: Settings, call: TelegramCall, sto
         const n = store ? await store.unlink(chatId) + (store.unlinkCrew ? await store.unlinkCrew(chatId) : 0) : 0
         await send(n ? 'Сповіщення відключено. Підключити знову можна в застосунку.' : NOT_LINKED, { reply_markup: { remove_keyboard: true } })
       } else {
-        await send(FALLBACK)
+        const replies = voice && privateChat ? await handleOwnerInput(voice, chatId, { text }) : null
+        if (replies) for (const r of replies) await send(r.text, r.extra ?? {})
+        else await send(FALLBACK)
       }
     })()
     seen.set(id, processing)
