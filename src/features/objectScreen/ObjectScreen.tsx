@@ -25,6 +25,7 @@ import { CostsCard } from './CostsCard'
 import { EstimateCard } from './EstimateCard'
 import { InvoicesCard, SendCard, StartCard } from './LifecycleCards'
 import { PortalLinkCard } from '../portal/PortalLinkCard'
+import { ProfitCard } from './ProfitCard'
 import { MoneyPanel, PriceCard } from './PriceMoney'
 import { Header, LockedStage, NextBar } from './StageHeader'
 import { TourOverlay } from './TourOverlay'
@@ -294,6 +295,7 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
         </>}
         {view === 2 && <SendCard language={language} S={S} R={R} busy={lc.busy || status === 'saving'} invoices={lc.invoices} run={lifecycle} />}
         {view === 3 && (S.approved ? <StartCard language={language} S={S} R={R} busy={lc.busy} finished={L.work_status === 'finished'} run={lifecycle} /> : <LockedStage language={language} text="Відкриється, коли замовник погодить кошторис." />)}
+        {(view === 1 || view === 4) && <ProfitCard client={client} tenantId={tenantId} projectId={project.id} S={S} contractCents={contractCents} taxMode={doc.taxMode} invoices={lc.invoices} t={t} />}
         {view === 4 && <InvoicesCard language={language} S={S} lc={lc} contractCents={contractCents} showToast={showToast} client={client} tenantId={tenantId} />}
         {(view === 2 || view === 4) && <section className="card" id="sec-portal"><PortalLinkCard client={client} kind="customer" targetId={project.id} name={identity.name} phone={S.project.phone} t={t} /></section>}
       </div><MoneyPanel language={language} S={S} R={R} invoices={lc.invoices} contractCents={contractCents} /></div>
