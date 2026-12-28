@@ -1,0 +1,13 @@
+/* Photo strip (protocol, defects) and the full-size viewer. */
+.ph-strip{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ph-thumb{width:72px;height:72px;padding:0;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--canvas);display:grid;place-items:center;cursor:pointer}
+.ph-thumb img{width:100%;height:100%;object-fit:cover}.ph-thumb span{font-size:12px;font-weight:700;color:var(--text-muted)}
+.ph-strip.small .ph-thumb{width:44px;height:44px}
+.ph-add{min-height:40px;display:inline-flex;align-items:center;padding:0 12px;border:1px dashed var(--border);border-radius:8px;background:var(--surface);font-size:13px;font-weight:700;color:var(--pine);cursor:pointer}
+.ph-strip.small .ph-add{min-height:32px;padding:0 8px;font-size:12px}
+.ph-add input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}.ph-add.busy{opacity:.6;cursor:wait}
+.ph-err{flex-basis:100%;margin:0}
+.ph-view{position:fixed;inset:0;z-index:50;background:rgba(10,20,15,.72);display:grid;place-items:center;padding:16px}
+.ph-view>div{max-width:min(960px,100%);max-height:100%;display:grid;gap:10px;background:var(--surface);padding:10px;border-radius:12px}
+.ph-view img{max-width:100%;max-height:calc(100vh - 120px);object-fit:contain;border-radius:8px}
+.ph-view-actions{display:flex;justify-content:flex-end;gap:8px}

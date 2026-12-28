@@ -1,20 +1,31 @@
 /* One předávací protokol: date, kind, handed-over works, defects, note, PDF and "signed by the customer".
    A signed protocol is read-only except marking defects fixed (the database enforces the same). */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { lateDefects, newDefect, openDefects, type Handover } from '../../domain/handover'
 import { isDemoName } from '../../domain/demoWorkspace'
 import { czDate } from '../objectScreen/invoicePdf'
 import { deleteHandover, handoverError, saveHandover, type Client, type HandoverData, type HandoverProject } from './handoverApi'
 import { handoverHtml, printHandover } from './handoverPdf'
+import { PhotoStrip } from '../files/PhotoStrip'
+import { listFiles } from '../files/filesApi'
+import { filesFor, type ProjectFile } from '../../domain/projectFiles'
 
-type Props = { client: Client; language: 'ua' | 'cz'; today: string; project: HandoverProject; handover: Handover; data: HandoverData; onSaved: (h: Handover | null) => void }
+type Props = { client: Client; tenantId: string; language: 'ua' | 'cz'; today: string; project: HandoverProject; handover: Handover; data: HandoverData; onSaved: (h: Handover | null) => void }
 
-export function HandoverEditor({ client, language, today, project, handover: h, data, onSaved }: Props) {
+export function HandoverEditor({ client, tenantId, language, today, project, handover: h, data, onSaved }: Props) {
   const ua = language === 'ua', L = (u: string, c: string) => (ua ? u : c)
   const signed = h.status === 'signed'
   const [busy, setBusy] = useState(false), [msg, setMsg] = useState<{ text: string; err?: boolean } | null>(null)
   const [defect, setDefect] = useState(''), [due, setDue] = useState(''), [note, setNote] = useState(h.note)
   const [signer, setSigner] = useState(project.customer.replace(/^ДЕМО · /, '')), [signDate, setSignDate] = useState(today), [confirmDelete, setConfirmDelete] = useState(false)
+  const [files, setFiles] = useState<ProjectFile[]>([])
+  useEffect(() => {
+    let live = true
+    listFiles(client, tenantId, project.id).then(v => { if (live) setFiles(v) }).catch(() => {})
+    return () => { live = false }
+  }, [client, tenantId, project.id])
+  const strip = (defectId: string | null, small = false) => <PhotoStrip client={client} tenantId={tenantId} projectId={project.id} language={language} small={small}
+    files={filesFor(files, h.id, defectId)} handoverId={h.id} defectId={defectId} onAdded={f => setFiles(v => [...v, f])} onRemoved={id => setFiles(v => v.filter(x => x.id !== id))} />
   const chosen = new Set(h.works.map(w => w.name + '|' + w.unit))
   /* Works to choose from: the estimate plus works already in the protocol that the estimate no longer has. */
   const inEstimate = new Set(project.works.map(w => w.name + '|' + w.unit))
@@ -69,12 +80,16 @@ export function HandoverEditor({ client, language, today, project, handover: h, 
       {d.fixed_on ? <button type="button" className="home-link" disabled={busy} onClick={() => void run({ defects: h.defects.map(x => x.id === d.id ? { ...x, fixed_on: null } : x) })}>{L('не виправлено', 'neodstraněno')}</button>
         : <button type="button" className="home-btn" disabled={busy} onClick={() => void run({ defects: h.defects.map(x => x.id === d.id ? { ...x, fixed_on: today } : x) })}>{L('Виправлено', 'Odstraněno')}</button>}
       {!signed && <button type="button" className="dna-remove" aria-label={L('Прибрати', 'Odebrat')} disabled={busy} onClick={() => void run({ defects: h.defects.filter(x => x.id !== d.id) })}>×</button>}
+      <div className="ho-defect-photos">{strip(d.id, true)}</div>
     </li>)}</ul>}
     {!signed && <form className="ho-add" onSubmit={e => { e.preventDefault(); addDefect() }}>
       <input maxLength={300} placeholder={L('напр. Підрізати силікон біля ванни', 'např. Dořezat silikon u vany')} aria-label={L('Недоробка', 'Vada')} value={defect} onChange={e => setDefect(e.target.value)} />
       <input type="date" aria-label={L('Виправити до', 'Odstranit do')} min={today} value={due} onChange={e => setDue(e.target.value)} />
       <button type="submit" className="home-btn" disabled={busy || !defect.trim()}>{L('+ Додати', '+ Přidat')}</button>
     </form>}
+
+    <h3 className="ho-sub">{L('Фото об’єкта при здачі', 'Fotodokumentace předání')} <small>{filesFor(files, h.id).length}</small></h3>
+    {strip(null)}
 
     <label className="ho-note"><span>{L('Примітка в протоколі', 'Poznámka v protokolu')}</span>
       <textarea rows={2} maxLength={2000} disabled={signed || busy} value={note} onChange={e => setNote(e.target.value)} onBlur={() => { if (note !== h.note) void run({ note }) }} /></label>
