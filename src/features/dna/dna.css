@@ -17,4 +17,11 @@
 .dna-table td:nth-child(4),.dna-table th:nth-child(4),.dna-table td:last-child,.dna-table th:last-child{text-align:center}
 .dna-remove{color:#b42318;font-size:18px;padding:3px 10px}
 .dna-page button:disabled{opacity:.55;cursor:not-allowed}
+.dna-hint{margin:6px 0 0;color:var(--muted,#667085);font-size:14px}
+.dna-add{display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:end;margin-bottom:16px;padding:16px;border:1px solid var(--line,#dce2e7);border-radius:12px;background:var(--surface,#fff)}
+.dna-add label{display:grid;gap:6px;font-size:13px;color:var(--muted,#667085)}
+.dna-add input{border:1px solid var(--line,#dce2e7);border-radius:8px;padding:10px 12px;font:inherit;color:var(--text,#18232e);min-width:0}
+.dna-add-actions{display:flex;gap:8px}
+.dna-add.one{grid-template-columns:1fr auto}
+@media(max-width:900px){.dna-add,.dna-add.one{grid-template-columns:1fr}}
 @media(max-width:600px){.dna-page{padding:16px}.dna-heading,.dna-controls{align-items:flex-start}.dna-controls input{width:100%}}

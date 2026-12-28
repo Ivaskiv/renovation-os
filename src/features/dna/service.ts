@@ -64,3 +64,12 @@ export async function translateDnaTerms(client: DnaClient, tenantId: string, ter
     }
   }
 }
+
+/* Manual term. The key column `ua` is the owner's own term in whatever language they write (UA or CZ);
+   `cs` is the Czech text for documents. A Czech owner's term is already Czech, so it is its own translation. */
+export async function addDnaTerm(client: DnaClient, tenantId: string, term: string, translation: string, language: 'ua' | 'cz') {
+  const ua = term.trim().replace(/\s+/g, ' '), cs = (language === 'cz' ? ua : translation.trim().replace(/\s+/g, ' '))
+  if (!ua || [...ua].length > 200 || [...cs].length > 200) throw new Error('invalid_term')
+  const { error } = await db(client).from('tenant_dna_terms').insert({ tenant_id: tenantId, ua, cs, source: 'owner', verified: !!cs })
+  if (error) throw new Error(error.code === '23505' ? 'duplicate_term' : 'insert_failed')
+}
