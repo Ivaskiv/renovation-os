@@ -1,6 +1,7 @@
 /* Page for a customer or a worker who opened the owner's link (#portal=<token>). No account:
    last 4 digits of their phone → a session kept on this device. Czech by default, Ukrainian on request. */
 import { PortalHandovers } from './PortalHandovers'
+import { FeedbackDialog } from '../feedback/FeedbackDialog'
 import { useEffect, useState } from 'react'
 import { customerStep, groupWorks, invoiceState, sessionKey, type CustomerView, type PortalView, type WorkerView } from '../../domain/portal'
 import { portalCall, type Call } from './portalApi'
@@ -20,6 +21,7 @@ export function PortalPage({ token, call = portalCall, today: fixedToday }: { to
   const L = (cz: string, ua: string) => lang === 'ua' ? ua : cz
   const [session, setSession] = useState<string | null>(() => read(sessionKey(token)))
   const [view, setView] = useState<PortalView | null>(null)
+  const [feedback, setFeedback] = useState(false)
   const [state, setState] = useState<'idle' | 'busy' | 'error'>('idle')
   const [digits, setDigits] = useState('')
   const [loginMsg, setLoginMsg] = useState('')
@@ -62,7 +64,12 @@ export function PortalPage({ token, call = portalCall, today: fixedToday }: { to
 
   if (!view) return <main className="pt">{head}<p className="pt-card" role={state === 'error' ? 'alert' : 'status'}>{state === 'error' ? L('Nepodařilo se načíst. Obnovte stránku.', 'Не вдалося завантажити. Оновіть сторінку.') : L('Načítám…', 'Завантаження…')}</p></main>
   if (view.status !== 'ok') return null
-  return <main className="pt">{head}{view.kind === 'customer' ? <Customer v={view} lang={lang} today={today} session={session} call={call} reload={() => setVersion(x => x + 1)} /> : <Worker v={view} lang={lang} />}</main>
+  return <main className="pt">{head}{view.kind === 'customer' ? <Customer v={view} lang={lang} today={today} session={session} call={call} reload={() => setVersion(x => x + 1)} /> : <Worker v={view} lang={lang} />}
+    <button type="button" className="pt-feedback" onClick={() => setFeedback(true)}>💬 {L('Napište nám — nápad, chyba nebo pochvala', 'Відгук — ідея, помилка чи похвала')}</button>
+    {feedback && <FeedbackDialog lang={lang} onClose={() => setFeedback(false)} send={async f => {
+      const r = await call({ action: 'feedback', session, kind: f.kind, rating: f.rating, body: f.body, page: view.kind }).catch(() => ({ status: 'error' }) as Record<string, unknown>)
+      return r.status === 'ok' ? 'ok' : r.status === 'limit' ? 'limit' : 'error'
+    }} />}</main>
 }
 
 function Customer({ v, lang, today, session, call, reload }: { v: CustomerView; lang: Lang; today: string; session: string; call: Call; reload: () => void }) {

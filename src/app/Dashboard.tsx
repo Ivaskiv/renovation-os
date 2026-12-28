@@ -24,6 +24,8 @@ import { InvoicesWorkspace } from '../features/invoices/InvoicesWorkspace'
 import { ReportsWorkspace } from '../features/reports/ReportsWorkspace'
 import { HandoverWorkspace } from '../features/handover/HandoverWorkspace'
 import { GrowthWorkspace } from '../features/growth/GrowthWorkspace'
+import { FeedbackDialog } from '../features/feedback/FeedbackDialog'
+import { ownerFeedback } from '../features/feedback/ownerFeedback'
 import { isDemoName } from '../domain/demoWorkspace'
 import { pragueToday, useHomeFacts } from './home/useHomeFacts'
 import type { NavigationState, Section } from './navigation'
@@ -142,6 +144,7 @@ const sidebarIcons = [
 
 export function Dashboard({ onSignOut, identity, client }: { onSignOut: () => void; identity: OwnerIdentity; client: ReturnType<typeof createClient> }) {
   const [language, setLanguage] = useState<Language>('ua')
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [stepHelp, setStepHelp] = useState<StepHelp | null>(null)
   const [analysisRequest, setAnalysisRequest] = useState<EstimateAnalysisRequest | null>(null)
   const registerAnalysis = useCallback((request: EstimateAnalysisRequest) => setAnalysisRequest(request), [])
@@ -261,6 +264,8 @@ export function Dashboard({ onSignOut, identity, client }: { onSignOut: () => vo
             return <button key={i} type="button" className={isActive ? 'nav-item active' : 'nav-item'} disabled={section === null} title={section === null ? (language === 'ua' ? 'Поки недоступно' : 'Zatím nedostupné') : undefined} aria-current={isActive ? 'page' : undefined} onClick={() => { if (section) navigate(section) }}><span className="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{sidebarIcons[i]}</svg></span><span>{t.nav[i]}</span>{section === null && <span className="nav-soon">{language === 'ua' ? 'скоро' : 'brzy'}</span>}{isActive && <span className="nav-dot" />}</button>
           })}
         </nav>
+        <button type="button" className="sidebar-feedback" onClick={() => setFeedbackOpen(true)}><span aria-hidden="true">💬</span><span>{language === 'ua' ? 'Відгуки' : 'Napište nám'}</span></button>
+        {feedbackOpen && <FeedbackDialog lang={language} send={ownerFeedback(client, identity.tenantId, identity.userId)} onClose={() => setFeedbackOpen(false)} />}
         <button type="button" className="sidebar-bottom owner-account-link" onClick={openOwnerAccount}><span className="avatar" aria-hidden="true">{Array.from(identity.companyName)[0].toLocaleUpperCase()}</span><span className="sidebar-identity"><strong>{identity.companyName}</strong><small>{language === 'ua' ? 'Кабінет власника' : 'Účet majitele'}</small></span></button>
       </aside>
 

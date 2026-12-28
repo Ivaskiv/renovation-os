@@ -1,0 +1,27 @@
+/* «Відгуки» dialog: one centered card, big touch targets (portal opens on phones). */
+.fb-backdrop{position:fixed;inset:0;z-index:60;background:rgba(10,20,15,.55);display:grid;place-items:center;padding:16px}
+.fb-dialog{position:relative;width:min(480px,100%);max-height:calc(100vh - 32px);overflow:auto;display:grid;gap:12px;padding:20px;border-radius:14px;background:#fff;color:#17261f;text-align:left;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.fb-dialog h2{margin:0;font-size:20px}.fb-dialog h2 small{font-size:13px;font-weight:500;color:#5c6b62}
+.fb-x{position:absolute;top:8px;right:8px;width:36px;height:36px;border:0;border-radius:8px;background:transparent;font-size:22px;cursor:pointer;color:#5c6b62}
+.fb-kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.fb-kinds button{display:grid;justify-items:center;gap:4px;min-height:64px;padding:8px;border:1px solid #d6ddd5;border-radius:10px;background:#fff;font:inherit;font-weight:700;cursor:pointer}
+.fb-kinds button span{font-size:22px}.fb-kinds button[aria-checked=true]{border-color:#17392b;box-shadow:0 0 0 1px #17392b inset;background:#f3f7f1}
+.fb-stars{display:flex;align-items:center;gap:2px}.fb-stars button{border:0;background:none;font-size:26px;line-height:1;color:#cfd8cf;cursor:pointer;padding:2px}
+.fb-stars button.on{color:#e0a100}.fb-stars small{margin-left:8px;color:#5c6b62;font-size:12px}
+.fb-dialog textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid #cfd8cf;border-radius:10px;font:inherit;resize:vertical}
+.fb-note{margin:0;color:#5c6b62;font-size:12px;line-height:1.45}.fb-err{margin:0;color:#b42318;font-weight:700;font-size:14px}
+.fb-actions{display:flex;gap:8px;flex-wrap:wrap}
+.fb-actions button,.fb-done button{min-height:44px;padding:0 16px;border:1px solid #cfd8cf;border-radius:10px;background:#fff;font:inherit;font-weight:700;cursor:pointer}
+.fb-dialog .fb-primary{background:#17392b;border-color:#17392b;color:#fff}.fb-dialog button:disabled{opacity:.5;cursor:default}
+.fb-done{display:grid;gap:8px;justify-items:center;text-align:center;padding:8px 0}.fb-done p{margin:0;color:#3d4b43}.fb-big{font-size:42px}
+.sidebar-feedback{display:flex;align-items:center;gap:10px;width:calc(100% - 24px);margin:8px 12px 0;min-height:40px;padding:0 12px;border:1px dashed rgba(255,255,255,.35);border-radius:10px;background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer;opacity:.9}
+.sidebar-feedback:hover{background:rgba(255,255,255,.08);opacity:1}
+.pt-feedback{justify-self:center;border:0!important;background:none!important;color:#17392b;text-decoration:underline;font-weight:700}
+/* Admin list (Кабінет → Розробник) */
+.fb-admin{margin-top:24px;display:grid;gap:10px}.fb-admin-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.fb-admin h2{margin:0;font-size:18px}.fb-admin h2 small{font-size:13px;color:var(--text-muted);font-weight:500}.fb-admin-empty{color:var(--text-muted)}
+.fb-admin-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.fb-admin-list li{display:grid;gap:6px;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}.fb-admin-list li.done{opacity:.6}
+.fb-admin-list p{margin:0;white-space:pre-wrap;font-size:14px}
+.fb-admin-meta{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;color:var(--text-muted)}.fb-admin-meta b{color:var(--text)}.fb-admin-meta span:first-of-type{color:#e0a100}
+.fb-admin-foot{display:flex;justify-content:space-between;align-items:center;gap:8px}.fb-admin-foot small{color:var(--text-muted);font-size:12px}
