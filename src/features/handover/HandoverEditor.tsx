@@ -65,7 +65,7 @@ export function HandoverEditor({ client, language, today, project, handover: h, 
 
     <h3 className="ho-sub">{L('Недоробки й зауваження', 'Vady a nedodělky')} <small>{open ? L(`відкрито ${open}`, `otevřeno ${open}`) : L('немає', 'žádné')}{late ? L(` · прострочено ${late}`, ` · po termínu ${late}`) : ''}</small></h3>
     {h.defects.length > 0 && <ul className="ho-defects">{h.defects.map(d => <li key={d.id} className={d.fixed_on ? 'fixed' : d.due_on && d.due_on < today ? 'late' : ''}>
-      <span>{d.text}<small>{d.due_on ? L('виправити до ', 'odstranit do ') + czDate(d.due_on) : L('без терміну', 'bez termínu')}{d.fixed_on ? L(' · виправлено ', ' · odstraněno ') + czDate(d.fixed_on) : ''}</small></span>
+      <span>{d.text}{d.by === 'customer' && <em className="inv-demo">{L('від замовника', 'od zákazníka')}</em>}<small>{d.due_on ? L('виправити до ', 'odstranit do ') + czDate(d.due_on) : L('без терміну', 'bez termínu')}{d.fixed_on ? L(' · виправлено ', ' · odstraněno ') + czDate(d.fixed_on) : ''}</small></span>
       {d.fixed_on ? <button type="button" className="home-link" disabled={busy} onClick={() => void run({ defects: h.defects.map(x => x.id === d.id ? { ...x, fixed_on: null } : x) })}>{L('не виправлено', 'neodstraněno')}</button>
         : <button type="button" className="home-btn" disabled={busy} onClick={() => void run({ defects: h.defects.map(x => x.id === d.id ? { ...x, fixed_on: today } : x) })}>{L('Виправлено', 'Odstraněno')}</button>}
       {!signed && <button type="button" className="dna-remove" aria-label={L('Прибрати', 'Odebrat')} disabled={busy} onClick={() => void run({ defects: h.defects.filter(x => x.id !== d.id) })}>×</button>}
@@ -83,6 +83,8 @@ export function HandoverEditor({ client, language, today, project, handover: h, 
 
     <div className="ho-actions">
       <button type="button" className="home-btn" onClick={pdf}>{L('PDF протокол (чеською)', 'PDF protokol')}</button>
+      {!signed && (h.sent_at ? <span className="ho-sent">{L('Надіслано замовнику в портал — чекаємо підтвердження', 'Odesláno do portálu — čekáme na potvrzení')} <button type="button" className="home-link" disabled={busy} onClick={() => void run({ sent_at: null })}>{L('сховати', 'skrýt')}</button></span>
+        : <button type="button" className="home-btn" disabled={busy} onClick={() => void run({ sent_at: new Date().toISOString() }, L('Протокол видно замовнику в порталі. Посилання на портал — на екрані об’єкта.', 'Protokol je vidět v portálu zákazníka. Odkaz na portál je na obrazovce stavby.'))}>{L('Надіслати замовнику в портал', 'Poslat zákazníkovi do portálu')}</button>)}
       {!signed && <div className="ho-sign">
         <input aria-label={L('Хто прийняв', 'Kdo převzal')} placeholder={L('Ім’я замовника', 'Jméno objednatele')} maxLength={160} value={signer} onChange={e => setSigner(e.target.value)} />
         <input type="date" aria-label={L('Дата підпису', 'Datum podpisu')} max={today} value={signDate} onChange={e => setSignDate(e.target.value)} />

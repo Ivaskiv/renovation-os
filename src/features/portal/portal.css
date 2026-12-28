@@ -37,3 +37,9 @@
 .crew-dialog .portal-link{padding:12px;border:1px solid var(--border,#d6ddd5);border-radius:10px}
 .plk-btn{display:inline-flex;align-items:center;min-height:38px;padding:0 14px;border:1px solid var(--border,#cfd8cf);border-radius:8px;background:var(--surface,#fff);color:var(--text,#17261f);font:inherit;font-size:14px;font-weight:700;text-decoration:none;cursor:pointer}
 .plk-btn.primary{background:#17392b;border-color:#17392b;color:#fff}.plk-btn:disabled{opacity:.5;cursor:default}
+/* Předávací protokol in the portal */
+.pt-handover{display:grid;gap:8px;padding-top:6px;border-top:1px solid #eef1ed}.pt-handover:first-of-type{border-top:0}
+.pt-hw,.pt-hd{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.pt-hw li,.pt-hd li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid #eef1ed;font-size:14px}
+.pt-hd li.fixed span{text-decoration:line-through;color:#8a978f}.pt-hd small{color:#5c6b62;white-space:nowrap}
+.pt-input,.pt-decide textarea{font:inherit;padding:10px;border:1px solid #cfd8cf;border-radius:10px;background:#fff}

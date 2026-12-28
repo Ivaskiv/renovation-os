@@ -10,7 +10,7 @@ export type Client = ReturnType<typeof createClient>
 export type HandoverProject = { id: string; name: string; customer: string; contact: string; address: string; workStatus: string; works: HandoverWork[] }
 export type Company = Record<string, string | null>
 export type HandoverData = { projects: HandoverProject[]; handovers: Handover[]; company: Company | null; terms: Record<string, string> }
-const COLUMNS = 'id,project_id,number,kind,status,handed_on,works,defects,note,signed_on,signed_by,signed_via'
+const COLUMNS = 'id,project_id,number,kind,status,handed_on,works,defects,note,signed_on,signed_by,signed_via,sent_at'
 const str = (v: unknown) => typeof v === 'string' ? v : ''
 type Row = Record<string, unknown>
 async function rows(q: PromiseLike<{ data: unknown; error: unknown }>) { const r = await q; if (r.error) throw r.error; return (r.data ?? []) as Row[] }
@@ -42,7 +42,7 @@ export async function createHandover(client: Client, tenantId: string, projectId
   return data as unknown as Handover
 }
 
-export async function saveHandover(client: Client, h: Handover, patch: Partial<Pick<Handover, 'kind' | 'handed_on' | 'works' | 'defects' | 'note' | 'status' | 'signed_on' | 'signed_by' | 'signed_via'>>) {
+export async function saveHandover(client: Client, h: Handover, patch: Partial<Pick<Handover, 'kind' | 'handed_on' | 'works' | 'defects' | 'note' | 'status' | 'signed_on' | 'signed_by' | 'signed_via' | 'sent_at'>>) {
   const { data, error } = await client.from('project_handovers').update(patch as never).eq('id', h.id).select(COLUMNS).single()
   if (error) throw error
   return data as unknown as Handover
