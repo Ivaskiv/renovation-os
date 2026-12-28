@@ -8,6 +8,7 @@ import { CrewDayView } from './CrewDayView'
 import { CrewMemberDialog } from './CrewMemberDialog'
 import { PortalLinkCard } from '../portal/PortalLinkCard'
 import { VoiceWorkerCard } from './VoiceWorkerCard'
+import { isDemoName } from '../../domain/demoWorkspace'
 import { CrewContact } from './CrewContact'
 import { tomorrowIso } from '../../domain/messaging'
 import { rateLabel, skillNames, type Specialization } from '../../domain/crew'
@@ -146,7 +147,7 @@ export function CrewSchedule({ client, tenantId, onOpenProject }: Props) {
       {message && <p className="cs-msg" role="status">{message}</p>}
     </section>
 
-    <SchedulePlanner client={client} tenantId={tenantId} members={members} projects={open} today={today} version={assignments} busy={busy} short={short} onApply={(cells, msg) => void run(() => table('crew_assignments').insert(cells.map(c => ({ ...c, tenant_id: tenantId }))), msg)} />
+    <SchedulePlanner client={client} tenantId={tenantId} members={members.filter(m => !isDemoName(m.name))} projects={open.filter(p => !isDemoName(p.name))} today={today} version={assignments} busy={busy} short={short} onApply={(cells, msg) => void run(() => table('crew_assignments').insert(cells.map(c => ({ ...c, tenant_id: tenantId }))), msg)} />
 
     <aside className="cs-side">
       <section className="crew-panel"><h2>Сигнали власнику</h2>{signals.length === 0 ? <p>Конфліктів на цьому тижні немає.</p> :

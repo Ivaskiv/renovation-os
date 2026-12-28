@@ -8,6 +8,7 @@ import { costForecast, num } from '../../domain/objectScreen'
 import type { PayKind } from '../../domain/payroll'
 import { crewAverage, employerFactor, normKey, profitSummary, rowProfit, typicalNorm, type ProfitWorker, type RowProfit, type VatMode } from '../../domain/workProfit'
 import type { Invoice } from './useLifecycle'
+import { DEMO_NORMS, isDemoName } from '../../domain/demoWorkspace'
 
 type Client = ReturnType<typeof createClient>
 type Props = { client: Client; tenantId: string; projectId: string; S: ObjectState; contractCents: number; taxMode: VatMode; invoices: Invoice[]; t: (s: string) => string }
@@ -55,7 +56,9 @@ export function ProfitCard({ client, tenantId, projectId, S, contractCents, taxM
 
   const inputs = S.groups.flatMap(g => g.rows.map(r => ({ id: r.id, group: g.name, name: r.name, qty: r.qty, unit: r.unit, price: r.price })))
   const keyOf = (r: (typeof inputs)[number]) => normKey(r.name, r.unit, r.unit === 'паушально' || String(r.qty).trim() === '')
-  const rows: RowProfit[] = inputs.map(r => { const k = keyOf(r), v = typed[k]; return rowProfit(r, v !== undefined ? num(v) || null : norms[k], crew.who) })
+  /* ДЕМО uses its own norms and never writes to the company's norms. */
+  const demo = isDemoName(S.project.name), normOf = (k: string) => demo ? DEMO_NORMS[k] : norms[k]
+  const rows: RowProfit[] = inputs.map(r => { const k = keyOf(r), v = typed[k]; return rowProfit(r, v !== undefined ? num(v) || null : normOf(k), crew.who) })
   const F = costForecast(S)
   const laborInCosts = S.costs.labor.rows.reduce((s, r) => s + (r.payer === 'we' && num(r.amount) > 0 ? num(r.amount) : 0), 0)
   const other = Math.max(0, F.known / 100 - laborInCosts)
@@ -63,7 +66,7 @@ export function ProfitCard({ client, tenantId, projectId, S, contractCents, taxM
   const live = invoices.filter(i => i.status !== 'cancelled'), issued = live.reduce((s, i) => s + i.amount_cents / 100, 0), paid = live.filter(i => i.status === 'paid').reduce((s, i) => s + i.amount_cents / 100, 0)
 
   async function saveNorm(k: string) {
-    const v = typed[k]; if (v === undefined) return
+    const v = typed[k]; if (v === undefined || demo) return
     const x = num(v)
     const norms = client.from('work_norms') as unknown as { upsert: (v: Row) => PromiseLike<{ error: unknown }>; delete: () => { eq: (c: string, v: string) => { eq: (c: string, v: string) => PromiseLike<{ error: unknown }> } } }
     const r = x > 0 ? await norms.upsert({ tenant_id: tenantId, key: k, per_day: Math.round(x * 100) / 100 })

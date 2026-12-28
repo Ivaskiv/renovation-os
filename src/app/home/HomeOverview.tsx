@@ -1,4 +1,6 @@
+import { isDemoName } from '../../domain/demoWorkspace'
 import { useMemo, useState } from 'react'
+import type { ReactNode } from 'react'
 import type { Language } from '../../features/estimates'
 import type { Project } from '../../features/projects/ProjectsPanel'
 import { STAGE_LABEL, attentionItems, attentionText, contractPriceCents, crowns, matchesFilter, moneySummary, newestFirst, stageOf, todaySites } from '../../domain/portfolio'
@@ -13,9 +15,10 @@ type Props = {
   projects: { status: 'loading' | 'ready' | 'error'; projects: Project[] }
   facts: HomeFacts; colors: Map<string, string>
   onOpen: (id: string) => void; onNew: () => void; onCrew: () => void; onAll: () => void
+  demo?: ReactNode
 }
 
-export function HomeOverview({ language, companyName, now, today, projects, facts, colors, onOpen, onNew, onCrew, onAll }: Props) {
+export function HomeOverview({ language, companyName, now, today, projects, facts, colors, onOpen, onNew, onCrew, onAll, demo }: Props) {
   const ua = language === 'ua', L = (u: string, c: string) => (ua ? u : c)
   const [filter, setFilter] = useState<HomeFilter>('active')
   const known = facts.status === 'ready' && !facts.unavailable.lifecycle
@@ -23,13 +26,16 @@ export function HomeOverview({ language, companyName, now, today, projects, fact
     const f = facts.lifecycle.get(p.id) ?? {}
     return { id: p.id, name: p.name, customer: p.customer_name, createdAt: f.createdAt ?? null, estimateStatus: f.estimateStatus ?? 'draft', estimateVersion: f.estimateVersion ?? 1, sentAt: f.sentAt ?? null, workStatus: f.workStatus ?? 'not_started', approvedCents: f.approvedCents ?? null, documentPrice: f.documentPrice ?? null }
   })), [projects.projects, facts.lifecycle])
-  const active = all.filter(p => stageOf(p) !== 'done')
-  const shown = all.filter(p => matchesFilter(stageOf(p), filter))
-  const attention = known ? attentionItems(active, facts.invoices, today) : []
-  const money = moneySummary(all, facts.invoices, today)
-  const sites = todaySites(facts.today, all)
+  /* ДЕМО is listed (to explore it) but never counted: not in attention, money, sites or counters. */
+  const real = all.filter(p => !isDemoName(p.name)), realIds = new Set(real.map(p => p.id))
+  const realInvoices = facts.invoices.filter(i => realIds.has(i.projectId))
+  const active = real.filter(p => stageOf(p) !== 'done')
+  const shown = all.filter(p => isDemoName(p.name) ? filter === 'all' || filter === 'active' : matchesFilter(stageOf(p), filter))
+  const attention = known ? attentionItems(active, realInvoices, today) : []
+  const money = moneySummary(real, realInvoices, today)
+  const sites = todaySites(facts.today.filter(a => realIds.has(a.projectId)), real)
   const people = new Set(facts.today.filter(a => sites.some(s => s.projectId === a.projectId)).map(a => a.memberId)).size
-  const count = (f: HomeFilter) => all.filter(p => matchesFilter(stageOf(p), f)).length
+  const count = (f: HomeFilter) => real.filter(p => matchesFilter(stageOf(p), f)).length
   const inWork = active.filter(p => stageOf(p) === 'work').length
   const inEstimate = active.filter(p => matchesFilter(stageOf(p), 'estimate')).length
   const longDate = new Intl.DateTimeFormat(ua ? 'uk-UA' : 'cs-CZ', { weekday: 'long', day: 'numeric', month: 'long' }).format(now)
@@ -85,6 +91,7 @@ export function HomeOverview({ language, companyName, now, today, projects, fact
       </section>
 
       <aside className="home-side">
+        {demo}
         <section className="home-panel" aria-labelledby="home-attention-title">
           <div className="home-panel-head"><h2 id="home-attention-title">{L('Потребує уваги', 'Vyžaduje pozornost')}</h2></div>
           {!known ? <p className="home-empty">{L('Перевіряємо стан об’єктів…', 'Kontrolujeme stav staveb…')}</p>
