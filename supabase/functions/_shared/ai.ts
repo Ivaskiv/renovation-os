@@ -2,7 +2,7 @@
    OPENAI_API_KEY, OPENAI_MODEL (extraction), OPENAI_TRANSCRIBE_MODEL (optional, default gpt-4o-mini-transcribe). */
 import { extractRequest, fromModel, readModelOutput, type WorkerDraft } from './workerDraft.ts'
 
-export type Ai = { transcribe: (audio: Blob, filename: string) => Promise<string>; extract: (text: string, context?: WorkerDraft) => Promise<ReturnType<typeof fromModel>> }
+export type Ai = { transcribe: (audio: Blob, filename: string) => Promise<string>; extract: (text: string, context?: WorkerDraft) => Promise<ReturnType<typeof fromModel>>; receipt?: (request: unknown) => Promise<unknown> }
 export const MAX_AUDIO_BYTES = 8 * 1024 * 1024
 
 export function createAi(env: (k: string) => string | undefined, fetchImpl: typeof fetch = fetch): Ai {
@@ -26,6 +26,14 @@ export function createAi(env: (k: string) => string | undefined, fetchImpl: type
         body: JSON.stringify(extractRequest(model, text, context)), signal: AbortSignal.timeout(30000) })
       if (!r.ok) throw new Error('provider_error')
       return fromModel(readModelOutput(await r.json()))
+    },
+    /* Receipt photo → structured JSON (request built by telegram-bot/files.ts receiptRequest). */
+    async receipt(request) {
+      if (!key) throw new Error('provider_not_configured')
+      const r = await fetchImpl('https://api.openai.com/v1/responses', { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(request), signal: AbortSignal.timeout(45000) })
+      if (!r.ok) throw new Error('provider_error')
+      return readModelOutput(await r.json())
     },
   }
 }

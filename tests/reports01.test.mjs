@@ -59,3 +59,15 @@ test('CSV opens in Czech Excel: BOM, «;», decimal comma, total row, no formula
   assert.match(lines[2], /^"'=HYPERLINK\(""x""\)";Novák;100000;55000;30000;114;/)
   assert.match(lines[3], /^Разом;;/)
 })
+
+test('confirmed receipts: month own costs; whole time takes receipts when higher than the estimate', () => {
+  const R = [{ projectId: 'a', amountCents: 400000, date: '2026-12-05' }, { projectId: 'a', amountCents: 2000000, date: '2026-11-20' }, { projectId: 'd', amountCents: 99900, date: '2026-12-05' }]
+  const dec = r.buildReport(P, I, L, K, { month: '2026-12' }, R).rows[0]
+  assert.equal(dec.ownCostsCents, 400000); assert.equal(dec.receiptsCents, 400000)
+  assert.equal(dec.profitCents, 2500000 - Math.round(10 * 20000 * 1.338) - 400000)
+  const all = r.buildReport(P, I, L, K, 'all', R).rows[0]
+  assert.equal(all.receiptsCents, 2400000); assert.equal(all.ownCostsCents, 2400000)
+  assert.equal(r.buildReport(P, I, L, K, 'all', R.slice(0, 1)).rows[0].ownCostsCents, 2000000)
+  const onlyReceipt = r.buildReport(P, [], [], K, { month: '2026-12' }, R.slice(0, 1))
+  assert.deepEqual(onlyReceipt.unbilled, ['Kralupy 2'])
+})

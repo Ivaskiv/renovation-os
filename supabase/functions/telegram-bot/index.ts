@@ -2,6 +2,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 import { createAi } from '../_shared/ai.ts'
 import type { Owner, VoiceDeps } from './voice.ts'
 import type { WorkerDraft } from '../_shared/workerDraft.ts'
+import { receiptFromModel, receiptRequest, type FileDeps, type FileDraft, type Sender } from './files.ts'
 import { createNotifier, createTelegramCall, createWebhookHandler, type CrewEvening, type CrewInvite, type CrewLink, type Digest, type NotifyStore, type PendingEvent, type Store } from './core.ts'
 
 // Service role: only this function may call the telegram_* RPCs (granted to service_role only).
@@ -57,7 +58,44 @@ const voice: VoiceDeps = {
   },
   ai: createAi(k => Deno.env.get(k)),
 }
-const webhook = createWebhookHandler({ secret: Deno.env.get('TELEGRAM_WEBHOOK_SECRET') ?? '', miniAppUrl: Deno.env.get('MINIAPP_URL') ?? '' }, call, store, voice)
+/* FILES-02: photos and receipts. Upload goes to the private bucket with the service role; telegram_save_file re-checks
+   the sender and the object before anything is recorded. */
+const ai = createAi(k => Deno.env.get(k))
+async function telegramFile(fileId: string, max: number): Promise<Blob> {
+  const meta = await fetch(`https://api.telegram.org/bot${token}/getFile?file_id=${encodeURIComponent(fileId)}`)
+  const info = await meta.json() as { ok?: boolean; result?: { file_path?: string; file_size?: number } }
+  if (!info.ok || !info.result?.file_path || (info.result.file_size ?? 0) > max) throw new Error('telegram_file')
+  const file = await fetch(`https://api.telegram.org/file/bot${token}/${info.result.file_path}`)
+  if (!file.ok) throw new Error('telegram_file')
+  return await file.blob()
+}
+const files: FileDeps = {
+  sender: chatId => rpc<Sender | null>('telegram_file_sender', { p_chat_id: chatId }),
+  async getDraft(chatId) {
+    const { data, error } = await db.from('telegram_file_drafts').select('fields').eq('chat_id', chatId).gt('expires_at', new Date().toISOString()).maybeSingle()
+    if (error) throw new Error('telegram_file_drafts failed')
+    return data ? data.fields as FileDraft : null
+  },
+  async saveDraft(chatId, tenantId, fields) {
+    const { error } = await db.from('telegram_file_drafts').upsert({ chat_id: chatId, tenant_id: tenantId, fields, expires_at: new Date(Date.now() + 30 * 60000).toISOString() })
+    if (error) throw new Error('telegram_file_drafts failed')
+  },
+  async clearDraft(chatId) { const { error } = await db.from('telegram_file_drafts').delete().eq('chat_id', chatId); if (error) throw new Error('telegram_file_drafts failed') },
+  download: fileId => telegramFile(fileId, 10 * 1024 * 1024),
+  async upload(path, file, mime) { const { error } = await db.storage.from('project-files').upload(path, file, { contentType: mime, upsert: false }); if (error) throw new Error('upload failed') },
+  async remove(path) { await db.storage.from('project-files').remove([path]) },
+  save: (chatId, a) => rpc<{ status: string; project?: string }>('telegram_save_file', { p_chat_id: chatId, p_project: a.project, p_kind: a.kind, p_path: a.path, p_caption: a.caption,
+    p_amount_cents: a.receipt?.amount_cents ?? null, p_vendor: a.receipt?.vendor ?? null, p_date: a.receipt?.date ?? null }),
+  async readReceipt(image, mime) {
+    const model = Deno.env.get('OPENAI_MODEL') ?? ''
+    if (!ai.receipt || !model) throw new Error('provider_not_configured')
+    const bytes = new Uint8Array(await image.arrayBuffer())
+    let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+    return receiptFromModel(await ai.receipt(receiptRequest(model, `data:${mime};base64,${btoa(bin)}`)))
+  },
+  uuid: () => crypto.randomUUID(),
+}
+const webhook = createWebhookHandler({ secret: Deno.env.get('TELEGRAM_WEBHOOK_SECRET') ?? '', miniAppUrl: Deno.env.get('MINIAPP_URL') ?? '' }, call, store, voice, files)
 const notify = createNotifier(Deno.env.get('TELEGRAM_CRON_SECRET') ?? '', call, store)
 
 Deno.serve(request => new URL(request.url).pathname.endsWith('/notify') ? notify(request) : webhook(request))
