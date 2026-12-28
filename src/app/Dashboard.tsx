@@ -22,6 +22,7 @@ import { HomeOverview } from './home/HomeOverview'
 import { DemoCard } from './home/DemoCard'
 import { InvoicesWorkspace } from '../features/invoices/InvoicesWorkspace'
 import { ReportsWorkspace } from '../features/reports/ReportsWorkspace'
+import { HandoverWorkspace } from '../features/handover/HandoverWorkspace'
 import { isDemoName } from '../domain/demoWorkspace'
 import { pragueToday, useHomeFacts } from './home/useHomeFacts'
 import type { NavigationState, Section } from './navigation'
@@ -125,7 +126,7 @@ const copy = {
   },
 }
 
-const sidebarSections: (Section | null)[] = ['overview', 'projects', 'shifts', null, 'finance', 'dna', 'invoices', null, 'reports']
+const sidebarSections: (Section | null)[] = ['overview', 'projects', 'shifts', 'handover', 'finance', 'dna', 'invoices', null, 'reports']
 const sidebarIcons = [
   <g key="0"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></g>,
   <g key="1"><path d="M4 21V5l8-2 8 2v16" /><path d="M9 21v-5h6v5M8 9h2M14 9h2M8 13h2M14 13h2" /></g>,
@@ -182,7 +183,7 @@ export function Dashboard({ onSignOut, identity, client }: { onSignOut: () => vo
   const [projectRevision, setProjectRevision] = useState(0)
   const [projectResult, setProjectResult] = useState<{ status: 'loading' | 'ready' | 'error'; projects: Awaited<ReturnType<typeof listProjects>> }>({ status: 'loading', projects: [] })
   const projectColors = projectColorMap(projectResult.projects.map(project => project.id))
-  const showOverview = !projectsView && !plansView && !accountView && active !== 'shifts' && active !== 'dna' && active !== 'finance' && active !== 'invoices' && active !== 'reports'
+  const showOverview = !projectsView && !plansView && !accountView && active !== 'shifts' && active !== 'dna' && active !== 'finance' && active !== 'invoices' && active !== 'reports' && active !== 'handover'
   const todayIso = pragueToday(today)
   const homeFacts = useHomeFacts(showOverview ? client : undefined, identity.tenantId, projectRevision, todayIso)
   useEffect(() => {
@@ -238,7 +239,7 @@ export function Dashboard({ onSignOut, identity, client }: { onSignOut: () => vo
     setMenuOpen(false)
     const next = section === 'projects' ? lastProjectRoute : { section, projectId: null, workspace: 'estimate' as const, invalid: false }
     applyNavigation(next, 'push')
-    if (section === 'projects' || section === 'shifts' || section === 'dna' || section === 'finance' || section === 'invoices' || section === 'reports') window.scrollTo({ top: 0, behavior: 'smooth' })
+    if (section === 'projects' || section === 'shifts' || section === 'dna' || section === 'finance' || section === 'invoices' || section === 'reports' || section === 'handover') window.scrollTo({ top: 0, behavior: 'smooth' })
     else requestAnimationFrame(() => document.getElementById(section)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
   }
 
@@ -271,6 +272,7 @@ export function Dashboard({ onSignOut, identity, client }: { onSignOut: () => vo
         </div>
         {active === 'shifts' && !projectsView && !plansView && !accountView && <CrewWorkspace key={identity.tenantId} client={client} tenantId={identity.tenantId} language={language} loadProjects={listProjects} onOpenProject={openProject} onDeleteProject={item => projectCardAction(item, 'delete')} onArchiveProject={item => projectCardAction(item, 'archive')} onNewProject={() => { setProjectAction(true); navigate('projects') }} />}
         {active === 'finance' && !projectsView && !plansView && !accountView && <FinanceWorkspace key={identity.tenantId} client={client} tenantId={identity.tenantId} language={language} onCrew={() => navigate('shifts')} />}
+        {active === 'handover' && !projectsView && !plansView && !accountView && <HandoverWorkspace key={identity.tenantId} client={client} tenantId={identity.tenantId} language={language} onOpenProject={openProject} />}
         {active === 'reports' && !projectsView && !plansView && !accountView && <ReportsWorkspace key={identity.tenantId} client={client} tenantId={identity.tenantId} language={language} onOpenProject={openProject} />}
         {active === 'invoices' && !projectsView && !plansView && !accountView && <InvoicesWorkspace key={identity.tenantId} client={client} tenantId={identity.tenantId} language={language} onOpenProject={openProject} />}
         {active === 'dna' && !projectsView && !plansView && !accountView && <DnaDictionary key={identity.tenantId} client={client} tenantId={identity.tenantId} language={language} />}

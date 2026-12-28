@@ -1,0 +1,25 @@
+/* «Приймання та акти»: list of objects, then the protocol of the chosen object — both full width, one under the other. */
+.ho-page .inv-panel+.inv-panel{margin-top:16px}
+.ho-title{margin:0;font-size:17px}
+.ho-row{display:grid;grid-template-columns:minmax(0,1.6fr) auto auto;gap:12px;align-items:center;padding:12px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+.ho-row.active{border-color:var(--sidebar);box-shadow:0 0 0 1px var(--sidebar) inset}
+.ho-editor{padding:0;border:0;box-shadow:none;background:transparent;display:grid;gap:12px}
+.ho-editor-head{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.ho-editor-head h2{margin:0;font-size:17px}
+.ho-fields{display:grid;grid-template-columns:repeat(2,minmax(0,260px));gap:12px}
+.ho-fields label,.ho-note{display:grid;gap:6px;font-size:13px;color:var(--text-muted)}
+.ho-fields input,.ho-fields select,.ho-note textarea,.ho-add input,.ho-sign input{min-height:40px;padding:0 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);font:inherit;color:var(--text)}
+.ho-note textarea{padding:8px 10px;resize:vertical}
+.ho-sub{display:flex;align-items:baseline;gap:10px;margin:6px 0 0;font-size:15px}.ho-sub small{color:var(--text-muted);font-weight:500;font-size:13px}
+.ho-works{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:6px}
+.ho-works label{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);font-size:14px}
+.ho-works span{display:grid;gap:2px;min-width:0}.ho-works small{color:var(--text-muted);font-size:12px}.ho-works b{font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ho-defects{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.ho-defects li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface)}
+.ho-defects li.late{border-color:#f1b3ab;background:#fff5f4}.ho-defects li.fixed span{text-decoration:line-through;color:var(--text-muted)}
+.ho-defects span{display:grid;gap:2px;font-size:14px}.ho-defects small{color:var(--text-muted);font-size:12px;text-decoration:none}
+.ho-defects .dna-remove{border:1px solid var(--border);background:var(--surface);border-radius:8px;padding:3px 10px;color:#b42318;font-size:18px}
+.ho-add{display:grid;grid-template-columns:minmax(0,1fr) 170px auto;gap:8px}
+.ho-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding-top:8px;border-top:1px solid var(--border)}
+.ho-sign{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ho-signed{margin:0;font-size:14px;color:#1f6b35}
+@media (max-width:760px){.ho-row{grid-template-columns:minmax(0,1fr)}.ho-row .inv-badge,.ho-editor-head .inv-badge{justify-self:start;width:max-content}.ho-row .inv-acts{justify-content:flex-start}.ho-fields,.ho-add{grid-template-columns:minmax(0,1fr)}.ho-works{grid-template-columns:minmax(0,1fr)}.ho-sign,.ho-sign input,.ho-sign button{width:100%}.ho-protocols .home-panel-head{flex-direction:column;align-items:stretch}}
