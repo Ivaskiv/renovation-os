@@ -1,5 +1,6 @@
 /* Page for a customer or a worker who opened the owner's link (#portal=<token>). No account:
    last 4 digits of their phone → a session kept on this device. Czech by default, Ukrainian on request. */
+import { PortalHandovers } from './PortalHandovers'
 import { useEffect, useState } from 'react'
 import { customerStep, groupWorks, invoiceState, sessionKey, type CustomerView, type PortalView, type WorkerView } from '../../domain/portal'
 import { portalCall, type Call } from './portalApi'
@@ -86,6 +87,7 @@ function Customer({ v, lang, today, session, call, reload }: { v: CustomerView; 
       <ol className="pt-steps">{steps.map((s, i) => <li key={s} className={i + 1 <= step ? 'done' : i + 1 === step + 1 ? 'next' : ''}><span>{i + 1 <= step ? '✓' : i + 1}</span>{s}</li>)}</ol>
       {msg && <p className="pt-ok" role="status">{msg}</p>}</section>
 
+    <PortalHandovers list={v.handovers ?? []} lang={lang} session={session} call={call} reload={reload} />
     {open.length > 0 && <section className="pt-card"><h2>{L('K úhradě', 'До оплати')}</h2>
       <ul className="pt-invoices">{open.map(i => { const late = invoiceState(i, today) === 'overdue'
         return <li key={i.number} className={late ? 'late' : ''}><div><b>{i.title}</b><span>{L('Faktura', 'Рахунок')} {i.number} · {L('splatnost', 'оплатити до')} {day(i.due_on)}{late ? ' · ' + L('po splatnosti', 'прострочено') : ''}</span></div>

@@ -6,6 +6,12 @@ export type CustomerView = {
   project: { name: string; address: string | null; estimate_status: string; estimate_version: number; sent_at: string | null; approved_at: string | null; work_status: string; started_at: string | null; finished_at: string | null; price_cents: number | null }
   tax_mode: string | null; works: PortalWork[]; invoices: PortalInvoice[]
   pay_to: { legal_name: string | null; ico: string | null; bank_account: string | null; iban: string | null } | null
+  handovers?: PortalHandover[]
+}
+export type PortalHandover = {
+  id: string; number: number; kind: 'partial' | 'final'; status: 'draft' | 'signed'; handed_on: string; note: string
+  works: { name: string; qty: string; unit: string }[]; defects: { text: string; due_on: string | null; fixed_on: string | null }[]
+  signed_on: string | null; signed_by: string | null; signed_via: 'paper' | 'portal' | null
 }
 export type WorkerView = { status: 'ok'; kind: 'worker'; company: string; name: string; days: { date: string; project: string; address: string | null; note: string | null }[] }
 export type PortalView = CustomerView | WorkerView | { status: 'expired' }

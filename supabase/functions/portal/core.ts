@@ -2,15 +2,18 @@
    POST { action: 'login', token, digits } → { status, session?, kind? }
    POST { action: 'view', session }       → what this person may see (or { status: 'expired' })
    POST { action: 'decide', session, decision: 'approve' | 'reject', comment } → customer answers the sent estimate
-   All checks live in the database functions (portal_login / portal_view / portal_decide, service role only);
+   POST { action: 'sign_handover', session, handover, name, comment } → customer confirms a předávací protokol
+   All checks live in the database functions (portal_login / portal_view / portal_decide / portal_sign_handover, service role only);
    this layer only validates the shape of the input and never echoes secrets. */
 
-export type Rpc = (fn: 'portal_login' | 'portal_view' | 'portal_decide', args: Record<string, unknown>) => Promise<unknown>
+export type Rpc = (fn: 'portal_login' | 'portal_view' | 'portal_decide' | 'portal_sign_handover', args: Record<string, unknown>) => Promise<unknown>
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
   'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Cache-Control': 'no-store', 'Content-Type': 'application/json', 'Referrer-Policy': 'no-referrer' }
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: cors })
 const hex = (v: unknown, len: number) => typeof v === 'string' && v.length === len && /^[0-9a-f]+$/.test(v)
+const uuid = (v: unknown) => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)
+const text = (v: unknown, max: number) => typeof v === 'string' ? v.slice(0, max) : ''
 
 export function createPortalHandler(rpc: Rpc) {
   return async (req: Request): Promise<Response> => {
@@ -31,6 +34,10 @@ export function createPortalHandler(rpc: Rpc) {
         if (body.decision !== 'approve' && body.decision !== 'reject') return json(200, { status: 'invalid' })
         const comment = typeof body.comment === 'string' ? body.comment.slice(0, 1000) : ''
         return json(200, await rpc('portal_decide', { p_session: body.session, p_decision: body.decision, p_comment: comment }))
+      }
+      if (body.action === 'sign_handover') {
+        if (!uuid(body.handover)) return json(200, { status: 'invalid' })
+        return json(200, await rpc('portal_sign_handover', { p_session: body.session, p_handover: body.handover, p_name: text(body.name, 160), p_comment: text(body.comment, 300) }))
       }
       return json(400, { status: 'invalid' })
     } catch {

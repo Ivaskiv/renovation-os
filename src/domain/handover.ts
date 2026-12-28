@@ -3,11 +3,12 @@
 import type { WorkingEstimate } from '../features/estimates/types'
 
 export type HandoverWork = { name: string; qty: string; unit: string; group: string }
-export type Defect = { id: string; text: string; due_on: string | null; fixed_on: string | null }
+export type Defect = { id: string; text: string; due_on: string | null; fixed_on: string | null; by?: 'customer' }
 export type Handover = {
   id: string; project_id: string; number: number; kind: 'partial' | 'final'; status: 'draft' | 'signed'
   handed_on: string; works: HandoverWork[]; defects: Defect[]; note: string
   signed_on: string | null; signed_by: string | null; signed_via: 'paper' | 'portal' | null
+  sent_at?: string | null
 }
 export type HandoverState = 'none' | 'draft' | 'defects' | 'accepted'
 
