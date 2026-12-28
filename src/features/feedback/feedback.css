@@ -15,6 +15,8 @@
 .fb-dialog .fb-primary{background:#17392b;border-color:#17392b;color:#fff}.fb-dialog button:disabled{opacity:.5;cursor:default}
 .fb-done{display:grid;gap:8px;justify-items:center;text-align:center;padding:8px 0}.fb-done p{margin:0;color:#3d4b43}.fb-big{font-size:42px}
 .sidebar-feedback{display:flex;align-items:center;gap:10px;width:calc(100% - 24px);margin:8px 12px 0;min-height:40px;padding:0 12px;border:1px dashed rgba(255,255,255,.35);border-radius:10px;background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer;opacity:.9}
+.app-shell .sidebar-feedback{color:#c9d9cb;border-color:#496b5b}
+.app-shell .sidebar-feedback:hover{color:var(--surface)}
 .sidebar-feedback:hover{background:rgba(255,255,255,.08);opacity:1}
 .pt-feedback{justify-self:center;border:0!important;background:none!important;color:#17392b;text-decoration:underline;font-weight:700}
 /* Admin list (Кабінет → Розробник) */

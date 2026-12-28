@@ -27,23 +27,25 @@ export function ProfitCard({ client, tenantId, projectId, S, contractCents, taxM
   const [who, setWho] = useState(() => read(whoKey(projectId)))
   const [msg, setMsg] = useState('')
   const [year] = useState(() => new Date().getFullYear())
+  const demoObject = isDemoName(S.project.name)
 
   useEffect(() => {
     let live = true
     Promise.all([
-      client.from('crew_members').select('id,name,hourly_rate_cents,speed,engagement,active').eq('tenant_id', tenantId),
+      client.from('crew_members').select('id,name,hourly_rate_cents,speed,engagement,active,is_demo').eq('tenant_id', tenantId),
       client.from('crew_assignments').select('member_id').eq('tenant_id', tenantId).eq('project_id', projectId),
       client.from('work_norms').select('key,per_day').eq('tenant_id', tenantId),
     ]).then(([m, a, w]) => {
       if (!live) return
-      setWorkers(((m.data ?? []) as Row[]).filter(r => r.active !== false).map(r => ({ id: String(r.id), name: String(r.name), rateKc: r.hourly_rate_cents ? Number(r.hourly_rate_cents) / 100 : null,
+      /* ДЕМО workers count only on the ДЕМО object; a real object never takes their rate or speed. */
+      setWorkers(((m.data ?? []) as Row[]).filter(r => r.active !== false && (!r.is_demo || demoObject)).map(r => ({ id: String(r.id), name: String(r.name), rateKc: r.hourly_rate_cents ? Number(r.hourly_rate_cents) / 100 : null,
         speed: Number(r.speed ?? 1) || 1, kind: (r.engagement ? String(r.engagement) : 'unset') as PayKind })))
       setOnSite([...new Set(((a.data ?? []) as Row[]).map(r => String(r.member_id)))])
       setNorms(Object.fromEntries(((w.data ?? []) as Row[]).map(r => [String(r.key), Number(r.per_day)])))
       if (w.error) setMsg(t('Норми ще не збережуться: базу треба оновити.'))
     })
     return () => { live = false }
-  }, [client, tenantId, projectId, t])
+  }, [client, tenantId, projectId, t, demoObject])
 
   const crew = useMemo(() => {
     const all = workers ?? []
