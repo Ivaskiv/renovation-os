@@ -9,19 +9,21 @@ export type ReportProject = { id: string; name: string; customer: string; contra
 export type ReportInvoice = { projectId: string; amountCents: number; status: 'issued' | 'paid' | 'cancelled'; issuedOn: string; paidOn: string | null }
 export type ReportLog = { projectId: string | null; memberId: string; workDate: string; hours: number; rateCents: number | null }
 export type ReportPeriod = { month: string } | 'all' // month = 'YYYY-MM'
+/* A confirmed receipt (from Telegram or the web): real money spent on the object. */
+export type ReportReceipt = { projectId: string; amountCents: number; date: string }
 
 export type ReportRow = {
   id: string; name: string; customer: string; workStatus: string
   contractCents: number; invoicedCents: number; paidCents: number
   hours: number; laborCents: number; ownCostsCents: number
-  profitCents: number; marginPct: number | null; noRateHours: number
+  profitCents: number; marginPct: number | null; noRateHours: number; receiptsCents: number
 }
 
 const inPeriod = (date: string | null, p: ReportPeriod) => !!date && (p === 'all' || date.slice(0, 7) === p.month)
 
-/* Month: what was invoiced in the month minus labor of the month (materials come by receipts, not by month).
-   Whole time: contract minus all labor minus own costs from the estimate — what the object leaves. */
-export function buildReport(projects: ReportProject[], invoices: ReportInvoice[], logs: ReportLog[], kinds: Map<string, PayKind>, period: ReportPeriod) {
+/* Month: invoiced in the month minus labor of the month minus confirmed receipts of the month.
+   Whole time: contract minus all labor minus own costs — the estimate's, or the receipts when they are higher. */
+export function buildReport(projects: ReportProject[], invoices: ReportInvoice[], logs: ReportLog[], kinds: Map<string, PayKind>, period: ReportPeriod, receipts: ReportReceipt[] = []) {
   const real = projects.filter(p => !isDemoName(p.name))
   const rows: ReportRow[] = real.map(p => {
     const inv = invoices.filter(i => i.projectId === p.id && i.status !== 'cancelled')
@@ -34,22 +36,23 @@ export function buildReport(projects: ReportProject[], invoices: ReportInvoice[]
       if (!l.rateCents) { noRateHours += l.hours; continue }
       laborCents += Math.round(l.hours * l.rateCents * employerFactor(kinds.get(l.memberId) ?? 'unset', Number(l.workDate.slice(0, 4))))
     }
-    const ownCostsCents = period === 'all' ? p.ownCostsCents : 0
+    const receiptsCents = receipts.filter(r => r.projectId === p.id && inPeriod(r.date, period)).reduce((t, r) => t + r.amountCents, 0)
+    const ownCostsCents = period === 'all' ? Math.max(p.ownCostsCents, receiptsCents) : receiptsCents
     const base = period === 'all' ? p.contractCents : invoicedCents
     const profitCents = base - laborCents - ownCostsCents
-    return { id: p.id, name: p.name, customer: p.customer, workStatus: p.workStatus, contractCents: p.contractCents, invoicedCents, paidCents, hours, laborCents, ownCostsCents, profitCents, marginPct: base > 0 ? Math.round(profitCents / base * 1000) / 10 : null, noRateHours }
-  }).filter(r => period === 'all' ? r.contractCents > 0 || r.hours > 0 || r.invoicedCents > 0 : r.hours > 0 || r.invoicedCents > 0 || r.paidCents > 0)
+    return { id: p.id, name: p.name, customer: p.customer, workStatus: p.workStatus, contractCents: p.contractCents, invoicedCents, paidCents, hours, laborCents, ownCostsCents, profitCents, marginPct: base > 0 ? Math.round(profitCents / base * 1000) / 10 : null, noRateHours, receiptsCents }
+  }).filter(r => period === 'all' ? r.contractCents > 0 || r.hours > 0 || r.invoicedCents > 0 : r.hours > 0 || r.invoicedCents > 0 || r.paidCents > 0 || r.receiptsCents > 0)
     .sort((a, b) => b.profitCents - a.profitCents)
   const sum = (k: keyof ReportRow) => rows.reduce((s, r) => s + (Number(r[k]) || 0), 0)
   const baseTotal = period === 'all' ? sum('contractCents') : sum('invoicedCents')
   const profitCents = sum('profitCents')
   return {
     rows,
-    total: { contractCents: sum('contractCents'), invoicedCents: sum('invoicedCents'), paidCents: sum('paidCents'), hours: sum('hours'), laborCents: sum('laborCents'), ownCostsCents: sum('ownCostsCents'), profitCents, marginPct: baseTotal > 0 ? Math.round(profitCents / baseTotal * 1000) / 10 : null, noRateHours: sum('noRateHours') },
+    total: { contractCents: sum('contractCents'), invoicedCents: sum('invoicedCents'), paidCents: sum('paidCents'), hours: sum('hours'), laborCents: sum('laborCents'), ownCostsCents: sum('ownCostsCents'), profitCents, marginPct: baseTotal > 0 ? Math.round(profitCents / baseTotal * 1000) / 10 : null, noRateHours: sum('noRateHours'), receiptsCents: sum('receiptsCents') },
     /* A loss only where there is something to compare: whole time, or a month with an invoice. */
     losing: rows.filter(r => r.profitCents < 0 && (period === 'all' || r.invoicedCents > 0)).map(r => r.name),
     /* Month: worked but nothing invoiced yet — a reminder to invoice, not a loss. */
-    unbilled: period === 'all' ? [] : rows.filter(r => r.invoicedCents === 0 && r.laborCents > 0).map(r => r.name),
+    unbilled: period === 'all' ? [] : rows.filter(r => r.invoicedCents === 0 && (r.laborCents > 0 || r.receiptsCents > 0)).map(r => r.name),
   }
 }
 

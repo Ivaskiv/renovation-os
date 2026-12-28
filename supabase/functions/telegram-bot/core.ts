@@ -1,9 +1,11 @@
 import { handleCallback, handleOwnerInput, VOICE_HINT, type VoiceDeps } from './voice.ts'
+import { handleFile, handleFileCallback, type FileDeps } from './files.ts'
 
 /* Owner bot (TELEGRAM-01). One bot, one event stream: project_events → owner chats; a daily digest at 7:00 Prague.
    Everything that touches data goes through the Store (service-role RPCs), so this file stays testable. */
 type TelegramUpdate = { update_id?: unknown
-  message?: { text?: unknown; chat?: { id?: unknown; type?: unknown }; from?: { id?: unknown }; contact?: { phone_number?: unknown; user_id?: unknown }; voice?: { file_id?: unknown; duration?: unknown } }
+  message?: { text?: unknown; chat?: { id?: unknown; type?: unknown }; from?: { id?: unknown }; contact?: { phone_number?: unknown; user_id?: unknown }; voice?: { file_id?: unknown; duration?: unknown }
+    photo?: { file_id?: unknown; file_size?: unknown }[]; document?: { file_id?: unknown; mime_type?: unknown; file_size?: unknown }; caption?: unknown }
   callback_query?: { id?: unknown; data?: unknown; message?: { message_id?: unknown; chat?: { id?: unknown; type?: unknown } } } }
 type Settings = { secret: string; miniAppUrl: string }
 type TelegramCall = (method: string, body: Record<string, unknown>) => Promise<void>
@@ -53,6 +55,8 @@ export function formatEvent(kind: string, p: Record<string, unknown>): string | 
     case 'invoice.paid': return `💰 ${name(p)}: оплачено рахунок ${p.number} — ${kc(p.amount_cents)}.`
     case 'invoice.unpaid': return `↩️ ${name(p)}: рахунок ${p.number} знову очікує оплату.`
     case 'invoice.cancel': return `🚫 ${name(p)}: рахунок ${p.number} скасовано.`
+    case 'receipt.added': return `🧾 ${name(p)}: ${p.by ?? 'працівник'} надіслав чек${p.amount_cents ? ' на ' + kc(p.amount_cents) : ''}${p.vendor ? ' (' + p.vendor + ')' : ''}. Підтвердіть у «Звітності» → «Чеки».`
+    case 'handover.signed': return `✍️ ${name(p)}: замовник ${p.by ?? ''} підписав протокол здачі №${p.number} у порталі${p.comment ? ' із зауваженням: «' + p.comment + '»' : ''}.`
     case 'billing.subscription': return p.status === 'past_due' || p.status === 'unpaid' ? `💳 Оплата тарифу ${p.plan ?? ''} не пройшла. Перевірте картку в «Тарифи → Керувати оплатою».` : p.status === 'canceled' ? `💳 Тариф ${p.plan ?? ''} скасовано.` : p.status === 'active' ? `💳 Тариф ${p.plan}: оплачено${p.period_end ? ', діє до ' + dm(String(p.period_end).slice(0, 10)) : ''}.` : null
     default: return null
   }
@@ -93,7 +97,7 @@ export function formatDigest(list: Digest[]): string {
   }).join('\n\n———\n\n')
 }
 
-export function createWebhookHandler(settings: Settings, call: TelegramCall, store?: Store, voice?: VoiceDeps) {
+export function createWebhookHandler(settings: Settings, call: TelegramCall, store?: Store, voice?: VoiceDeps, files?: FileDeps) {
   // Best effort only: isolates don't share memory; eviction or restart permits replay.
   const seen = new Map<number, Promise<void>>()
   const limit = 2048
@@ -108,6 +112,13 @@ export function createWebhookHandler(settings: Settings, call: TelegramCall, sto
     if (existing) { try { await existing; return new Response('OK') } catch { return new Response('Telegram unavailable', { status: 502 }) } }
     const processing = (async () => {
       const cq = update.callback_query
+      if (cq && files && typeof cq.data === 'string' && cq.data.startsWith('f:') && typeof cq.message?.chat?.id === 'number' && Number.isSafeInteger(cq.message.chat.id) && cq.message.chat.type === 'private') {
+        const chatId = cq.message.chat.id
+        await call('answerCallbackQuery', { callback_query_id: cq.id })
+        if (typeof cq.message.message_id === 'number') await call('editMessageReplyMarkup', { chat_id: chatId, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [] } })
+        for (const r of await handleFileCallback(files, chatId, cq.data.slice(0, 64))) await call('sendMessage', { chat_id: chatId, text: r.text, ...(r.extra ?? {}) })
+        return
+      }
       if (cq && voice && typeof cq.data === 'string' && typeof cq.message?.chat?.id === 'number' && Number.isSafeInteger(cq.message.chat.id) && cq.message.chat.type === 'private') {
         const chatId = cq.message.chat.id
         await call('answerCallbackQuery', { callback_query_id: cq.id })
@@ -116,6 +127,17 @@ export function createWebhookHandler(settings: Settings, call: TelegramCall, sto
         return
       }
       const message = update.message
+      /* FILES-02: a photo (largest size) or an image/PDF sent as a file. */
+      const photo = Array.isArray(message?.photo) ? message.photo[message.photo.length - 1] : undefined
+      const doc = message?.document
+      const incoming = photo && typeof photo.file_id === 'string' ? { fileId: photo.file_id, mime: 'image/jpeg', size: typeof photo.file_size === 'number' ? photo.file_size : 0 }
+        : doc && typeof doc.file_id === 'string' ? { fileId: doc.file_id, mime: typeof doc.mime_type === 'string' ? doc.mime_type : '', size: typeof doc.file_size === 'number' ? doc.file_size : 0 } : null
+      if (message && incoming && files && typeof message.chat?.id === 'number' && Number.isSafeInteger(message.chat.id) && message.chat.type === 'private') {
+        const chatId = message.chat.id
+        const replies = await handleFile(files, chatId, { ...incoming, caption: typeof message.caption === 'string' ? message.caption : '' })
+        for (const r of replies ?? [{ text: NOT_LINKED }]) await call('sendMessage', { chat_id: chatId, text: r.text, ...(r.extra ?? {}) })
+        return
+      }
       const v = message?.voice
       if (message && v && voice && typeof v.file_id === 'string' && typeof message.chat?.id === 'number' && Number.isSafeInteger(message.chat.id) && message.chat.type === 'private') {
         const chatId = message.chat.id
