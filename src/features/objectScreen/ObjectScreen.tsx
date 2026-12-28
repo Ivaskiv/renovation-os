@@ -196,6 +196,8 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
   /* navigation inside the screen: scroll, flash the card, focus inputs */
   /* UX-03: only the chosen stage is on screen. Default = the current stage; a jump to a field opens its stage. */
   const [viewPick, setViewPick] = useState<number | null>(null)
+  /* The platform tour opens a stage of the ДЕМО object (renovation:object-view → 1–4). */
+  useEffect(() => { const on = (e: Event) => { const v = (e as CustomEvent<number>).detail; if (v >= 1 && v <= 4) setViewPick(v) }; window.addEventListener('renovation:object-view', on); return () => window.removeEventListener('renovation:object-view', on) }, [])
   const [calc, setCalc] = useState<{ kind: 'qty'; rowId: string; name: string; unit: string } | { kind: 'mat' } | null>(null)
   const go = useCallback((id: string) => {
     const stageOf = /^(sec-send)$/.test(id) ? 2 : /^(sec-start)$/.test(id) ? 3 : /^sec-invoices$/.test(id) ? 4 : /^(sec-estimate|sec-costs|sec-price|f-price|r-|m-|c-|cg-)/.test(id) ? 1 : 0

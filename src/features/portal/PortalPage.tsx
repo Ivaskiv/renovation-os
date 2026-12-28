@@ -2,6 +2,7 @@
    last 4 digits of their phone → a session kept on this device. Czech by default, Ukrainian on request. */
 import { PortalHandovers } from './PortalHandovers'
 import { FeedbackDialog } from '../feedback/FeedbackDialog'
+import { WorkerIntro } from './WorkerIntro'
 import { useEffect, useState } from 'react'
 import { customerStep, groupWorks, invoiceState, sessionKey, type CustomerView, type PortalView, type WorkerView } from '../../domain/portal'
 import { portalCall, type Call } from './portalApi'
@@ -118,7 +119,7 @@ function Customer({ v, lang, today, session, call, reload }: { v: CustomerView; 
 
 function Worker({ v, lang }: { v: WorkerView; lang: Lang }) {
   const L = (cz: string, ua: string) => lang === 'ua' ? ua : cz
-  return <section className="pt-card"><h1>{L('Ahoj', 'Привіт')}, {v.name}</h1><p className="pt-muted">{L('Váš rozvrh na 14 dní', 'Ваш графік на 14 днів')}</p>
+  return <><WorkerIntro lang={lang} /><section className="pt-card"><h1>{L('Ahoj', 'Привіт')}, {v.name}</h1><p className="pt-muted">{L('Váš rozvrh na 14 dní', 'Ваш графік на 14 днів')}</p>
     {v.days.length === 0 ? <p>{L('Zatím nemáte naplánovanou práci.', 'Поки що роботу не заплановано.')}</p> :
-      <ul className="pt-days">{v.days.map(d => <li key={d.date + d.project}><b>{weekday(d.date, lang)}</b><span>{d.project}{d.address && <a href={'https://maps.google.com/?q=' + encodeURIComponent(d.address)} target="_blank" rel="noreferrer">{d.address}</a>}{d.note && <small>{d.note}</small>}</span></li>)}</ul>}</section>
+      <ul className="pt-days">{v.days.map(d => <li key={d.date + d.project}><b>{weekday(d.date, lang)}</b><span>{d.project}{d.address && <a href={'https://maps.google.com/?q=' + encodeURIComponent(d.address)} target="_blank" rel="noreferrer">{d.address}</a>}{d.note && <small>{d.note}</small>}</span></li>)}</ul>}</section></>
 }

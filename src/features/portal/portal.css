@@ -43,3 +43,8 @@
 .pt-hw li,.pt-hd li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid #eef1ed;font-size:14px}
 .pt-hd li.fixed span{text-decoration:line-through;color:#8a978f}.pt-hd small{color:#5c6b62;white-space:nowrap}
 .pt-input,.pt-decide textarea{font:inherit;padding:10px;border:1px solid #cfd8cf;border-radius:10px;background:#fff}
+/* Worker's first-visit intro (comic bubble) */
+.pt-intro{grid-template-columns:72px minmax(0,1fr);align-items:end;background:#f3f7f1;border-color:#d6e4d3}
+.pt-intro img{width:72px;height:72px;object-fit:contain}
+.pt-intro-bubble{position:relative;display:grid;gap:8px;padding:12px 14px;border:2px solid #17392b;border-radius:16px;background:#fffdf5;box-shadow:4px 4px 0 #17392b}
+.pt-intro-bubble p{margin:0;font-size:14px;line-height:1.5}.pt-intro-bubble small{font-size:11px;font-weight:800;color:#6c963d}

@@ -26,6 +26,9 @@ import { HandoverWorkspace } from '../features/handover/HandoverWorkspace'
 import { GrowthWorkspace } from '../features/growth/GrowthWorkspace'
 import { FeedbackDialog } from '../features/feedback/FeedbackDialog'
 import { ownerFeedback } from '../features/feedback/ownerFeedback'
+import { PlatformTour } from '../features/tour/PlatformTour'
+import { ensureDemo } from '../features/tour/demoApi'
+import { readProgress, tourKey } from '../domain/platformTour'
 import { isDemoName } from '../domain/demoWorkspace'
 import { pragueToday, useHomeFacts } from './home/useHomeFacts'
 import type { NavigationState, Section } from './navigation'
@@ -145,6 +148,7 @@ const sidebarIcons = [
 export function Dashboard({ onSignOut, identity, client }: { onSignOut: () => void; identity: OwnerIdentity; client: ReturnType<typeof createClient> }) {
   const [language, setLanguage] = useState<Language>('ua')
   const [feedbackOpen, setFeedbackOpen] = useState(false)
+  const [tourStep, setTourStep] = useState<number | null>(null)
   const [stepHelp, setStepHelp] = useState<StepHelp | null>(null)
   const [analysisRequest, setAnalysisRequest] = useState<EstimateAnalysisRequest | null>(null)
   const registerAnalysis = useCallback((request: EstimateAnalysisRequest) => setAnalysisRequest(request), [])
@@ -265,6 +269,11 @@ export function Dashboard({ onSignOut, identity, client }: { onSignOut: () => vo
           })}
         </nav>
         <button type="button" className="sidebar-feedback" onClick={() => setFeedbackOpen(true)}><span aria-hidden="true">💬</span><span>{language === 'ua' ? 'Відгуки' : 'Napište nám'}</span></button>
+        {tourStep !== null && <PlatformTour language={language} step={tourStep} demoId={projectResult.projects.find(p => isDemoName(p.name))?.id ?? null}
+          setStep={n => { setTourStep(n); try { localStorage.setItem(tourKey(identity.tenantId), JSON.stringify({ step: n, done: false })) } catch { /* private mode */ } }}
+          onClose={done => { try { localStorage.setItem(tourKey(identity.tenantId), JSON.stringify({ step: done ? 0 : tourStep, done })) } catch { /* private mode */ } setTourStep(null); setProjectRevision(value => value + 1) }}
+          ensureDemo={async () => { const id = await ensureDemo(client, identity.tenantId, todayIso); setProjectRevision(value => value + 1); return id }}
+          navigate={navigate} openObject={id => applyNavigation({ section: 'projects', projectId: id, workspace: 'estimate', invalid: false }, 'push')} />}
         {feedbackOpen && <FeedbackDialog lang={language} send={ownerFeedback(client, identity.tenantId, identity.userId)} onClose={() => setFeedbackOpen(false)} />}
         <button type="button" className="sidebar-bottom owner-account-link" onClick={openOwnerAccount}><span className="avatar" aria-hidden="true">{Array.from(identity.companyName)[0].toLocaleUpperCase()}</span><span className="sidebar-identity"><strong>{identity.companyName}</strong><small>{language === 'ua' ? 'Кабінет власника' : 'Účet majitele'}</small></span></button>
       </aside>
@@ -273,7 +282,7 @@ export function Dashboard({ onSignOut, identity, client }: { onSignOut: () => vo
         <header className="topbar"><span className="topbar-company">{identity.companyName}</span><div className="topbar-right"><details className="profile-menu"><summary aria-label={language === 'ua' ? 'Профіль' : 'Profil'}><span className="avatar" aria-hidden="true">{Array.from(identity.companyName)[0].toLocaleUpperCase()}</span></summary><div className="profile-panel"><strong>{identity.companyName}</strong>{identity.email && <span>{identity.email}</span>}<button type="button" className="dashboard-signout" onClick={event => { event.currentTarget.closest('details')?.removeAttribute('open'); openOwnerAccount() }}>{language === 'ua' ? 'КАБІНЕТ ВЛАСНИКА' : 'ÚČET MAJITELE'}</button><button type="button" className="dashboard-signout" onClick={event => { event.currentTarget.closest('details')?.removeAttribute('open'); guardEstimateExit(() => { setProjectsView(false); setAccountView(false); setPlansView(true); window.scrollTo({ top: 0, behavior: 'smooth' }) }) }}>{language === 'ua' ? 'ТАРИФИ' : 'TARIFY'}</button><button type="button" className="dashboard-signout" onClick={() => guardEstimateExit(onSignOut)}>{language === 'ua' ? 'ВИЙТИ' : 'ODHLÁSIT SE'}</button></div></details><div className="languages" aria-label="Language"><button type="button" className={language === 'ua' ? 'selected' : ''} aria-pressed={language === 'ua'} onClick={() => setLanguage('ua')}>UA</button><button type="button" className={language === 'cz' ? 'selected' : ''} aria-pressed={language === 'cz'} onClick={() => setLanguage('cz')}>CZ</button></div></div></header>
         <div className="content dashboard-home" hidden={!showOverview}>
           <HomeOverview language={language} companyName={identity.companyName} now={today} today={todayIso} projects={projectResult} facts={homeFacts} colors={projectColors} onOpen={openProject} onNew={() => { setProjectAction(true); navigate('projects') }} onCrew={() => navigate('shifts')} onAll={() => navigate('projects')}
-            demo={projectResult.status === 'ready' ? <DemoCard client={client} tenantId={identity.tenantId} today={todayIso} language={language} demoId={projectResult.projects.find(p => isDemoName(p.name))?.id ?? null} onOpen={openProject} onChanged={() => { setProjectResult({ status: 'loading', projects: [] }); setProjectRevision(value => value + 1) }} /> : null} />
+            demo={projectResult.status === 'ready' ? <DemoCard client={client} tenantId={identity.tenantId} today={todayIso} language={language} demoId={projectResult.projects.find(p => isDemoName(p.name))?.id ?? null} onOpen={openProject} onChanged={() => { setProjectResult({ status: 'loading', projects: [] }); setProjectRevision(value => value + 1) }} onTour={() => { let p = readProgress(null); try { p = readProgress(localStorage.getItem(tourKey(identity.tenantId))) } catch { /* private mode */ } setTourStep(p.done ? 0 : p.step) }} /> : null} />
           <footer><span>RENOVATION OS <b> / </b> {t.footer}</span></footer>
         </div>
         {active === 'shifts' && !projectsView && !plansView && !accountView && <CrewWorkspace key={identity.tenantId} client={client} tenantId={identity.tenantId} language={language} loadProjects={listProjects} onOpenProject={openProject} onDeleteProject={item => projectCardAction(item, 'delete')} onArchiveProject={item => projectCardAction(item, 'archive')} onNewProject={() => { setProjectAction(true); navigate('projects') }} />}
