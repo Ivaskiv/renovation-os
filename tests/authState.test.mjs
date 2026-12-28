@@ -40,7 +40,7 @@ try {
         assert.doesNotMatch(html, /section-kicker|0[1-5] \/ (?:ОГЛЯД|PŘEHLED|ACTIONS|PROJECTS|SHIFTS|FINANCE)|id="projects"/)
         assert.match(html, new RegExp(`<span>${nav}</span>`)); assert.match(html, new RegExp(action))
         assert.equal((html.match(/class="nav-item/g) ?? []).length, 9)
-        assert.equal((html.match(/class="nav-soon"/g) ?? []).length, 2)
+        assert.equal((html.match(/class="nav-soon"/g) ?? []).length, 1)
         assert.doesNotMatch(html, />ЩЕ<|>DALŠÍ<|>···</)
         assert.equal((html.match(/class="home-head-actions"/g) ?? []).length, 1); assert.match(html, new RegExp(crew))
         const profile = html.match(/<div class="profile-panel">(.*?)<\/div>/)?.[1]
