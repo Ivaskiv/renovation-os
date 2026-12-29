@@ -277,16 +277,21 @@ export function ownerBriefText(B: OwnerBrief, lang: Lang) {
 
 /* Assistant remarks: drive the bell (launcher + check icons) and the notes list. */
 export type Note = { n: number; sev: 'warn' | 'bad' | 'info'; t: string; go: string }
-export function assistantNotes(s: ObjectState, R: Readiness): Note[] {
-  const n: Note[] = [], F = R.C, T = R.T, P = R.P > 0 ? toCents(R.P) : 0, M = marginCalc(P, F, s.target), bud = num(s.project.budget)
-  if (T.incomplete.length) n.push({ n: 2, sev: 'warn', t: 'Не враховано рядків кошторису: ' + T.incomplete.length + ' («' + (T.incomplete[0].name || 'без назви') + '»' + (T.incomplete.length > 1 ? ' та ін.' : '') + ')', go: 'r-' + T.incomplete[0].r + '-name' })
-  if (F.unknown.length) n.push({ n: 4, sev: 'warn', t: 'Уточніть ' + unkLabel(F.unknown[0], false) + (F.unknown.length > 1 ? ' (ще ' + (F.unknown.length - 1) + ')' : ''), go: F.unknown[0].id })
-  if (F.review.length) n.push({ n: 4, sev: 'warn', t: 'Старі записи матеріалів не враховані (' + F.review.length + ', ' + fmt(F.legacyCents) + '): можливий дубль матеріалів під роботами', go: F.review[0].id })
-  if (M.state === 'ok' && M.status !== 'ok') n.push({ n: 5, sev: M.status === 'bad' ? 'bad' : 'warn', t: 'Маржа ' + pct(M.m) + ' нижче цілі ' + s.target + ' %: зменшіть витрати на ' + fmt(-M.reserve) + ' або підніміть ціну', go: 'sec-price' })
-  if (M.state === 'partial' && M.room < 0) n.push({ n: 5, sev: 'bad', t: 'Відомі витрати вже перевищують межу цілі маржі на ' + fmt(-M.room), go: 'sec-price' })
-  if (P > 0 && bud > 0 && P > toCents(bud)) n.push({ n: 5, sev: 'warn', t: 'Ціна вища за бюджет замовника на ' + fmt(P - toCents(bud)), go: 'sec-price' })
-  if (T.total > 0 && !(P > 0) && F.complete) n.push({ n: 5, sev: 'info', t: 'Вкажіть договірну ціну: прогноз витрат уже повний', go: 'sec-price' })
-  if (T.total > 0 && !R.hasContact) n.push({ n: 3, sev: 'info', t: 'Немає контакту замовника: без нього кошторис не надіслати', go: 'f-phone' })
+/* Notes speak the asked language directly (names stay as typed), so the Czech panel never shows Ukrainian text. */
+export function assistantNotes(s: ObjectState, R: Readiness, lang: Lang = 'ua'): Note[] {
+  const n: Note[] = [], F = R.C, T = R.T, P = R.P > 0 ? toCents(R.P) : 0, M = marginCalc(P, F, s.target), bud = num(s.project.budget), cz = lang === 'cz'
+  const L = (ua: string, c: string) => cz ? c : ua
+  if (T.incomplete.length) { const first = T.incomplete[0].name || L('без назви', 'bez názvu'), more = T.incomplete.length > 1 ? L(' та ін.', ' a další') : ''
+    n.push({ n: 2, sev: 'warn', t: L('Не враховано рядків кошторису: ', 'Nezapočítané řádky rozpočtu: ') + T.incomplete.length + (cz ? ' („' + first + '“' : ' («' + first + '»') + more + ')', go: 'r-' + T.incomplete[0].r + '-name' }) }
+  if (F.unknown.length) { const u = F.unknown[0], label = unkLabel(u, cz), more = F.unknown.length > 1 ? L(' (ще ', ' (ještě ') + (F.unknown.length - 1) + ')' : ''
+    /* «підтвердіть …» is already a request; the others need «Уточніть …» in front. */
+    n.push({ n: 4, sev: 'warn', t: (u.type === 'group' ? label.charAt(0).toUpperCase() + label.slice(1) : L('Уточніть ', 'Upřesněte ') + label) + more, go: u.id }) }
+  if (F.review.length) n.push({ n: 4, sev: 'warn', t: L('Старі записи матеріалів не враховані (', 'Staré záznamy materiálu nejsou započtené (') + F.review.length + ', ' + fmt(F.legacyCents) + L('): можливий дубль матеріалів під роботами', '): možná duplicita materiálu u prací'), go: F.review[0].id })
+  if (M.state === 'ok' && M.status !== 'ok') n.push({ n: 5, sev: M.status === 'bad' ? 'bad' : 'warn', t: L('Маржа ', 'Marže ') + pct(M.m) + L(' нижче цілі ', ' je pod cílem ') + s.target + L(' %: зменшіть витрати на ', ' %: snižte náklady o ') + fmt(-M.reserve) + L(' або підніміть ціну', ' nebo zvyšte cenu'), go: 'sec-price' })
+  if (M.state === 'partial' && M.room < 0) n.push({ n: 5, sev: 'bad', t: L('Відомі витрати вже перевищують межу цілі маржі на ', 'Známé náklady už překračují hranici cílové marže o ') + fmt(-M.room), go: 'sec-price' })
+  if (P > 0 && bud > 0 && P > toCents(bud)) n.push({ n: 5, sev: 'warn', t: L('Ціна вища за бюджет замовника на ', 'Cena je vyšší než rozpočet zákazníka o ') + fmt(P - toCents(bud)), go: 'sec-price' })
+  if (T.total > 0 && !(P > 0) && F.complete) n.push({ n: 5, sev: 'info', t: L('Вкажіть договірну ціну: прогноз витрат уже повний', 'Zadejte smluvní cenu: odhad nákladů je už úplný'), go: 'sec-price' })
+  if (T.total > 0 && !R.hasContact) n.push({ n: 3, sev: 'info', t: L('Немає контакту замовника: без нього кошторис не надіслати', 'Chybí kontakt na zákazníka: bez něj rozpočet neodešlete'), go: 'f-phone' })
   return n
 }
 export function costLines(s: ObjectState): { name: string; c: number }[] {
@@ -349,8 +354,8 @@ export function liveObj(s: ObjectState): PortfolioObject {
 }
 
 /* Chat answers: deterministic intents over verified numbers. `list` defaults to the current object only. */
-export function chatReply(q: string, s: ObjectState, list: PortfolioObject[] = [liveObj(s)]): Reply {
-  const t = norm(q), R = readiness(s), B = ownerBrief(s), F = B.F, M = B.M, ns = assistantNotes(s, R), out: string[] = []
+export function chatReply(q: string, s: ObjectState, list: PortfolioObject[] = [liveObj(s)], lang: Lang = 'ua'): Reply {
+  const t = norm(q), R = readiness(s), B = ownerBrief(s), F = B.F, M = B.M, ns = assistantNotes(s, R, lang), out: string[] = []
   let go: string | null = null
   const ul = (a: string[]) => '<ul>' + a.map(x => '<li>' + x + '</li>').join('') + '</ul>'
   const what = B.usesPrice ? 'ціна договору ' : 'кошторис '

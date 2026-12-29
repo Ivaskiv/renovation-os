@@ -18,11 +18,11 @@ export function Drawer({ n, S, R, saved, dirty, lang, setLang, chat, chatText, s
   const av = <img className="av" src={checkIcon} alt="" width={38} height={38} />
   const brief = <OwnerBriefView S={saved} lang={lang} dirty={dirty} go={go} />
   if (!n) {
-    const cur = R.stages.filter(x => x.cur)[0], notes = assistantNotes(S, R)
-    return <div className="drawer" role="dialog" aria-label={t(L('Помічник', 'Asistent'))} data-component="AssistantDrawer" ref={ref}>{head}<div className="dr-h">{av}<h3>{L('Помічник', 'Asistent')}</h3></div>{langSeg}
+    const cur = R.stages.filter(x => x.cur)[0], notes = assistantNotes(S, R, lang)
+    return <div className="drawer" role="dialog" aria-label={t(L('Помічник', 'Asistent'))} data-component="AssistantDrawer" ref={ref}>{head}<div className="dr-h">{av}<h3>{cz ? 'Metrinka' : 'Рулетка'}</h3></div>{langSeg}
       <p style={{ marginTop: 12 }}>{L('Бачу ваш об\'єкт: що не зведено, де ризик, що робити далі. Рішення завжди за вами.', 'Vidím vaši zakázku: co nesedí, kde je riziko, co dál. Rozhodnutí je vždy na vás.')}</p>
       {cur && <div className="note"><span>●</span><span>{L('Поточний етап: ', 'Aktuální etapa: ')}{cur.id}. {t(cz ? STAGE_CZ[cur.id] : cur.name)}</span></div>}
-      {notes.length ? <><h4>{t('🔔 Зауваження помічника (' + notes.length + ')')}</h4><ul className="notes">{notes.map((x, i) => <li key={i} className={x.sev}><span>{translateObjectCopy(x.t, t, objectUserTerms(S))}</span><button className="btn link" type="button" onClick={() => go(x.go)}>{t("Перейти")}</button></li>)}</ul></> : <div className="note ok"><span>✓</span><span>{t("Зауважень немає.")}</span></div>}
+      {notes.length ? <><h4>{t('🔔 Зауваження помічника (' + notes.length + ')')}</h4><ul className="notes">{notes.map((x, i) => <li key={i} className={x.sev}><span>{x.t}</span><button className="btn link" type="button" onClick={() => go(x.go)}>{t("Перейти")}</button></li>)}</ul></> : <div className="note ok"><span>✓</span><span>{t("Зауважень немає.")}</span></div>}
       <Chat language={lang} S={S} R={R} chat={chat} chatText={chatText} setChatText={setChatText} sendChat={sendChat} go={go} startTour={startTour} />
       <h4>{t("Провести мене")}</h4><div className="chips">{TOURS.map(x => <button key={x.id} className="chip" type="button" onClick={() => startTour(x.id)}>{t(x.t)}</button>)}</div>
       {brief}
@@ -61,8 +61,12 @@ function Chat({ language, S, R, chat, chatText, setChatText, sendChat, go, start
   const t = useT(language)
   const end = useRef<HTMLSpanElement>(null)
   useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }) }, [chat.length])
-  const ns = assistantNotes(S, R)
-  const msgs: ChatMsg[] = chat.length ? chat : [{ who: 'ai', html: 'Вітаю. ' + (ns.length ? 'Я бачу зауважень: ' + ns.length + '. Найважливіше: ' + escText(ns[0].t) + '.' : 'Зауважень немає.') + ' Можу відповісти на питання про додаток, знайти щось у вашому об\'єкті або провести крок за кроком.', go: ns.length ? ns[0].go : null }]
+  const ns = assistantNotes(S, R, language), cz = language === 'cz'
+  /* Greeting written in the panel's language; the note inside it is already in that language (names as typed). */
+  const hello = cz
+    ? 'Dobrý den, tady Metrinka. ' + (ns.length ? 'Vidím poznámek: ' + ns.length + '. Nejdůležitější: ' + escText(ns[0].t) + '.' : 'Žádné poznámky.') + ' Odpovím na otázky k aplikaci, najdu něco ve vaší zakázce nebo vás provedu krok za krokem.'
+    : 'Вітаю, я Рулетка. ' + (ns.length ? 'Бачу зауважень: ' + ns.length + '. Найважливіше: ' + escText(ns[0].t) + '.' : 'Зауважень немає.') + ' Можу відповісти на питання про додаток, знайти щось у вашому об\'єкті або провести крок за кроком.'
+  const msgs: ChatMsg[] = chat.length ? chat : [{ who: 'ai', html: hello, go: ns.length ? ns[0].go : null }]
   return <><h4>{t("Чат з помічником")}</h4><div className="chatlog" aria-live="polite">{msgs.map((m, i) => m.who === 'me' ? <div key={i} className="cm me">{m.text}</div> : <div key={i} className="cm ai"><span dangerouslySetInnerHTML={{ __html: translateAssistantHtml(m.html, t, objectUserTerms(S)) }} />
       {m.go && <div><button className="btn link" type="button" onClick={() => go(m.go!)}>{t("Показати на екрані")}</button></div>}
       {m.tour && <div><button className="btn link" type="button" onClick={() => startTour(m.tour!)}>{t("Провести мене крок за кроком")}</button></div>}
