@@ -2,19 +2,19 @@
    OPENAI_API_KEY, OPENAI_MODEL (extraction), OPENAI_TRANSCRIBE_MODEL (optional, default gpt-4o-mini-transcribe). */
 import { extractRequest, fromModel, readModelOutput, type WorkerDraft } from './workerDraft.ts'
 
-export type Ai = { transcribe: (audio: Blob, filename: string) => Promise<string>; extract: (text: string, context?: WorkerDraft) => Promise<ReturnType<typeof fromModel>>; receipt?: (request: unknown) => Promise<unknown> }
+export type Ai = { transcribe: (audio: Blob, filename: string, prompt?: string) => Promise<string>; extract: (text: string, context?: WorkerDraft) => Promise<ReturnType<typeof fromModel>>; receipt?: (request: unknown) => Promise<unknown> }
 export const MAX_AUDIO_BYTES = 8 * 1024 * 1024
 
 export function createAi(env: (k: string) => string | undefined, fetchImpl: typeof fetch = fetch): Ai {
   const key = env('OPENAI_API_KEY') ?? '', model = env('OPENAI_MODEL') ?? '', stt = env('OPENAI_TRANSCRIBE_MODEL') || 'gpt-4o-mini-transcribe'
   return {
-    async transcribe(audio, filename) {
+    async transcribe(audio, filename, prompt) {
       if (!key) throw new Error('provider_not_configured')
       if (audio.size > MAX_AUDIO_BYTES) throw new Error('audio_too_long')
       const form = new FormData()
       form.append('file', audio, filename)
       form.append('model', stt)
-      form.append('prompt', 'Власник ремонтної фірми в Чехії диктує дані працівника: ім’я, спеціальність, ставка в кронах, телефон, DPP, HPP, OSVČ, фушка.')
+      form.append('prompt', prompt ?? 'Власник ремонтної фірми в Чехії диктує дані працівника: ім’я, спеціальність, ставка в кронах, телефон, DPP, HPP, OSVČ, фушка.')
       const r = await fetchImpl('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: form, signal: AbortSignal.timeout(45000) })
       if (!r.ok) throw new Error('provider_error')
       const data = await r.json() as { text?: unknown }
