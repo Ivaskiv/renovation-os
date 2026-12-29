@@ -225,3 +225,10 @@
 .demo-banner{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 20px;background:#fff4d6;border-bottom:2px solid #e0a100;color:#5b4300;font-weight:700;font-size:14px}
 .demo-banner button{flex:none;min-height:36px;padding:0 14px;border:2px solid #5b4300;border-radius:9px;background:#fff;color:#5b4300;font:inherit;cursor:pointer}
 @media (max-width:700px){.demo-banner{flex-direction:column;align-items:stretch;padding:10px 14px}}
+
+/* Telegram Mini App: start screen and a tighter shell inside Telegram's webview. */
+.miniapp-gate{min-height:100vh;display:grid;place-content:center;justify-items:center;gap:10px;padding:24px;text-align:center;background:#f6f7f4;color:#17261f}
+.miniapp-gate img{width:112px;height:112px;object-fit:contain;animation:tr-bob 2.4s ease-in-out infinite}
+.miniapp-gate h1{margin:0;font-size:20px}.miniapp-gate p{margin:0;max-width:420px;line-height:1.5;color:#3d4b43}.miniapp-gate .miniapp-cz{font-size:13px;color:#5c6b62}
+.in-telegram .build-stamp{display:none}
+@keyframes tr-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}

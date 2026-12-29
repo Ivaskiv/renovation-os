@@ -3,7 +3,7 @@ import { createAi } from '../_shared/ai.ts'
 import type { Owner, VoiceDeps } from './voice.ts'
 import type { WorkerDraft } from '../_shared/workerDraft.ts'
 import { receiptFromModel, receiptRequest, type FileDeps, type FileDraft, type Sender } from './files.ts'
-import { createNotifier, createTelegramCall, createWebhookHandler, type CrewEvening, type CrewInvite, type CrewLink, type Digest, type NotifyStore, type PendingEvent, type Store } from './core.ts'
+import { appUrl, createNotifier, createTelegramCall, createWebhookHandler, type CrewEvening, type CrewInvite, type CrewLink, type Digest, type NotifyStore, type PendingEvent, type Store } from './core.ts'
 
 // Service role: only this function may call the telegram_* RPCs (granted to service_role only).
 const db = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', { auth: { persistSession: false } })
@@ -96,6 +96,6 @@ const files: FileDeps = {
   uuid: () => crypto.randomUUID(),
 }
 const webhook = createWebhookHandler({ secret: Deno.env.get('TELEGRAM_WEBHOOK_SECRET') ?? '', miniAppUrl: Deno.env.get('MINIAPP_URL') ?? '' }, call, store, voice, files)
-const notify = createNotifier(Deno.env.get('TELEGRAM_CRON_SECRET') ?? '', call, store)
+const notify = createNotifier(Deno.env.get('TELEGRAM_CRON_SECRET') ?? '', call, store, appUrl(Deno.env.get('MINIAPP_URL') ?? ''))
 
 Deno.serve(request => new URL(request.url).pathname.endsWith('/notify') ? notify(request) : webhook(request))

@@ -29,7 +29,9 @@ test('invite link asks to share the phone with a request_contact button', async 
 test('own contact with the matching number links; mismatch and foreign contacts are refused', async () => {
   const calls = [], s = store(), h = createWebhookHandler(settings, async (m, b) => calls.push({ m, b }), s)
   await h(req(contact(3, '+420 777 123 456')))
-  assert.match(calls.at(-1).b.text, /Готово, Олег! Ви підключені до VIRASRO/); assert.equal(calls.at(-1).b.reply_markup.remove_keyboard, true)
+  const linked = calls.find(c => /Готово, Олег! Ви підключені до VIRASRO/.test(c.b.text ?? ''))
+  assert.ok(linked); assert.equal(linked.b.reply_markup.remove_keyboard, true)
+  assert.equal(calls.at(-1).b.reply_markup.inline_keyboard[0][0].text, '📱 Мій графік', 'a linked worker gets the app button')
   await h(req(contact(4, '+420 600 000 000')))
   assert.equal(calls.at(-1).b.text, CREW_TEXT.mismatch)
   await h(req(contact(5, '+420 777 123 456', 99)))

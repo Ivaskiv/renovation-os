@@ -33,10 +33,19 @@ export type NotifyStore = {
 }
 
 const KEYBOARD = { keyboard: [[{ text: 'Сьогодні' }]], resize_keyboard: true }
+/* MINIAPP-01: the web app opens inside Telegram (menu button + inline button). Telegram signs the user, so no login. */
+export const DEFAULT_APP_URL = 'https://renovation-os-iota.vercel.app/'
+export function appUrl(raw: string): string | null {
+  let url: URL | null = null
+  try { url = new URL(raw || DEFAULT_APP_URL) } catch { url = null }
+  return url && url.protocol === 'https:' && url.hostname && !url.username && !url.password ? url.href : null
+}
+export const APP_BUTTON = (url: string, text = '📱 Відкрити застосунок') => ({ inline_keyboard: [[{ text, web_app: { url } }]] })
+export const MENU_BUTTON = (url: string) => ({ type: 'web_app', text: '📱 Застосунок', web_app: { url } })
 const INTRO = 'RENOVATION OS — бот власника.\nЩоб отримувати сповіщення, відкрийте застосунок → Профіль компанії → «Підключити Telegram» і натисніть посилання.'
 const LINKED = (company: string) => `Підключено: ${company}.\nСюди приходитимуть погодження кошторисів, рахунки, оплати й прострочки, а щодня о 7:00 — зведення дня.\nСьогодні — зведення зараз · /stop — відключити.`
 const NOT_LINKED = 'Цей чат ще не підключено. Відкрийте застосунок → Профіль компанії → «Підключити Telegram».'
-const FALLBACK = 'Команди: «Сьогодні» — зведення дня, /stop — відключити сповіщення.\n' + VOICE_HINT
+const FALLBACK = 'Команди: «Сьогодні» — зведення дня, /app — відкрити застосунок, /stop — відключити сповіщення.\n' + VOICE_HINT
 
 export const kc = (cents: unknown) => typeof cents === 'number' && Number.isFinite(cents) ? Math.round(cents / 100).toLocaleString('cs-CZ').replace(/ /g, ' ') + ' Kč' : '—'
 export const dm = (iso: unknown) => typeof iso === 'string' && /^\d{4}-\d{2}-\d{2}/.test(iso) ? Number(iso.slice(8, 10)) + '. ' + Number(iso.slice(5, 7)) + '.' : ''
@@ -152,6 +161,11 @@ export function createWebhookHandler(settings: Settings, call: TelegramCall, sto
         if (typeof contact.phone_number !== 'string' || contact.user_id !== message.from?.id) { await reply(CREW_TEXT.foreign, { reply_markup: SHARE_KEYBOARD }); return }
         const result = await store.confirmContact(chatId, contact.phone_number)
         await reply(result.status === 'linked' ? CREW_TEXT.linked(result) : result.status === 'mismatch' ? CREW_TEXT.mismatch : CREW_TEXT.invalid, { reply_markup: { remove_keyboard: true } })
+        const app = appUrl(settings.miniAppUrl)
+        if (result.status === 'linked' && app) {
+          await call('setChatMenuButton', { chat_id: chatId, menu_button: MENU_BUTTON(app) })
+          await reply('Ваш графік на 2 тижні — тут, кнопкою «📱 Застосунок»:', { reply_markup: APP_BUTTON(app, '📱 Мій графік') })
+        }
         return
       }
       if (!message || typeof message.text !== 'string' || typeof message.chat?.id !== 'number' || !Number.isSafeInteger(message.chat.id)) return
@@ -169,14 +183,21 @@ export function createWebhookHandler(settings: Settings, call: TelegramCall, sto
         if (code && store && privateChat) {
           const company = await store.consumeLink(code, chatId)
           await send(company ? LINKED(company) : 'Посилання недійсне або застаріло (діє 10 хвилин). Створіть нове в застосунку.', { reply_markup: KEYBOARD })
+          const app = appUrl(settings.miniAppUrl)
+          if (company && app) {
+            await call('setChatMenuButton', { chat_id: chatId, menu_button: MENU_BUTTON(app) })
+            await send('Тепер увесь застосунок — об’єкти, графік, фактури — відкривається тут, без пароля:', { reply_markup: APP_BUTTON(app) })
+          }
           return
         }
-        if (privateChat && settings.miniAppUrl) {
-          let url: URL | null = null
-          try { url = new URL(settings.miniAppUrl) } catch { url = null }
-          if (url && url.protocol === 'https:' && url.hostname && !url.username && !url.password) await call('setChatMenuButton', { chat_id: chatId, menu_button: { type: 'web_app', text: 'Відкрити', web_app: { url: url.href } } })
-        }
+        const app = appUrl(settings.miniAppUrl)
+        if (privateChat && app) await call('setChatMenuButton', { chat_id: chatId, menu_button: MENU_BUTTON(app) })
         await send(INTRO, { reply_markup: KEYBOARD })
+        if (privateChat && app) await send('Застосунок відкривається прямо тут, у Telegram — без пароля:', { reply_markup: APP_BUTTON(app) })
+      } else if (/^(\/app(?:@[A-Za-z0-9_]+)?|застосунок|додаток|aplikace)$/i.test(text) && appUrl(settings.miniAppUrl)) {
+        const app = appUrl(settings.miniAppUrl)!
+        if (privateChat) await call('setChatMenuButton', { chat_id: chatId, menu_button: MENU_BUTTON(app) })
+        await send('Відкрийте застосунок:', { reply_markup: APP_BUTTON(app) })
       } else if (/^(\/today(?:@[A-Za-z0-9_]+)?|сьогодні)$/i.test(text)) {
         await send(store ? formatDigest(await store.digest(chatId)) : NOT_LINKED)
       } else if (/^\/stop(?:@[A-Za-z0-9_]+)?$/.test(text)) {
@@ -199,7 +220,7 @@ export function createWebhookHandler(settings: Settings, call: TelegramCall, sto
 
 /* Called by pg_cron: mode "events" every minute, mode "digest" at 7:00 Prague. Marks an event only after every chat got it;
    a chat that blocked the bot (403) does not hold the queue. */
-export function createNotifier(cronSecret: string, call: TelegramCall, store: NotifyStore) {
+export function createNotifier(cronSecret: string, call: TelegramCall, store: NotifyStore, app: string | null = null) {
   return async (request: Request): Promise<Response> => {
     if (!cronSecret || request.headers.get('x-cron-secret') !== cronSecret) return new Response('Unauthorized', { status: 401 })
     if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 })
@@ -214,7 +235,7 @@ export function createNotifier(cronSecret: string, call: TelegramCall, store: No
     }
     if (mode === 'digest') {
       for (const chat of await store.linkedChats()) {
-        try { await call('sendMessage', { chat_id: chat, text: formatDigest(await store.digest(chat)) }); sent++ } catch { failed++ }
+        try { await call('sendMessage', { chat_id: chat, text: formatDigest(await store.digest(chat)), ...(app ? { reply_markup: APP_BUTTON(app) } : {}) }); sent++ } catch { failed++ }
       }
       return Response.json({ mode, sent, failed })
     }
