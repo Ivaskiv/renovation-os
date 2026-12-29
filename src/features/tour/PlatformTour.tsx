@@ -3,7 +3,7 @@
    Steps and texts: src/domain/platformTour.ts. Progress is kept per company, so the tour resumes where it stopped. */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import assistant from '../../../references/renovation-ai-assistant-png.png'
-import { TOUR, clampStep, type TourSection } from '../../domain/platformTour'
+import { NARROW_TOUR, TOUR, clampStep, readMs, type TourSection } from '../../domain/platformTour'
 import './tour.css'
 
 type Props = {
@@ -19,6 +19,10 @@ export function PlatformTour({ language, step, setStep, onClose, demoId, ensureD
   const s = TOUR[clampStep(step)], last = step === TOUR.length - 1
   const [demo, setDemo] = useState(demoId), [making, setMaking] = useState(0), [failed, setFailed] = useState(false), [attempt, setAttempt] = useState(0)
   const spot = useRef<HTMLDivElement>(null), card = useRef<HTMLDivElement>(null)
+  /* phones / Telegram: fold the bubble into a chip once it has been read; a tap on the chip opens it again (and keeps it open) */
+  const [folded, setFolded] = useState(false), [pinned, setPinned] = useState(false)
+  /* while the tour runs, the assistant's own round button steps aside: one assistant on screen, not two */
+  useEffect(() => { document.documentElement.classList.add('tour-on'); return () => document.documentElement.classList.remove('tour-on') }, [])
 
   /* 1) go where the step is */
   useEffect(() => {
@@ -68,9 +72,22 @@ export function PlatformTour({ language, step, setStep, onClose, demoId, ensureD
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(false) }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [onClose])
 
   const busy = making > 0 && making <= MADE.length
-  return <div className="tr-layer" aria-live="polite">
+  useEffect(() => { setFolded(false); setPinned(false) }, [step])
+  useEffect(() => {
+    if (busy || failed || pinned || folded || window.innerWidth >= NARROW_TOUR) return
+    const t = window.setTimeout(() => setFolded(true), readMs(s.say[ua ? 0 : 1]))
+    return () => window.clearTimeout(t)
+  }, [step, busy, failed, pinned, folded, ua]) // eslint-disable-line react-hooks/exhaustive-deps
+  const open = () => { setFolded(false); setPinned(true) }
+  return <div className={folded ? 'tr-layer folded' : 'tr-layer'} aria-live="polite">
     <div className="tr-spot" ref={spot} />
-    <div className={'tr-card mood-' + (s.mood ?? 'point')} ref={card} data-place="center" role="dialog" aria-label={L('Тур платформою', 'Prohlídka platformy')}>
+    {folded && <div className="tr-chip" role="group" aria-label={L('Тур платформою', 'Prohlídka platformy')}>
+      <button type="button" className="tr-chip-open" onClick={open} aria-label={L('Показати підказку', 'Zobrazit nápovědu')}>
+        <img src={assistant} alt="" /><span>{step + 1} / {TOUR.length}</span></button>
+      {step > 0 && <button type="button" onClick={() => setStep(step - 1)} aria-label={L('Назад', 'Zpět')}>←</button>}
+      <button type="button" className="tr-next" onClick={() => last ? onClose(true) : setStep(step + 1)}>{last ? L('Готово 🎉', 'Hotovo 🎉') : L('Далі →', 'Dál →')}</button>
+    </div>}
+    <div className={'tr-card mood-' + (s.mood ?? 'point')} ref={card} data-place="center" hidden={folded} role="dialog" aria-label={L('Тур платформою', 'Prohlídka platformy')}>
       <img className="tr-avatar" src={assistant} alt="" />
       <div className="tr-bubble">
         <small className="tr-count">{L('крок', 'krok')} {step + 1} / {TOUR.length}</small>
@@ -79,6 +96,7 @@ export function PlatformTour({ language, step, setStep, onClose, demoId, ensureD
           : <p>{s.say[ua ? 0 : 1]}</p>}
         <div className="tr-dots" aria-hidden="true">{TOUR.map((_, i) => <span key={i} className={i === step ? 'on' : i < step ? 'past' : ''} />)}</div>
         <div className="tr-actions">
+          <button type="button" className="tr-fold" onClick={() => { setFolded(true); setPinned(true) }}>{L('Згорнути', 'Sbalit')}</button>
           <button type="button" className="tr-skip" onClick={() => onClose(last)}>{last ? L('Закрити', 'Zavřít') : L('Пропустити тур', 'Přeskočit')}</button>
           <span>
             {step > 0 && <button type="button" disabled={busy} onClick={() => setStep(step - 1)}>{L('Назад', 'Zpět')}</button>}

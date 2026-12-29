@@ -21,3 +21,18 @@
 @keyframes tr-jump{0%{transform:scale(.6) rotate(-8deg)}60%{transform:scale(1.12) rotate(4deg)}100%{transform:scale(1)}}
 @media (max-width:700px){.tr-card{grid-template-columns:64px minmax(0,1fr)}.tr-avatar{width:68px;height:68px}.tr-bubble p{font-size:14px}}
 @media (prefers-reduced-motion:reduce){.tr-avatar{animation:none!important}.tr-spot,.tr-card{transition:none}}
+/* Folded (phones / Telegram): a small chip at the bottom, the screen stays readable with only a light outline. */
+.tr-card[hidden]{display:none}
+.tr-fold{display:none}
+.tr-layer.folded .tr-spot{box-shadow:0 0 0 3px #b2d253,0 0 0 9999px rgba(12,28,20,.12)}
+.tr-chip{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:6px;padding:4px 6px 4px 4px;border:3px solid #17392b;border-radius:999px;background:#fffdf5;box-shadow:4px 4px 0 #17392b;pointer-events:auto;animation:tr-pop .25s ease}
+.tr-chip button{min-height:40px;padding:0 12px;border:2px solid #17392b;border-radius:999px;background:#fff;color:#17392b;font:inherit;font-weight:800;cursor:pointer}
+.tr-chip .tr-next{background:#17392b;color:#fff}
+.tr-chip .tr-chip-open{display:flex;align-items:center;gap:6px;padding:0 10px 0 0;border:0;background:none}
+.tr-chip-open img{width:44px;height:44px;object-fit:contain;animation:tr-bob 2.4s ease-in-out infinite}
+.tr-chip-open span{font-size:12px;font-weight:800;color:#6c963d}
+@keyframes tr-pop{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
+@media (max-width:700px){.tr-fold{display:inline;border:0!important;padding:0!important;background:none!important;color:#5c6b62!important;font-weight:700;text-decoration:underline}.tr-actions{row-gap:10px}}
+@media (prefers-reduced-motion:reduce){.tr-chip,.tr-chip-open img{animation:none!important}}
+/* One assistant at a time: the AI launcher (home and object screen) hides while the tour runs. */
+.tour-on .ai-launcher,.tour-on .ai-panel,.tour-on .launcher{display:none!important}
