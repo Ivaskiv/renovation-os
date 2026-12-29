@@ -110,7 +110,7 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
   const lockText = L.work_status !== 'not_started' ? 'Роботи вже йдуть: ціна й роботи для замовника зафіксовані (зміни — окремим додатком). «Мої витрати» змінюйте вільно.' : lc.status === 'loading' ? 'Завантажуємо стан кошторису…' : `Кошторис v${L.estimate_version} ${L.estimate_status === 'approved' ? 'погоджено' : 'надіслано'}: роботи й ціну змінює лише нова версія (крок 2 → «Нова версія»). «Мої витрати» змінюйте вільно.`
   const R = readiness(S)
   const dirty = status !== 'loading' && status !== 'loadError' && JSON.stringify(doc) !== JSON.stringify(saved)
-  const notes = assistantNotes(S, R)
+  const notes = assistantNotes(S, R, lang)
 
   const showToast = useCallback((text: string, undo?: () => void, userTerms?: string[]) => setToast({ text, undo, userTerms }), [])
   const briefDirty = Object.keys(briefDraft).length > 0
@@ -263,7 +263,7 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
   }
   function sendChat(question?: string) {
     const q = (question ?? chatText).trim(); if (!q) return
-    const reply = chatReply(q, S)
+    const reply = chatReply(q, S, undefined, lang)
     setChat(previous => [...previous, { who: 'me', text: q }, { who: 'ai', ...reply }])
     setChatText('')
     if (reply.autoTour) { setTour({ id: reply.autoTour, i: 0, fresh: true }); setDrawer(null) }
