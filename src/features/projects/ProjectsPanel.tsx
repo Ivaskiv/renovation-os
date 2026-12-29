@@ -1,4 +1,5 @@
 import type { ProjectBriefSummary } from '../estimates/types'
+import { getDemoMode, inMode } from '../../app/demoMode'
 import { SaveButton } from '../../shared/ui/SaveButton'
 import { useBackdropDismiss } from '../../shared/ui/useBackdropDismiss'
 import { projectColorMap } from '../crew/calendar'
@@ -186,7 +187,8 @@ export async function listProjects(client: ReturnType<typeof createClient>, tena
     ;({ data, error } = await table.select(projectColumns).eq('tenant_id', tenantId).order('created_at', { ascending: false }))
   }
   if (error || !Array.isArray(data)) throw new Error('Project list unavailable')
-  const projects = data.map(row => projectRecord(row, tenantId))
+  /* ДЕМО-режим: only ДЕМО objects; otherwise only real ones. The two never mix in one list. */
+  const projects = data.map(row => projectRecord(row, tenantId)).filter(p => inMode(p.name, getDemoMode()))
   return includeArchived ? projects : projects.filter(project => !project.archived_at)
 }
 async function changeProjectLifecycle(client: ReturnType<typeof createClient>, project: Project, action: 'archive' | 'restore') {

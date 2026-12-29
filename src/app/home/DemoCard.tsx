@@ -6,10 +6,10 @@ import type { Language } from '../../features/estimates'
    Demo is never counted anywhere; the owner deletes it at any time. */
 type Props = {
   client: ReturnType<typeof createClient>; tenantId: string; today: string; language: Language
-  demoId: string | null; onOpen: (id: string) => void; onChanged: () => void; onTour: () => void
+  demoId: string | null; demoMode: boolean; onOpen: (id: string) => void; onExit: () => void; onChanged: () => void; onTour: () => void
 }
 
-export function DemoCard({ client, tenantId, language, demoId, onOpen, onChanged, onTour }: Props) {
+export function DemoCard({ client, tenantId, language, demoId, demoMode, onOpen, onExit, onChanged, onTour }: Props) {
   const ua = language === 'ua', L = (u: string, c: string) => (ua ? u : c)
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [confirm, setConfirm] = useState(false)
 
@@ -28,9 +28,10 @@ export function DemoCard({ client, tenantId, language, demoId, onOpen, onChanged
         'Asistentka vytvoří DEMO firmu (stavba, 3 pracovníci, rozvrh, docházka, faktury) a za 5 minut vás provede všemi sekcemi. DEMO se nikde nepočítá.')}</p>
       <button type="button" className="home-btn primary" disabled={busy} onClick={onTour}>{L('Показати на ДЕМО — з помічницею', 'Ukázat na DEMO — s asistentkou')}</button>
     </> : <>
-      <p className="home-demo-text">{L('Позначено «ДЕМО ·». Можна змінювати як завгодно, у підсумки не потрапляє.', 'Označeno «ДЕМО ·». Můžete měnit cokoli, do součtů se nepočítá.')}</p>
+      <p className="home-demo-text">{demoMode ? L('Ви в ДЕМО-режимі: тут лише ДЕМО-дані. Змінюйте що завгодно — ваша справжня робота окремо.', 'Jste v DEMO režimu: jen DEMO data. Měňte cokoli — vaše skutečná práce je zvlášť.') : L('ДЕМО-компанія живе окремо: у ваших об’єктах, графіку, фактурах і звітах її немає. Відкрийте, щоб подивитися.', 'DEMO firma je zvlášť: ve vašich stavbách, rozvrhu, fakturách a výkazech není. Otevřete ji pro prohlídku.')}</p>
       <div className="home-demo-actions">
-        <button type="button" className="home-btn primary" disabled={busy} onClick={() => onOpen(demoId)}>{L('Відкрити ДЕМО', 'Otevřít DEMO')}</button>
+        {demoMode ? <button type="button" className="home-btn primary" disabled={busy} onClick={onExit}>{L('Вийти з ДЕМО', 'Opustit DEMO')}</button>
+          : <button type="button" className="home-btn primary" disabled={busy} onClick={() => onOpen(demoId)}>{L('Відкрити ДЕМО', 'Otevřít DEMO')}</button>}
         <button type="button" className="home-btn" disabled={busy} onClick={onTour}>{L('Пройти тур', 'Prohlídka')}</button>
         {!confirm ? <button type="button" className="home-btn" disabled={busy} onClick={() => setConfirm(true)}>{L('Видалити ДЕМО', 'Smazat DEMO')}</button>
           : <button type="button" className="home-btn danger" disabled={busy} onClick={() => void remove()}>{busy ? L('Видаляємо…', 'Mažeme…') : L('Так, видалити все ДЕМО', 'Ano, smazat celé DEMO')}</button>}

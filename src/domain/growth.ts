@@ -16,10 +16,10 @@ export const TARGET_PCT = 25
 const lumpOf = (r: ProfitRowInput) => r.unit === 'паушально' || String(r.qty).trim() === ''
 
 /* Every kind of work across approved objects. fairPrice = unit price that leaves TARGET_PCT after labor. */
-export function workKinds(objects: GrowthObject[], norms: Record<string, number>, crew: Crew): WorkKind[] {
+export function workKinds(objects: GrowthObject[], norms: Record<string, number>, crew: Crew, demoMode = false): WorkKind[] {
   const map = new Map<string, WorkKind & { ids: Set<string>; cost: number; priced: number }>()
   for (const o of objects) {
-    if (isDemoName(o.name) || o.estimateStatus !== 'approved') continue
+    if (isDemoName(o.name) !== demoMode || o.estimateStatus !== 'approved') continue
     for (const r of o.rows) {
       const lump = lumpOf(r), key = normKey(r.name, r.unit, lump)
       const p = rowProfit(r, norms[key] ?? typicalNorm(r.name, r.unit), crew)
@@ -57,10 +57,10 @@ export type Signal = { kind: 'overdue' | 'waiting' | 'unsent'; text: [string, st
 type Inv = { projectId: string; projectName: string; amountCents: number; status: string; dueOn: string }
 
 /* Money to act on today: overdue invoices, estimates without an answer for 5+ days, approved objects never invoiced. */
-export function moneySignals(objects: GrowthObject[], invoices: Inv[], today: string): Signal[] {
+export function moneySignals(objects: GrowthObject[], invoices: Inv[], today: string, demoMode = false): Signal[] {
   const out: Signal[] = []
-  const real = objects.filter(o => !isDemoName(o.name))
-  const late = invoices.filter(i => i.status === 'issued' && i.dueOn < today && !isDemoName(i.projectName))
+  const real = objects.filter(o => isDemoName(o.name) === demoMode)
+  const late = invoices.filter(i => i.status === 'issued' && i.dueOn < today && isDemoName(i.projectName) === demoMode)
   if (late.length) out.push({ kind: 'overdue', amountCents: late.reduce((s, i) => s + i.amountCents, 0),
     text: [`Прострочені фактури: ${late.length}. Нагадайте замовникам про оплату.`, `Faktury po splatnosti: ${late.length}. Připomeňte zákazníkům platbu.`] })
   for (const o of real) {
@@ -73,8 +73,8 @@ export function moneySignals(objects: GrowthObject[], invoices: Inv[], today: st
 }
 
 /* Customers to ask for a review: work accepted (signed handover) or finished, with a phone or e-mail. */
-export function reviewCandidates(objects: GrowthObject[]) {
-  return objects.filter(o => !isDemoName(o.name) && (o.accepted || o.workStatus === 'finished') && o.customer.trim())
+export function reviewCandidates(objects: GrowthObject[], demoMode = false) {
+  return objects.filter(o => isDemoName(o.name) === demoMode && (o.accepted || o.workStatus === 'finished') && o.customer.trim())
     .map(o => ({ id: o.id, name: o.name, customer: o.customer, phone: phoneOf(o.contact), email: /[^\s,;]+@[^\s,;]+\.[a-z]{2,}/i.exec(o.contact)?.[0] ?? null }))
 }
 export function phoneOf(contact: string): string | null {

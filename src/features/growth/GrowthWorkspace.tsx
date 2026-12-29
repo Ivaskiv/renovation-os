@@ -9,6 +9,7 @@ import { toScreenModel } from '../../domain/objectScreenAdapter'
 import { crowns } from '../../domain/portfolio'
 import { validWorkingEstimate } from '../estimates/utils/estimate'
 import type { PayKind } from '../../domain/payroll'
+import { getDemoMode } from '../../app/demoMode'
 import '../invoices/invoices.css'
 import './growth.css'
 
@@ -37,7 +38,7 @@ async function load(client: Client, tenantId: string): Promise<Data> {
   const docs = new Map(estimates.map(e => [str(e.project_id), e.document]))
   const accepted = new Set(handovers.filter(h => h.kind === 'final' && h.status === 'signed').map(h => str(h.project_id)))
   const names = new Map(projects.map(p => [str(p.id), str(p.name)]))
-  const workers: ProfitWorker[] = members.filter(m => m.active !== false && !m.is_demo).map(m => ({ id: str(m.id), name: str(m.name), rateKc: m.hourly_rate_cents ? Number(m.hourly_rate_cents) / 100 : null, speed: Number(m.speed ?? 1) || 1, kind: (str(m.engagement) || 'unset') as PayKind }))
+  const workers: ProfitWorker[] = members.filter(m => m.active !== false && !!m.is_demo === getDemoMode()).map(m => ({ id: str(m.id), name: str(m.name), rateKc: m.hourly_rate_cents ? Number(m.hourly_rate_cents) / 100 : null, speed: Number(m.speed ?? 1) || 1, kind: (str(m.engagement) || 'unset') as PayKind }))
   return {
     objects: projects.map(p => {
       const doc = docs.get(str(p.id))
@@ -66,11 +67,12 @@ export function GrowthWorkspace({ client, tenantId, language, onOpenProject, onN
     return () => { live = false }
   }, [client, tenantId])
 
-  const kinds = useMemo(() => data ? workKinds(data.objects, data.norms, data.crew) : [], [data])
+  const [demo] = useState(getDemoMode)
+  const kinds = useMemo(() => data ? workKinds(data.objects, data.norms, data.crew, demo) : [], [data, demo])
   const advice = useMemo(() => workAdvice(kinds), [kinds])
-  const signals = useMemo(() => data ? moneySignals(data.objects, data.invoices, today) : [], [data, today])
-  const candidates = useMemo(() => data ? reviewCandidates(data.objects) : [], [data])
-  const done = data ? data.objects.filter(o => !o.name.startsWith('ДЕМО') && (o.workStatus === 'finished' || o.accepted)).length : 0
+  const signals = useMemo(() => data ? moneySignals(data.objects, data.invoices, today, demo) : [], [data, today, demo])
+  const candidates = useMemo(() => data ? reviewCandidates(data.objects, demo) : [], [data, demo])
+  const done = data ? data.objects.filter(o => o.name.startsWith('ДЕМО') === demo && (o.workStatus === 'finished' || o.accepted)).length : 0
   const post = data ? leadPost(postLang, { company: data.company.name, city: data.company.city, phone: data.company.phone, trades: data.trades.map(t => t[postLang]), done }) : ''
   const pct = (v: number | null) => v === null ? '—' : v.toLocaleString(ua ? 'uk-UA' : 'cs-CZ') + ' %'
   const unit = (u: string, lump: boolean) => lump ? L('за роботу', 'za práci') : '/' + u

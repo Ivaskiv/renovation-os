@@ -29,7 +29,7 @@ import { ownerFeedback } from '../features/feedback/ownerFeedback'
 import { PlatformTour } from '../features/tour/PlatformTour'
 import { ensureDemo } from '../features/tour/demoApi'
 import { readProgress, tourKey } from '../domain/platformTour'
-import { isDemoName } from '../domain/demoWorkspace'
+import { setDemoMode, useDemoMode } from './demoMode'
 import { pragueToday, useHomeFacts } from './home/useHomeFacts'
 import type { NavigationState, Section } from './navigation'
 import assistantIcon from '../../references/renovation-ai-assistant.png'
@@ -189,6 +189,19 @@ export function Dashboard({ onSignOut, identity, client }: { onSignOut: () => vo
   const t = copy[language]
 
   const [projectRevision, setProjectRevision] = useState(0)
+  /* ДЕМО-режим (app/demoMode): real and ДЕМО data never share a screen; switching rebuilds the workspace. */
+  const demoMode = useDemoMode()
+  const [demoId, setDemoId] = useState<string | null>(null)
+  useEffect(() => {
+    let live = true
+    void (async () => { const { data } = await client.from('projects').select('id').eq('tenant_id', identity.tenantId).eq('is_demo', true).limit(1); if (live) setDemoId((data?.[0] as { id?: string } | undefined)?.id ?? null) })()
+    return () => { live = false }
+  }, [client, identity.tenantId, projectRevision])
+  function switchDemo(on: boolean, then?: () => void) {
+    setDemoMode(on); setProjectResult({ status: 'loading', projects: [] }); setProjectRevision(value => value + 1)
+    setLastProjectRoute({ section: 'projects', projectId: null, workspace: 'estimate', invalid: false })
+    if (then) setTimeout(then, 0); else navigate('overview')
+  }
   const [projectResult, setProjectResult] = useState<{ status: 'loading' | 'ready' | 'error'; projects: Awaited<ReturnType<typeof listProjects>> }>({ status: 'loading', projects: [] })
   const projectColors = projectColorMap(projectResult.projects.map(project => project.id))
   const showOverview = !projectsView && !plansView && !accountView && active !== 'shifts' && active !== 'dna' && active !== 'finance' && active !== 'invoices' && active !== 'reports' && active !== 'handover' && active !== 'growth'
@@ -203,7 +216,7 @@ export function Dashboard({ onSignOut, identity, client }: { onSignOut: () => vo
       catch { if (current) setProjectResult({ status: 'error', projects: [] }) }
     })
     return () => { current = false }
-  }, [client, identity.tenantId, showOverview, projectRevision])
+  }, [client, identity.tenantId, showOverview, projectRevision, demoMode])
 
   const estimateGuard = useRef<EstimateLeaveGuard | null>(null)
   const registerEstimateGuard = useCallback((guard: EstimateLeaveGuard | null) => { estimateGuard.current = guard }, [])
@@ -269,20 +282,22 @@ export function Dashboard({ onSignOut, identity, client }: { onSignOut: () => vo
           })}
         </nav>
         <button type="button" className="sidebar-feedback" onClick={() => setFeedbackOpen(true)}><span aria-hidden="true">💬</span><span>{language === 'ua' ? 'Відгуки' : 'Napište nám'}</span></button>
-        {tourStep !== null && <PlatformTour language={language} step={tourStep} demoId={projectResult.projects.find(p => isDemoName(p.name))?.id ?? null}
+        {tourStep !== null && <PlatformTour language={language} step={tourStep} demoId={demoId}
           setStep={n => { setTourStep(n); try { localStorage.setItem(tourKey(identity.tenantId), JSON.stringify({ step: n, done: false })) } catch { /* private mode */ } }}
-          onClose={done => { try { localStorage.setItem(tourKey(identity.tenantId), JSON.stringify({ step: done ? 0 : tourStep, done })) } catch { /* private mode */ } setTourStep(null); setProjectRevision(value => value + 1) }}
+          onClose={done => { try { localStorage.setItem(tourKey(identity.tenantId), JSON.stringify({ step: done ? 0 : tourStep, done })) } catch { /* private mode */ } setTourStep(null); switchDemo(false) }}
           ensureDemo={async () => { const id = await ensureDemo(client, identity.tenantId, todayIso); setProjectRevision(value => value + 1); return id }}
           navigate={navigate} openObject={id => applyNavigation({ section: 'projects', projectId: id, workspace: 'estimate', invalid: false }, 'push')} />}
         {feedbackOpen && <FeedbackDialog lang={language} send={ownerFeedback(client, identity.tenantId, identity.userId)} onClose={() => setFeedbackOpen(false)} />}
         <button type="button" className="sidebar-bottom owner-account-link" onClick={openOwnerAccount}><span className="avatar" aria-hidden="true">{Array.from(identity.companyName)[0].toLocaleUpperCase()}</span><span className="sidebar-identity"><strong>{identity.companyName}</strong><small>{language === 'ua' ? 'Кабінет власника' : 'Účet majitele'}</small></span></button>
       </aside>
 
-      <main className="main" id="overview">
+      <main className="main" id="overview" key={demoMode ? 'demo' : 'real'}>
+        {demoMode && <div className="demo-banner" role="status"><span>🧪 {language === 'ua' ? 'ДЕМО-режим: ви бачите лише ДЕМО-компанію. Ваші справжні об’єкти, бригада й гроші тут не показуються і не змінюються.' : 'DEMO režim: vidíte jen DEMO firmu. Vaše skutečné stavby, parta a peníze se zde nezobrazují a nemění.'}</span>
+          <button type="button" onClick={() => { setTourStep(null); switchDemo(false) }}>{language === 'ua' ? 'Вийти з ДЕМО' : 'Opustit DEMO'}</button></div>}
         <header className="topbar"><span className="topbar-company">{identity.companyName}</span><div className="topbar-right"><details className="profile-menu"><summary aria-label={language === 'ua' ? 'Профіль' : 'Profil'}><span className="avatar" aria-hidden="true">{Array.from(identity.companyName)[0].toLocaleUpperCase()}</span></summary><div className="profile-panel"><strong>{identity.companyName}</strong>{identity.email && <span>{identity.email}</span>}<button type="button" className="dashboard-signout" onClick={event => { event.currentTarget.closest('details')?.removeAttribute('open'); openOwnerAccount() }}>{language === 'ua' ? 'КАБІНЕТ ВЛАСНИКА' : 'ÚČET MAJITELE'}</button><button type="button" className="dashboard-signout" onClick={event => { event.currentTarget.closest('details')?.removeAttribute('open'); guardEstimateExit(() => { setProjectsView(false); setAccountView(false); setPlansView(true); window.scrollTo({ top: 0, behavior: 'smooth' }) }) }}>{language === 'ua' ? 'ТАРИФИ' : 'TARIFY'}</button><button type="button" className="dashboard-signout" onClick={() => guardEstimateExit(onSignOut)}>{language === 'ua' ? 'ВИЙТИ' : 'ODHLÁSIT SE'}</button></div></details><div className="languages" aria-label="Language"><button type="button" className={language === 'ua' ? 'selected' : ''} aria-pressed={language === 'ua'} onClick={() => setLanguage('ua')}>UA</button><button type="button" className={language === 'cz' ? 'selected' : ''} aria-pressed={language === 'cz'} onClick={() => setLanguage('cz')}>CZ</button></div></div></header>
         <div className="content dashboard-home" hidden={!showOverview}>
           <HomeOverview language={language} companyName={identity.companyName} now={today} today={todayIso} projects={projectResult} facts={homeFacts} colors={projectColors} onOpen={openProject} onNew={() => { setProjectAction(true); navigate('projects') }} onCrew={() => navigate('shifts')} onAll={() => navigate('projects')}
-            demo={projectResult.status === 'ready' ? <DemoCard client={client} tenantId={identity.tenantId} today={todayIso} language={language} demoId={projectResult.projects.find(p => isDemoName(p.name))?.id ?? null} onOpen={openProject} onChanged={() => { setProjectResult({ status: 'loading', projects: [] }); setProjectRevision(value => value + 1) }} onTour={() => { let p = readProgress(null); try { p = readProgress(localStorage.getItem(tourKey(identity.tenantId))) } catch { /* private mode */ } setTourStep(p.done ? 0 : p.step) }} /> : null} />
+            demo={projectResult.status === 'ready' ? <DemoCard client={client} tenantId={identity.tenantId} today={todayIso} language={language} demoId={demoId} demoMode={demoMode} onOpen={id => switchDemo(true, () => openProject(id))} onExit={() => switchDemo(false)} onChanged={() => switchDemo(false)} onTour={() => { let p = readProgress(null); try { p = readProgress(localStorage.getItem(tourKey(identity.tenantId))) } catch { /* private mode */ } const step = p.done ? 0 : p.step; switchDemo(true, () => setTourStep(step)) }} /> : null} />
           <footer><span>RENOVATION OS <b> / </b> {t.footer}</span></footer>
         </div>
         {active === 'shifts' && !projectsView && !plansView && !accountView && <CrewWorkspace key={identity.tenantId} client={client} tenantId={identity.tenantId} language={language} loadProjects={listProjects} onOpenProject={openProject} onDeleteProject={item => projectCardAction(item, 'delete')} onArchiveProject={item => projectCardAction(item, 'archive')} onNewProject={() => { setProjectAction(true); navigate('projects') }} />}
