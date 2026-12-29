@@ -37,12 +37,12 @@ export function filterInvoices(list: ListInvoice[], filter: InvoiceFilter, searc
   })
 }
 
-export function invoiceListTotals(list: ListInvoice[], today: string) {
+export function invoiceListTotals(list: ListInvoice[], today: string, demoMode = false) {
   const t = { issuedCents: 0, paidCents: 0, openCents: 0, overdueCents: 0, overdueCount: 0, count: { all: 0, open: 0, overdue: 0, paid: 0, cancelled: 0 } as Record<InvoiceFilter, number> }
   for (const i of list) {
     const s = invoiceState(i, today), demo = isDemoName(i.projectName)
     t.count.all++; t.count[s]++; if (s === 'overdue') t.count.open++
-    if (demo || s === 'cancelled') continue
+    if (demo !== demoMode || s === 'cancelled') continue
     t.issuedCents += i.amountCents
     if (s === 'paid') t.paidCents += i.amountCents
     else { t.openCents += i.amountCents; if (s === 'overdue') { t.overdueCents += i.amountCents; t.overdueCount++ } }

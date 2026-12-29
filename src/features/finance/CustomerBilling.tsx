@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { createClient } from '@supabase/supabase-js'
 import { billingCalendar, DUE_DAYS, monthEnd, monthName, monthlySuggestions, type BillingInvoice, type BillingProject, type MonthWork } from '../../domain/monthlyBilling'
-import { isDemoName } from '../../domain/demoWorkspace'
+import { getDemoMode, inMode } from '../../app/demoMode'
 import { averageRate, HOURS_PER_DAY, laborCents } from '../../domain/schedulePlanner'
 import { contractPriceCents, crowns } from '../../domain/portfolio'
 import { lifecycleError, type Invoice } from '../objectScreen/useLifecycle'
@@ -45,7 +45,7 @@ async function loadBilling(client: Client, tenantId: string, today: string): Pro
   const logged = byMonth(logs, r => Number(r.hours ?? 0) / HOURS_PER_DAY), planned = byMonth(assigned, () => 1)
   const work = [...new Set([...logged.keys(), ...planned.keys()])].map(k => ({ projectId: k.split('|')[0], month: k.split('|')[1], days: Math.max(logged.get(k) ?? 0, planned.get(k) ?? 0) }))
   /* ДЕМО is never part of billing: its object, work and invoices are left out. */
-  const real = projects.filter(p => !isDemoName(str(p.name))), realIds = new Set(real.map(p => str(p.id)))
+  const real = projects.filter(p => inMode(str(p.name), getDemoMode())), realIds = new Set(real.map(p => str(p.id)))
   return {
     periods, work: work.filter(w => realIds.has(w.projectId)),
     projects: real.map(p => {

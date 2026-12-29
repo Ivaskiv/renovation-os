@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { createClient } from '@supabase/supabase-js'
 import { daysLate, filterInvoices, invoiceListTotals, invoiceState, issueMonths, type InvoiceFilter, type ListInvoice } from '../../domain/invoiceList'
 import { isDemoName } from '../../domain/demoWorkspace'
+import { getDemoMode, inMode } from '../../app/demoMode'
 import { crowns } from '../../domain/portfolio'
 import { lifecycleError, type Invoice } from '../objectScreen/useLifecycle'
 import { czDate, invoiceDocKind, printInvoice } from '../objectScreen/invoicePdf'
@@ -23,7 +24,8 @@ async function load(client: Client, tenantId: string): Promise<Full[]> {
   if (inv.error) throw inv.error
   if (proj.error) throw proj.error
   const names = new Map(((proj.data ?? []) as { id: string; name: string }[]).map(p => [p.id, p.name]))
-  return ((inv.data ?? []) as (Invoice & { project_id: string })[]).map(r => ({
+  const demo = getDemoMode()
+  return ((inv.data ?? []) as (Invoice & { project_id: string })[]).filter(r => inMode(names.get(r.project_id), demo)).map(r => ({
     id: r.id, projectId: r.project_id, projectName: names.get(r.project_id) ?? '—', number: r.number, kind: r.kind, title: r.title,
     amountCents: Number(r.amount_cents) || 0, issuedOn: r.issued_on, dueOn: r.due_on, paidOn: r.paid_on, status: r.status, raw: r,
   }))
@@ -43,7 +45,7 @@ export function InvoicesWorkspace({ client, tenantId, language, onOpenProject }:
     return () => { live = false }
   }, [client, tenantId, revision])
 
-  const totals = useMemo(() => invoiceListTotals(list ?? [], today), [list, today])
+  const totals = useMemo(() => invoiceListTotals(list ?? [], today, getDemoMode()), [list, today])
   const shown = useMemo(() => filterInvoices(list ?? [], filter, search, today, month) as Full[], [list, filter, search, today, month])
   const months = useMemo(() => issueMonths(list ?? []), [list])
 

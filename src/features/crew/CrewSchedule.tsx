@@ -8,7 +8,7 @@ import { CrewDayView } from './CrewDayView'
 import { CrewMemberDialog } from './CrewMemberDialog'
 import { PortalLinkCard } from '../portal/PortalLinkCard'
 import { VoiceWorkerCard } from './VoiceWorkerCard'
-import { isDemoName } from '../../domain/demoWorkspace'
+import { getDemoMode, inMode } from '../../app/demoMode'
 import { CrewContact } from './CrewContact'
 import { tomorrowIso } from '../../domain/messaging'
 import { rateLabel, skillNames, type Specialization } from '../../domain/crew'
@@ -64,7 +64,10 @@ export function CrewSchedule({ client, tenantId, onOpenProject }: Props) {
     ])
     if (m.error || p.error || a.error) throw m.error ?? p.error ?? a.error
     setTomorrowPlan((t.data ?? []) as Assignment[]); setCompany(String((c.data as { name?: unknown } | null)?.name ?? ''))
-    setMembers((m.data ?? []) as CrewMember[]); setProjects((p.data ?? []) as ScheduleProject[]); setAssignments((a.data ?? []) as Assignment[])
+    /* ДЕМО-режим: ДЕМО people and objects only; otherwise real ones only — never both in one schedule. */
+    const demo = getDemoMode()
+    const ms = ((m.data ?? []) as CrewMember[]).filter(x => inMode(x.name, demo)), ids = new Set(ms.map(x => x.id))
+    setMembers(ms); setProjects(((p.data ?? []) as ScheduleProject[]).filter(x => inMode(x.name, demo))); setAssignments(((a.data ?? []) as Assignment[]).filter(x => ids.has(x.member_id)))
   }, [client, tenantId, days, prevDays])
 
   useEffect(() => {
@@ -147,7 +150,7 @@ export function CrewSchedule({ client, tenantId, onOpenProject }: Props) {
       {message && <p className="cs-msg" role="status">{message}</p>}
     </section>
 
-    <SchedulePlanner client={client} tenantId={tenantId} members={members.filter(m => !isDemoName(m.name))} projects={open.filter(p => !isDemoName(p.name))} today={today} version={assignments} busy={busy} short={short} onApply={(cells, msg) => void run(() => table('crew_assignments').insert(cells.map(c => ({ ...c, tenant_id: tenantId }))), msg)} />
+    <SchedulePlanner client={client} tenantId={tenantId} members={members} projects={open} today={today} version={assignments} busy={busy} short={short} onApply={(cells, msg) => void run(() => table('crew_assignments').insert(cells.map(c => ({ ...c, tenant_id: tenantId }))), msg)} />
 
     <aside className="cs-side">
       <section className="crew-panel"><h2>Сигнали власнику</h2>{signals.length === 0 ? <p>Конфліктів на цьому тижні немає.</p> :

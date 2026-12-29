@@ -5,6 +5,7 @@ import { handoverWorks } from '../../domain/handover'
 import { validWorkingEstimate } from '../estimates/utils/estimate'
 import { readDnaTerms } from '../dna/service'
 import { ownerTermsMap } from '../../domain/i18n/dna'
+import { getDemoMode, inMode } from '../../app/demoMode'
 
 export type Client = ReturnType<typeof createClient>
 export type HandoverProject = { id: string; name: string; customer: string; contact: string; address: string; workStatus: string; works: HandoverWork[] }
@@ -26,7 +27,7 @@ export async function loadHandovers(client: Client, tenantId: string): Promise<H
   ])
   const docs = new Map(estimates.map(e => [str(e.project_id), e.document]))
   return {
-    projects: projects.map(p => {
+    projects: projects.filter(p => inMode(str(p.name), getDemoMode())).map(p => {
       const doc = docs.get(str(p.id))
       return { id: str(p.id), name: str(p.name), customer: str(p.customer_name), contact: str(p.customer_contact), address: str(p.project_address), workStatus: str(p.work_status), works: validWorkingEstimate(doc) ? handoverWorks(doc) : [] }
     }),

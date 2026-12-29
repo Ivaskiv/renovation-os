@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { createClient } from '@supabase/supabase-js'
 import { buildReport, reportCsv, reportMonths, type ReportInvoice, type ReportLog, type ReportPeriod, type ReportProject, type ReportReceipt } from '../../domain/reports'
 import { ReceiptsPanel, type Receipt } from './ReceiptsPanel'
+import { getDemoMode } from '../../app/demoMode'
 import '../files/files.css'
 import { contractPriceCents, crowns } from '../../domain/portfolio'
 import { costForecast } from '../../domain/objectScreen'
@@ -52,7 +53,7 @@ async function load(client: Client, tenantId: string): Promise<Data> {
     invoices: invoices.map(i => ({ projectId: str(i.project_id), amountCents: num(i.amount_cents), status: str(i.status) as ReportInvoice['status'], issuedOn: str(i.issued_on), paidOn: str(i.paid_on) || null })),
     logs: logs.map(l => ({ projectId: str(l.project_id) || null, memberId: str(l.member_id), workDate: str(l.work_date), hours: num(l.hours), rateCents: l.rate_cents == null ? null : num(l.rate_cents) })),
     kinds: new Map(members.map(m => [str(m.id), (str(m.engagement) || 'unset') as PayKind])),
-    receipts: files.map(f => ({ ...(f as unknown as Receipt), projectName: names.get(str(f.project_id)) ?? '—', memberName: people.get(str(f.member_id)) ?? null })).sort((a, b) => b.created_at.localeCompare(a.created_at)),
+    receipts: files.filter(f => (names.get(str(f.project_id)) ?? '').startsWith('ДЕМО') === getDemoMode()).map(f => ({ ...(f as unknown as Receipt), projectName: names.get(str(f.project_id)) ?? '—', memberName: people.get(str(f.member_id)) ?? null })).sort((a, b) => b.created_at.localeCompare(a.created_at)),
   }
 }
 
@@ -72,7 +73,7 @@ export function ReportsWorkspace({ client, tenantId, language, onOpenProject }: 
 
   const period: ReportPeriod = periodKey === 'all' ? 'all' : { month: periodKey }
   const months = useMemo(() => data ? reportMonths(data.invoices, data.logs, today) : [today.slice(0, 7)], [data, today])
-  const report = useMemo(() => data ? buildReport(data.projects, data.invoices, data.logs, data.kinds, periodKey === 'all' ? 'all' : { month: periodKey }, confirmed(data.receipts)) : null, [data, periodKey])
+  const report = useMemo(() => data ? buildReport(data.projects, data.invoices, data.logs, data.kinds, periodKey === 'all' ? 'all' : { month: periodKey }, confirmed(data.receipts), getDemoMode()) : null, [data, periodKey])
   const monthLabel = (m: string) => new Intl.DateTimeFormat(ua ? 'uk-UA' : 'cs-CZ', { month: 'long', year: 'numeric' }).format(new Date(m + '-15T12:00:00Z'))
   const all = period === 'all', t = report?.total
   const pct = (v: number | null) => v === null ? '—' : v.toLocaleString(ua ? 'uk-UA' : 'cs-CZ') + ' %'

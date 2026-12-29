@@ -23,8 +23,8 @@ const inPeriod = (date: string | null, p: ReportPeriod) => !!date && (p === 'all
 
 /* Month: invoiced in the month minus labor of the month minus confirmed receipts of the month.
    Whole time: contract minus all labor minus own costs — the estimate's, or the receipts when they are higher. */
-export function buildReport(projects: ReportProject[], invoices: ReportInvoice[], logs: ReportLog[], kinds: Map<string, PayKind>, period: ReportPeriod, receipts: ReportReceipt[] = []) {
-  const real = projects.filter(p => !isDemoName(p.name))
+export function buildReport(projects: ReportProject[], invoices: ReportInvoice[], logs: ReportLog[], kinds: Map<string, PayKind>, period: ReportPeriod, receipts: ReportReceipt[] = [], demoMode = false) {
+  const real = projects.filter(p => isDemoName(p.name) === demoMode)
   const rows: ReportRow[] = real.map(p => {
     const inv = invoices.filter(i => i.projectId === p.id && i.status !== 'cancelled')
     const invoicedCents = inv.filter(i => inPeriod(i.issuedOn, period)).reduce((s, i) => s + i.amountCents, 0)

@@ -1,4 +1,3 @@
-import { isDemoName } from '../../domain/demoWorkspace'
 import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Language } from '../../features/estimates'
@@ -26,11 +25,11 @@ export function HomeOverview({ language, companyName, now, today, projects, fact
     const f = facts.lifecycle.get(p.id) ?? {}
     return { id: p.id, name: p.name, customer: p.customer_name, createdAt: f.createdAt ?? null, estimateStatus: f.estimateStatus ?? 'draft', estimateVersion: f.estimateVersion ?? 1, sentAt: f.sentAt ?? null, workStatus: f.workStatus ?? 'not_started', approvedCents: f.approvedCents ?? null, documentPrice: f.documentPrice ?? null }
   })), [projects.projects, facts.lifecycle])
-  /* ДЕМО is listed (to explore it) but never counted: not in attention, money, sites or counters. */
-  const real = all.filter(p => !isDemoName(p.name)), realIds = new Set(real.map(p => p.id))
+  /* The list holds one mode only (real or ДЕМО — see app/demoMode), so everything here is counted. */
+  const real = all, realIds = new Set(real.map(p => p.id))
   const realInvoices = facts.invoices.filter(i => realIds.has(i.projectId))
   const active = real.filter(p => stageOf(p) !== 'done')
-  const shown = all.filter(p => isDemoName(p.name) ? filter === 'all' || filter === 'active' : matchesFilter(stageOf(p), filter))
+  const shown = all.filter(p => matchesFilter(stageOf(p), filter))
   const attention = known ? attentionItems(active, realInvoices, today) : []
   const money = moneySummary(real, realInvoices, today)
   const sites = todaySites(facts.today.filter(a => realIds.has(a.projectId)), real)

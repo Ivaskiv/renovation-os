@@ -12,7 +12,7 @@ import { TravelSettings } from './TravelSettings'
 import { QuickMember } from './QuickMember'
 import { TimesheetImport } from './TimesheetImport'
 import { DEMO_MEMBERS, DEMO_PROJECTS, demoMonth } from '../../domain/payrollDemo'
-import { isDemoName } from '../../domain/demoWorkspace'
+import { getDemoMode, inMode } from '../../app/demoMode'
 
 type Client = ReturnType<typeof createClient>
 type Done = PromiseLike<{ error: { message: string } | null }>
@@ -57,11 +57,12 @@ export function PayrollMonth({ client, tenantId, language }: Props) {
       if (!current) return
       if (m.error || w.error || pm.error) { setLoad(w.error?.code === '42P01' || m.error?.code === '42703' || pm.error?.code === '42P01' ? 'missing' : 'error'); return }
       const row = pm.data as { status: MonthStatus; version: number } | null
-      /* ДЕМО never enters payroll: demo workers, demo objects and their hours are left out (and said so below). */
+      /* Payroll of the current mode only: real payroll never contains ДЕМО people, objects or hours (and the other way round). */
+      const demo = getDemoMode()
       const allMembers = (m.data ?? []) as PayMember[], allProjects = (p.data ?? []) as { id: string; name: string }[]
-      const demoMembers = new Set(allMembers.filter(x => isDemoName(x.name)).map(x => x.id)), demoProjects = new Set(allProjects.filter(x => isDemoName(x.name)).map(x => x.id))
+      const demoMembers = new Set(allMembers.filter(x => !inMode(x.name, demo)).map(x => x.id)), demoProjects = new Set(allProjects.filter(x => !inMode(x.name, demo)).map(x => x.id))
       const realWork = <T extends { member_id: string; project_id: string | null }>(x: T) => !demoMembers.has(x.member_id) && !(x.project_id && demoProjects.has(x.project_id))
-      setDemoHidden(demoMembers.size)
+      setDemoHidden(0)
       setState({ members: allMembers.filter(x => !demoMembers.has(x.id)), projects: new Map(allProjects.filter(x => !demoProjects.has(x.id)).map(x => [x.id, x.name])),
         logs: ((w.data ?? []) as Worklog[]).filter(realWork), plan: ((a.data ?? []) as State['plan']).filter(realWork), status: row?.status ?? 'draft', version: row?.version ?? 1,
         months: monthsWithData(((wd.data ?? []) as { work_date: string }[]).map(x => x.work_date), ((pd.data ?? []) as { month: string }[]).map(x => x.month)),
