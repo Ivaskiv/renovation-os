@@ -16,11 +16,12 @@ const kc = (cents: number) => Math.round(cents / 100).toLocaleString('cs-CZ') + 
 const day = (iso: string | null) => iso ? new Date(iso.slice(0, 10) + 'T12:00:00Z').toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '—'
 const weekday = (iso: string, lang: Lang) => new Date(iso + 'T12:00:00Z').toLocaleDateString(lang === 'ua' ? 'uk-UA' : 'cs-CZ', { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' })
 
-export function PortalPage({ token, call = portalCall, today: fixedToday }: { token: string; call?: Call; today?: string }) {
+export function PortalPage({ token, call = portalCall, today: fixedToday, session: given }: { token: string; call?: Call; today?: string; session?: string }) {
   const [today] = useState(() => fixedToday ?? new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Prague' }))
   const [lang, setLang] = useState<Lang>(() => read('ros-portal-lang') === 'ua' ? 'ua' : 'cz')
   const L = (cz: string, ua: string) => lang === 'ua' ? ua : cz
-  const [session, setSession] = useState<string | null>(() => read(sessionKey(token)))
+  /* `session` comes from the Telegram Mini App (already proven by Telegram); otherwise from this device. */
+  const [session, setSession] = useState<string | null>(() => given ?? read(sessionKey(token)))
   const [view, setView] = useState<PortalView | null>(null)
   const [feedback, setFeedback] = useState(false)
   const [state, setState] = useState<'idle' | 'busy' | 'error'>('idle')
