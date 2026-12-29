@@ -25,6 +25,7 @@ export type Store = {
   confirmContact?: (chatId: number, phone: string) => Promise<CrewLink>
   unlinkCrew?: (chatId: number) => Promise<number>
   whoami?: (chatId: number) => Promise<Who>
+  adminReview?: (chatId: number, request: string, approve: boolean) => Promise<{ status: string; company?: string }>
 }
 export type NotifyStore = {
   pending: () => Promise<PendingEvent[]>
@@ -32,6 +33,8 @@ export type NotifyStore = {
   linkedChats: () => Promise<number[]>
   digest: (chatId: number) => Promise<Digest[]>
   crewEvening?: () => Promise<CrewEvening[]>
+  outbox?: () => Promise<{ id: number; chat_id: number; text: string; markup: unknown }[]>
+  markOutbox?: (ids: number[]) => Promise<void>
 }
 
 const KEYBOARD = { keyboard: [[{ text: 'Сьогодні' }]], resize_keyboard: true }
@@ -128,6 +131,14 @@ export function createWebhookHandler(settings: Settings, call: TelegramCall, sto
         await call('answerCallbackQuery', { callback_query_id: cq.id })
         if (typeof cq.message.message_id === 'number') await call('editMessageReplyMarkup', { chat_id: chatId, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [] } })
         for (const r of await handleFileCallback(files, chatId, cq.data.slice(0, 64))) await call('sendMessage', { chat_id: chatId, text: r.text, ...(r.extra ?? {}) })
+        return
+      }
+      /* TG-SIGNUP: a platform admin approves or rejects a company request with one tap. The database checks the admin. */
+      if (cq && typeof cq.data === 'string' && /^adm:[yn]:[0-9a-f-]{36}$/.test(cq.data) && store?.adminReview && typeof cq.message?.chat?.id === 'number' && Number.isSafeInteger(cq.message.chat.id)) {
+        const [, yn, id] = cq.data.split(':'), chatId = cq.message.chat.id
+        const r = await store.adminReview(chatId, id, yn === 'y')
+        await call('answerCallbackQuery', { callback_query_id: cq.id, text: r.status === 'APPROVED' ? 'Активовано' : r.status === 'REJECTED' ? 'Відхилено' : 'Не вдалося' })
+        if (r.status === 'APPROVED' || r.status === 'REJECTED') await call('editMessageText', { chat_id: chatId, message_id: cq.message.message_id, text: (r.status === 'APPROVED' ? '✅ Активовано: «' : '✖ Відхилено: «') + (r.company ?? '') + '»' })
         return
       }
       /* BOT-WELCOME buttons: w:today (owner's digest), w:owner / w:worker (a stranger tells who they are). */
@@ -269,7 +280,14 @@ export function createNotifier(cronSecret: string, call: TelegramCall, store: No
       if (ok) done.push(eventId)
     }
     if (done.length) await store.markNotified(done)
-    return Response.json({ mode, sent, failed, marked: done.length })
+    /* TG-SIGNUP outbox: messages the database queued (new company request, «фірму активовано»). */
+    const posted: number[] = []
+    for (const m of store.outbox ? await store.outbox() : []) {
+      try { await call('sendMessage', { chat_id: m.chat_id, text: m.text, ...(m.markup ? { reply_markup: m.markup } : {}) }); sent++; posted.push(m.id) }
+      catch (error) { if (error instanceof TelegramError && (error.status === 403 || error.status === 400)) posted.push(m.id); else failed++ }
+    }
+    if (posted.length && store.markOutbox) await store.markOutbox(posted)
+    return Response.json({ mode, sent, failed, marked: done.length, outbox: posted.length })
   }
 }
 

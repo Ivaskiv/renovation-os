@@ -5,9 +5,10 @@ import { AuthBoundary } from '../features/auth/AuthBoundary'
 import { PortalPage } from '../features/portal/PortalPage'
 import { authClient } from '../shared/lib/supabase/client'
 import { readMiniAuth, type MiniAuth } from '../domain/miniApp'
+import { MiniAppGate } from './MiniAppGate'
 import assistant from '../../references/renovation-ai-assistant-png.png'
 
-type TgWebApp = { initData: string; ready: () => void; expand: () => void; setHeaderColor?: (c: string) => void; setBackgroundColor?: (c: string) => void; disableVerticalSwipes?: () => void; colorScheme?: string }
+type TgWebApp = { initData: string; initDataUnsafe?: { user?: { language_code?: string } }; ready: () => void; expand: () => void; setHeaderColor?: (c: string) => void; setBackgroundColor?: (c: string) => void; disableVerticalSwipes?: () => void; colorScheme?: string }
 declare global { interface Window { Telegram?: { WebApp?: TgWebApp } } }
 const env = (import.meta as ImportMeta & { env: Record<string, string | undefined> }).env
 
@@ -22,12 +23,14 @@ function loadTelegram(): Promise<TgWebApp | null> {
 
 export function MiniApp() {
   const [state, setState] = useState<'loading' | MiniAuth['kind'] | 'error'>('loading'), [session, setSession] = useState('')
+  const [initData, setInitData] = useState(''), [company, setCompany] = useState(''), [ua, setUa] = useState(true), [attempt, setAttempt] = useState(0)
   useEffect(() => {
     let live = true
     void (async () => {
       const tg = await loadTelegram()
       if (!live) return
       if (!tg?.initData) { setState('error'); return }
+      setInitData(tg.initData); setUa(!/^(cs|sk)/i.test(tg.initDataUnsafe?.user?.language_code ?? ''))
       tg.ready(); tg.expand(); tg.setHeaderColor?.('#17392b'); tg.setBackgroundColor?.('#f6f7f4'); tg.disableVerticalSwipes?.()
       document.documentElement.classList.add('in-telegram')
       history.replaceState(null, '', location.pathname)     // drop #tgWebAppData so the app's own hash routing starts clean
@@ -40,18 +43,20 @@ export function MiniApp() {
           if (!live) return
           setState(r && !r.error ? 'owner' : 'error')
         } else if (who.kind === 'worker') { setSession(who.session); setState('worker') }
+        else if (who.kind === 'pending' || who.kind === 'rejected') { setCompany(who.company); setState(who.kind) }
         else setState('none')
       } catch { if (live) setState('error') }
     })()
     return () => { live = false }
-  }, [])
+  }, [attempt])
 
   if (state === 'owner') return <AuthBoundary />
   if (state === 'worker') return <PortalPage token="telegram" session={session} />
+  if (state === 'none' || state === 'pending' || state === 'rejected') return <MiniAppGate initData={initData} ua={ua} state={state} company={company} onSignedIn={() => { setState('loading'); setAttempt(a => a + 1) }} />
   return <main className="miniapp-gate">
     <img src={assistant} alt="" />
     {state === 'loading' ? <p>Відкриваю RENOVATION OS…</p>
-      : state === 'none' ? <><h1>Цей Telegram ще не підключено</h1><p>Власник: увійдіть на сайті → «Кабінет власника» → «Підключити Telegram».<br />Працівник: відкрийте запрошення від власника й поділіться номером.</p><p className="miniapp-cz">Tento Telegram zatím není připojen. Majitel: na webu → «Účet majitele» → «Připojit Telegram». Pracovník: otevřete pozvánku od majitele.</p></>
+
       : <><h1>Не вдалося відкрити</h1><p>Закрийте й відкрийте застосунок ще раз. Якщо не допомагає — увійдіть на сайті з паролем.</p></>}
   </main>
 }

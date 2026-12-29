@@ -1,0 +1,15 @@
+/* Mini App gate (TG-SIGNUP). Tokens only (src/theme.css). */
+.mg{gap:var(--gap)}
+.mg h1{font-size:var(--fs-xl)}
+.mg p{font-size:var(--fs-md)}
+.mg-card{display:grid;gap:10px;width:min(100%,380px);justify-items:stretch;text-align:center}
+.mg-card input{min-height:46px;padding:0 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);font:inherit;font-size:max(1rem,var(--fs-md))}
+.mg-card input:focus-visible{outline:3px solid var(--focus);outline-offset:1px}
+.mg-choices{display:grid;gap:10px;width:min(100%,340px)}
+.mg-primary,.mg-secondary{min-height:48px;padding:0 18px;border-radius:14px;font:inherit;font-size:var(--fs-md);font-weight:700;cursor:pointer}
+.mg-primary{border:0;background:var(--brand);color:var(--on-brand)}
+.mg-primary:disabled{opacity:.5;cursor:default}
+.mg-secondary{border:1px solid var(--border);background:var(--surface);color:var(--text)}
+.mg-link{border:0;background:none;color:var(--text-muted);font:inherit;font-size:var(--fs-sm);cursor:pointer;text-decoration:underline}
+.mg-small{font-size:var(--fs-sm)!important;color:var(--text-muted)!important}
+.mg-notice{color:var(--danger)!important;font-size:var(--fs-sm)!important}
