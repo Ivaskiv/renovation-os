@@ -267,3 +267,23 @@ export function createTelegramCall(token: string, fetchImpl: typeof fetch = fetc
     if (!response.ok || result.ok !== true) throw new TelegramError(response.status)
   }
 }
+
+/* BOT-SETUP: GET …/telegram-bot/setup — self-check and self-repair, opened by the owner in a browser.
+   Shows the bot name and where Telegram delivers messages (with its last error), then points the webhook at this
+   very function (with the webhook secret) and sets the «📱 Застосунок» menu button for everyone.
+   Reveals no token or secret, and can only point the bot at itself, so it is safe to leave public. */
+export type SetupDeps = { api: (method: string, body?: Record<string, unknown>) => Promise<{ ok?: boolean; result?: Record<string, unknown>; description?: string }>; selfUrl: string; secret: string; app: string | null }
+export async function runSetup(d: SetupDeps): Promise<Record<string, unknown>> {
+  const me = await d.api('getMe'), before = await d.api('getWebhookInfo')
+  const info = (before.result ?? {}) as { url?: string; last_error_message?: string; last_error_date?: number; pending_update_count?: number }
+  const set = await d.api('setWebhook', { url: d.selfUrl, ...(d.secret ? { secret_token: d.secret } : {}), allowed_updates: ['message', 'callback_query'], drop_pending_updates: false })
+  const menu = d.app ? await d.api('setChatMenuButton', { menu_button: MENU_BUTTON(d.app) }) : { ok: false, description: 'no app url' }
+  const after = ((await d.api('getWebhookInfo')).result ?? {}) as { url?: string; pending_update_count?: number }
+  return {
+    bot: me.ok ? '@' + String((me.result as { username?: string } | undefined)?.username ?? '?') : 'TOKEN NOT VALID: ' + (me.description ?? ''),
+    webhook_before: info.url || '(не встановлено)', last_error: info.last_error_message ?? null,
+    last_error_at: info.last_error_date ? new Date(info.last_error_date * 1000).toISOString() : null,
+    webhook_now: after.url ?? null, webhook_ok: !!set.ok && after.url === d.selfUrl, webhook_secret: d.secret ? 'set' : 'MISSING (TELEGRAM_WEBHOOK_SECRET)',
+    menu_button: menu.ok ? 'ok' : 'failed: ' + (menu.description ?? ''), waiting_messages: after.pending_update_count ?? 0,
+  }
+}

@@ -3,7 +3,7 @@ import { createAi } from '../_shared/ai.ts'
 import type { Owner, VoiceDeps } from './voice.ts'
 import type { WorkerDraft } from '../_shared/workerDraft.ts'
 import { receiptFromModel, receiptRequest, type FileDeps, type FileDraft, type Sender } from './files.ts'
-import { appUrl, createNotifier, createTelegramCall, createWebhookHandler, type CrewEvening, type CrewInvite, type CrewLink, type Digest, type NotifyStore, type PendingEvent, type Store } from './core.ts'
+import { appUrl, runSetup, createNotifier, createTelegramCall, createWebhookHandler, type CrewEvening, type CrewInvite, type CrewLink, type Digest, type NotifyStore, type PendingEvent, type Store } from './core.ts'
 
 // Service role: only this function may call the telegram_* RPCs (granted to service_role only).
 const db = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', { auth: { persistSession: false } })
@@ -98,4 +98,19 @@ const files: FileDeps = {
 const webhook = createWebhookHandler({ secret: Deno.env.get('TELEGRAM_WEBHOOK_SECRET') ?? '', miniAppUrl: Deno.env.get('MINIAPP_URL') ?? '' }, call, store, voice, files)
 const notify = createNotifier(Deno.env.get('TELEGRAM_CRON_SECRET') ?? '', call, store, appUrl(Deno.env.get('MINIAPP_URL') ?? ''))
 
-Deno.serve(request => new URL(request.url).pathname.endsWith('/notify') ? notify(request) : webhook(request))
+async function setup(): Promise<Response> {
+  const api = async (method: string, body: Record<string, unknown> = {}) => {
+    if (!token) return { ok: false, description: 'TELEGRAM_BOT_TOKEN is not set in Supabase secrets' }
+    const r = await fetch(`https://api.telegram.org/bot${token}/${method}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    return await r.json().catch(() => ({ ok: false }))
+  }
+  const selfUrl = (Deno.env.get('SUPABASE_URL') ?? '').replace(/\/$/, '') + '/functions/v1/telegram-bot'
+  const out = await runSetup({ api, selfUrl, secret: Deno.env.get('TELEGRAM_WEBHOOK_SECRET') ?? '', app: appUrl(Deno.env.get('MINIAPP_URL') ?? '') }).catch(e => ({ error: String(e) }))
+  return new Response(JSON.stringify(out, null, 2), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } })
+}
+
+Deno.serve(request => {
+  const path = new URL(request.url).pathname
+  if (path.endsWith('/setup') && request.method === 'GET') return setup()
+  return path.endsWith('/notify') ? notify(request) : webhook(request)
+})
