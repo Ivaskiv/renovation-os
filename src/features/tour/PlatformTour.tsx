@@ -44,7 +44,7 @@ export function PlatformTour({ language, step, setStep, onClose, demoId, ensureD
     let tries = 0, timer = 0
     const place = () => {
       const sp = spot.current, c = card.current; if (!sp || !c) return
-      const el = s.at.map(q => document.querySelector(q)).find(Boolean) as HTMLElement | undefined
+      const el = s.at.map(q => document.querySelector<HTMLElement>(q)).find(e => e && e.getClientRects().length > 0 && e.offsetWidth > 0) // hidden (e.g. the phone drawer) → not found
       const vw = window.innerWidth, vh = window.innerHeight, narrow = vw < 700
       if (!el) { sp.style.display = 'none'; c.dataset.place = 'center'; return }
       const r = el.getBoundingClientRect()

@@ -282,14 +282,15 @@ export function Dashboard({ onSignOut, identity, client }: { onSignOut: () => vo
           })}
         </nav>
         <button type="button" className="sidebar-feedback" onClick={() => setFeedbackOpen(true)}><span aria-hidden="true">💬</span><span>{language === 'ua' ? 'Відгуки' : 'Napište nám'}</span></button>
-        {tourStep !== null && <PlatformTour language={language} step={tourStep} demoId={demoId}
-          setStep={n => { setTourStep(n); try { localStorage.setItem(tourKey(identity.tenantId), JSON.stringify({ step: n, done: false })) } catch { /* private mode */ } }}
-          onClose={done => { try { localStorage.setItem(tourKey(identity.tenantId), JSON.stringify({ step: done ? 0 : tourStep, done })) } catch { /* private mode */ } setTourStep(null); switchDemo(false) }}
-          ensureDemo={async () => { const id = await ensureDemo(client, identity.tenantId, todayIso); setProjectRevision(value => value + 1); return id }}
-          navigate={navigate} openObject={id => applyNavigation({ section: 'projects', projectId: id, workspace: 'estimate', invalid: false }, 'push')} />}
-        {feedbackOpen && <FeedbackDialog lang={language} send={ownerFeedback(client, identity.tenantId, identity.userId)} onClose={() => setFeedbackOpen(false)} />}
         <button type="button" className="sidebar-bottom owner-account-link" onClick={openOwnerAccount}><span className="avatar" aria-hidden="true">{Array.from(identity.companyName)[0].toLocaleUpperCase()}</span><span className="sidebar-identity"><strong>{identity.companyName}</strong><small>{language === 'ua' ? 'Кабінет власника' : 'Účet majitele'}</small></span></button>
       </aside>
+      {/* Outside the sidebar: on phones and in Telegram the sidebar is a hidden drawer, and these must still show. */}
+      {tourStep !== null && <PlatformTour language={language} step={tourStep} demoId={demoId}
+        setStep={n => { setTourStep(n); try { localStorage.setItem(tourKey(identity.tenantId), JSON.stringify({ step: n, done: false })) } catch { /* private mode */ } }}
+        onClose={done => { try { localStorage.setItem(tourKey(identity.tenantId), JSON.stringify({ step: done ? 0 : tourStep, done })) } catch { /* private mode */ } setTourStep(null); switchDemo(false) }}
+        ensureDemo={async () => { const id = await ensureDemo(client, identity.tenantId, todayIso); setProjectRevision(value => value + 1); return id }}
+        navigate={navigate} openObject={id => applyNavigation({ section: 'projects', projectId: id, workspace: 'estimate', invalid: false }, 'push')} />}
+      {feedbackOpen && <FeedbackDialog lang={language} send={ownerFeedback(client, identity.tenantId, identity.userId)} onClose={() => setFeedbackOpen(false)} />}
 
       <main className="main" id="overview" key={demoMode ? 'demo' : 'real'}>
         {demoMode && <div className="demo-banner" role="status"><span>🧪 {language === 'ua' ? 'ДЕМО-режим: ви бачите лише ДЕМО-компанію. Ваші справжні об’єкти, бригада й гроші тут не показуються і не змінюються.' : 'DEMO režim: vidíte jen DEMO firmu. Vaše skutečné stavby, parta a peníze se zde nezobrazují a nemění.'}</span>
