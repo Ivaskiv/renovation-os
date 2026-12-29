@@ -1,0 +1,150 @@
+{
+ "src/App.css": {
+  "hex": 560,
+  "frame": 12,
+  "media": [
+   480,
+   680,
+   681,
+   700,
+   900,
+   1000,
+   1050,
+   1100
+  ]
+ },
+ "src/app/home/home.css": {
+  "hex": 34,
+  "frame": 0,
+  "media": []
+ },
+ "src/features/crew/crew.css": {
+  "hex": 12,
+  "frame": 0,
+  "media": [
+   600,
+   760,
+   1050
+  ]
+ },
+ "src/features/crew/crewSchedule.css": {
+  "hex": 41,
+  "frame": 0,
+  "media": [
+   560
+  ]
+ },
+ "src/features/dna/dna.css": {
+  "hex": 19,
+  "frame": 0,
+  "media": [
+   600,
+   900
+  ]
+ },
+ "src/features/estimates/components/EstimateSheet.css": {
+  "hex": 134,
+  "frame": 0,
+  "media": [
+   480,
+   500,
+   680,
+   760,
+   900,
+   901,
+   999,
+   1000,
+   1100
+  ]
+ },
+ "src/features/feedback/feedback.css": {
+  "hex": 25,
+  "frame": 0,
+  "media": []
+ },
+ "src/features/files/files.css": {
+  "hex": 0,
+  "frame": 0,
+  "media": []
+ },
+ "src/features/finance/finance.css": {
+  "hex": 8,
+  "frame": 0,
+  "media": [
+   700
+  ]
+ },
+ "src/features/growth/growth.css": {
+  "hex": 7,
+  "frame": 0,
+  "media": [
+   760,
+   1100
+  ]
+ },
+ "src/features/handover/handover.css": {
+  "hex": 5,
+  "frame": 0,
+  "media": [
+   760
+  ]
+ },
+ "src/features/invoices/invoices.css": {
+  "hex": 12,
+  "frame": 0,
+  "media": [
+   760,
+   900
+  ]
+ },
+ "src/features/objectScreen/objectScreen.css": {
+  "hex": 96,
+  "frame": 0,
+  "media": [
+   560,
+   620,
+   640
+  ]
+ },
+ "src/features/portal/portal.css": {
+  "hex": 66,
+  "frame": 0,
+  "media": [
+   480
+  ]
+ },
+ "src/features/reports/reports.css": {
+  "hex": 8,
+  "frame": 0,
+  "media": [
+   760,
+   900
+  ]
+ },
+ "src/features/tour/tour.css": {
+  "hex": 31,
+  "frame": 0,
+  "media": [
+   700
+  ]
+ },
+ "src/index.css": {
+  "hex": 15,
+  "frame": 0,
+  "media": [
+   1024
+  ]
+ },
+ "src/styles/layout.css": {
+  "hex": 0,
+  "frame": 5,
+  "media": [
+   681
+  ]
+ },
+ "src/theme.css": {
+  "hex": 50,
+  "frame": 0,
+  "media": []
+ }
+}
