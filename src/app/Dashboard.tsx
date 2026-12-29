@@ -27,6 +27,7 @@ import { GrowthWorkspace } from '../features/growth/GrowthWorkspace'
 import { FeedbackDialog } from '../features/feedback/FeedbackDialog'
 import { ownerFeedback } from '../features/feedback/ownerFeedback'
 import { PlatformTour } from '../features/tour/PlatformTour'
+import { AssistantChat } from '../features/assistant/AssistantChat'
 import { ensureDemo } from '../features/tour/demoApi'
 import { readProgress, tourKey } from '../domain/platformTour'
 import { setDemoMode, useDemoMode } from './demoMode'
@@ -35,7 +36,7 @@ import type { NavigationState, Section } from './navigation'
 import assistantIcon from '../../references/renovation-ai-assistant.png'
 
 type StepHelp = { title: string; description: string; origin: HTMLButtonElement; projectId: string; checkId: number; status: 'done' | 'current' | 'pending' }
-function AssistantLauncher({ language, context, analysisRequest, route, selectedProjectId, view, clearContext }: { language: Language; context: StepHelp | null; analysisRequest: EstimateAnalysisRequest | null; route: NavigationState; selectedProjectId: string | null; view: 'route' | 'account' | 'plans'; clearContext: () => void }) {
+function AssistantLauncher({ language, context, analysisRequest, route, selectedProjectId, view, clearContext, chat }: { chat: { client: ReturnType<typeof createClient>; tenantId: string; company: string }; language: Language; context: StepHelp | null; analysisRequest: EstimateAnalysisRequest | null; route: NavigationState; selectedProjectId: string | null; view: 'route' | 'account' | 'plans'; clearContext: () => void }) {
   const [open, setOpen] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
   const launcher = useRef<HTMLButtonElement>(null)
@@ -71,6 +72,7 @@ function AssistantLauncher({ language, context, analysisRequest, route, selected
     {isOpen && <dialog {...backdrop} ref={dialog} className="ai-panel" aria-labelledby="ai-panel-title" aria-describedby="ai-panel-description" onCancel={event => { event.preventDefault(); close() }}>
       <div className="ai-panel-heading"><div><h2 id="ai-panel-title">{ua ? 'Рулетка' : 'Metrinka'}</h2></div><button type="button" className="modal-close" aria-label={ua ? 'Закрити' : 'Zavřít'} autoFocus onClick={close}><span aria-hidden="true">×</span></button></div>
       <p id="ai-panel-description">{activeContext ? <><strong>{activeContext.title}</strong><br />{ua ? 'Крок' : 'Krok'} {activeContext.checkId} / 7 · {activeContext.status === 'done' ? (ua ? 'Виконано' : 'Hotovo') : activeContext.status === 'current' ? (ua ? 'Поточний' : 'Aktuální') : (ua ? 'Не завершено' : 'Nedokončeno')}<br />{activeContext.description}</> : guidance}</p>
+      {!activeAnalysis && !activeContext && <AssistantChat client={chat.client} tenantId={chat.tenantId} company={chat.company} language={ua ? 'ua' : 'cz'} screen={view === 'route' ? route.section : view} />}
       {activeAnalysis && <div className="ai-analysis" aria-live="polite">
         <p>{ua ? `Збережена версія: ${activeAnalysis.revision}` : `Uložená verze: ${activeAnalysis.revision}`}</p>
         {activeAnalysis.dirty && <p role="status">{ua ? 'Є незбережені зміни. Аналізується остання збережена версія, без цих змін.' : 'Máte neuložené změny. Analyzuje se poslední uložená verze bez těchto změn.'}</p>}
@@ -326,7 +328,7 @@ export function Dashboard({ onSignOut, identity, client }: { onSignOut: () => vo
         </div>}
       </main>
       {/* The object screen has its own launcher with a bell and one drawer (OBJECT-PARITY-01). */}
-      {!(route.section === 'projects' && route.workspace === 'estimate' && !route.invalid && route.projectId && selectedProjectId === route.projectId && !accountView && !plansView) && <AssistantLauncher analysisRequest={analysisRequest} language={language} context={stepHelp} route={route} selectedProjectId={selectedProjectId} view={accountView ? 'account' : plansView ? 'plans' : 'route'} clearContext={() => setStepHelp(null)} />}
+      {!(route.section === 'projects' && route.workspace === 'estimate' && !route.invalid && route.projectId && selectedProjectId === route.projectId && !accountView && !plansView) && <AssistantLauncher chat={{ client, tenantId: identity.tenantId, company: identity.companyName }} analysisRequest={analysisRequest} language={language} context={stepHelp} route={route} selectedProjectId={selectedProjectId} view={accountView ? 'account' : plansView ? 'plans' : 'route'} clearContext={() => setStepHelp(null)} />}
     </div>
   )
 }
