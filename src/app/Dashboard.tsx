@@ -28,6 +28,7 @@ import { FeedbackDialog } from '../features/feedback/FeedbackDialog'
 import { ownerFeedback } from '../features/feedback/ownerFeedback'
 import { PlatformTour } from '../features/tour/PlatformTour'
 import { AssistantChat } from '../features/assistant/AssistantChat'
+import { Dictation } from '../shared/ui/Dictation'
 import { ensureDemo } from '../features/tour/demoApi'
 import { readProgress, tourKey } from '../domain/platformTour'
 import { setDemoMode, useDemoMode } from './demoMode'
@@ -285,6 +286,7 @@ export function Dashboard({ onSignOut, identity, client }: { onSignOut: () => vo
         <button type="button" className="sidebar-feedback" onClick={() => setFeedbackOpen(true)}><span aria-hidden="true">💬</span><span>{language === 'ua' ? 'Відгуки' : 'Napište nám'}</span></button>
         <button type="button" className="sidebar-bottom owner-account-link" onClick={openOwnerAccount}><span className="avatar" aria-hidden="true">{Array.from(identity.companyName)[0].toLocaleUpperCase()}</span><span className="sidebar-identity"><strong>{identity.companyName}</strong><small>{language === 'ua' ? 'Кабінет власника' : 'Účet majitele'}</small></span></button>
       </aside>
+      <Dictation client={client} tenantId={identity.tenantId} language={language === 'cz' ? 'cz' : 'ua'} />
       {/* Outside the sidebar: on phones and in Telegram the sidebar is a hidden drawer, and these must still show. */}
       {tourStep !== null && <PlatformTour language={language} step={tourStep} demoId={demoId}
         setStep={n => { setTourStep(n); try { localStorage.setItem(tourKey(identity.tenantId), JSON.stringify({ step: n, done: false })) } catch { /* private mode */ } }}
