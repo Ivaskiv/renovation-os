@@ -33,7 +33,7 @@ function ownCosts(doc: unknown, p: Row): number {
   } catch { return 0 }
 }
 
-async function load(client: Client, tenantId: string): Promise<Data> {
+export async function loadReportData(client: Client, tenantId: string): Promise<Data> {
   const from = (t: string) => client.from(t)
   const [projects, estimates, invoices, logs, members, files] = await Promise.all([
     rows(from('projects').select('id,name,customer_name,work_status,approved_contract_cents').eq('tenant_id', tenantId)),
@@ -57,7 +57,7 @@ async function load(client: Client, tenantId: string): Promise<Data> {
   }
 }
 
-const confirmed = (list: Receipt[]): ReportReceipt[] => list.filter(r => r.confirmed && r.amount_cents !== null).map(r => ({ projectId: r.project_id, amountCents: r.amount_cents ?? 0, date: r.receipt_date ?? r.created_at.slice(0, 10) }))
+export const confirmed = (list: Receipt[]): ReportReceipt[] => list.filter(r => r.confirmed && r.amount_cents !== null).map(r => ({ projectId: r.project_id, amountCents: r.amount_cents ?? 0, date: r.receipt_date ?? r.created_at.slice(0, 10) }))
 
 export function ReportsWorkspace({ client, tenantId, language, onOpenProject }: Props) {
   const ua = language === 'ua', L = (u: string, c: string) => (ua ? u : c)
@@ -67,7 +67,7 @@ export function ReportsWorkspace({ client, tenantId, language, onOpenProject }: 
 
   useEffect(() => {
     let live = true
-    load(client, tenantId).then(v => { if (live) { setData(v); setFailed(false) } }).catch(() => { if (live) setFailed(true) })
+    loadReportData(client, tenantId).then(v => { if (live) { setData(v); setFailed(false) } }).catch(() => { if (live) setFailed(true) })
     return () => { live = false }
   }, [client, tenantId, revision])
 

@@ -1,0 +1,25 @@
+import { createClient } from 'npm:@supabase/supabase-js@2.119.0'
+import { createHandler, modelRequest, readAnswer } from './core.ts'
+
+const url = Deno.env.get('SUPABASE_URL') ?? '', anon = Deno.env.get('SUPABASE_ANON_KEY') ?? ''
+const apiKey = Deno.env.get('OPENAI_API_KEY') ?? '', model = Deno.env.get('OPENAI_ASSISTANT_MODEL') || Deno.env.get('OPENAI_MODEL') || ''
+const userClient = (token: string) => createClient(url, anon, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false, autoRefreshToken: false } })
+
+Deno.serve(createHandler({
+  configured: !!apiKey && !!model,
+  async authenticate(token) {
+    if (!url || !anon) return null
+    const { data, error } = await userClient(token).auth.getUser(token)
+    return error ? null : data.user?.id ?? null
+  },
+  async limit(token) {
+    const { data, error } = await userClient(token).rpc('consume_ai_assistant_limit')
+    if (error || !Array.isArray(data) || data.length !== 1) throw new Error('rate_limiter_unavailable')
+    return { allowed: data[0].allowed, retryAfter: data[0].retry_after_seconds }
+  },
+  async ask(input, signal) {
+    const r = await fetch('https://api.openai.com/v1/responses', { method: 'POST', signal, headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' }, body: JSON.stringify(modelRequest(model, input)) })
+    if (!r.ok) throw new Error('provider_error')
+    return readAnswer(await r.json())
+  },
+}))
