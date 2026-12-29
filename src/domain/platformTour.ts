@@ -72,6 +72,6 @@ export function readProgress(raw: string | null): TourProgress {
 export const clampStep = (n: number) => Math.min(Math.max(0, n), TOUR.length - 1)
 
 /* On a phone / in Telegram the bubble folds into a small chip after the text has had time to be read,
-   so the screen it talks about stays visible. About 20 characters a second, never under 4 s or over 8 s. */
+   so the screen it talks about stays visible. About 15 characters a second, never under 6 s or over 10 s. */
 export const NARROW_TOUR = 700
-export const readMs = (text: string) => Math.min(8000, Math.max(4000, Math.round(text.length / 20 * 1000)))
+export const readMs = (text: string) => Math.min(10000, Math.max(6000, Math.round(text.length / 15 * 1000)))

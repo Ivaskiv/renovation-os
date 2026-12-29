@@ -15,16 +15,16 @@ test('the tour skips hidden targets and speaks from the middle instead', () => {
   assert.match(src, /getClientRects\(\)\.length > 0/)
 })
 
-test('on phones the bubble folds after it has been read: 4–8 s by text length', async () => {
+test('on phones the bubble folds after it has been read: 6–10 s by text length', async () => {
   const { createServer } = await import('vite')
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' })
   try {
     const { readMs, NARROW_TOUR, TOUR } = await vite.ssrLoadModule('/src/domain/platformTour.ts')
-    assert.equal(readMs('коротко'), 4000)
-    assert.equal(readMs('x'.repeat(1000)), 8000)
-    assert.equal(readMs('x'.repeat(120)), 6000)
+    assert.equal(readMs('коротко'), 6000)
+    assert.equal(readMs('x'.repeat(1000)), 10000)
+    assert.equal(readMs('x'.repeat(120)), 8000)
     assert.ok(NARROW_TOUR >= 680, 'folds wherever the sidebar is a drawer')
-    for (const s of TOUR) assert.ok(readMs(s.say[0]) <= 8000)
+    for (const s of TOUR) assert.ok(readMs(s.say[0]) <= 10000)
   } finally { await vite.close() }
 })
 
