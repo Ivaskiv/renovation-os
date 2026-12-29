@@ -77,3 +77,23 @@
 
 /* Shared modal close control; placement follows each dialog heading. */
 .modal-close{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;padding:0;border:1px solid color-mix(in srgb, var(--text) 22%, transparent);border-radius:50%;background:color-mix(in srgb, var(--surface) 72%, transparent);color:var(--text);box-shadow:var(--glass-control-highlight);-webkit-backdrop-filter:blur(var(--glass-blur));backdrop-filter:blur(var(--glass-blur));font-size:26px;line-height:1;cursor:pointer;transition:background-color .18s ease,transform .12s ease}.modal-close:hover:not(:disabled){background:color-mix(in srgb, var(--text) 12%, var(--surface))}.modal-close:active:not(:disabled){transform:scale(.96)}.modal-close:focus-visible{outline:3px solid var(--focus);outline-offset:2px}.modal-close:disabled{opacity:.6;cursor:not-allowed}.rw-modal-header{flex-wrap:nowrap}.rw-modal-header>div,.estimate-dialog-heading>div{min-width:0}@media(prefers-reduced-motion:reduce){.modal-close{transition:none}}
+
+/* ── LAYOUT & TYPE TOKENS (single source) ─────────────────────────────────────────────
+   Two breakpoints only: phone ≤ 680px (sidebar becomes a drawer) and tablet ≤ 1050px.
+   Sizes are fluid (clamp), so nothing between breakpoints needs its own rule.
+   New CSS uses these variables — no raw hex colours, no fixed px font sizes. See AGENTS.md «Стилі». */
+:root {
+  --gutter: clamp(14px, 3.5vw, 40px);            /* page side padding */
+  --gap: clamp(10px, 1.6vw, 18px);               /* between cards */
+  --pad-card: clamp(14px, 2vw, 22px);            /* inside a card */
+  --content-max: 1450px;
+  --sidebar-w: clamp(210px, 22vw, 264px);
+  --card-min: 20rem;                             /* narrowest card before the grid drops a column */
+  --launcher: clamp(48px, 11vw, 64px);           /* the round AI button */
+  --fs-xs: clamp(11px, .72rem + .1vw, 12px);
+  --fs-sm: clamp(12.5px, .8rem + .12vw, 13.5px);
+  --fs-md: clamp(14px, .86rem + .15vw, 15px);
+  --fs-lg: clamp(16px, .95rem + .35vw, 19px);
+  --fs-xl: clamp(20px, 1.1rem + .8vw, 26px);
+  --fs-2xl: clamp(24px, 1.2rem + 1.4vw, 34px);
+}
