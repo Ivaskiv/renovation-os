@@ -13,8 +13,8 @@ export type TourStep = {
 
 export const TOUR: TourStep[] = [
   { id: 'hello', go: { section: 'overview' }, at: [], mood: 'hello', say: [
-    'Привіт! Я ваша помічниця. За 5 хвилин покажу всю платформу на ДЕМО-компанії: об’єкт, бригаду, графік, гроші. Нічого з ДЕМО не рахується у ваших цифрах, а видалити його можна одним кліком.',
-    'Ahoj! Jsem vaše asistentka. Za 5 minut vám ukážu celou platformu na DEMO firmě: stavbu, partu, rozvrh, peníze. Nic z DEMA se nepočítá do vašich čísel a smažete ho jedním klikem.'] },
+    'Привіт! Я Рулетка — ваша помічниця. За 5 хвилин покажу всю платформу на ДЕМО-компанії: об’єкт, бригаду, графік, гроші. Нічого з ДЕМО не рахується у ваших цифрах, а видалити його можна одним кліком.',
+    'Ahoj! Jsem Metrinka, vaše asistentka. Za 5 minut vám ukážu celou platformu na DEMO firmě: stavbu, partu, rozvrh, peníze. Nic z DEMA se nepočítá do vašich čísel a smažete ho jedním klikem.'] },
   { id: 'demo', go: { section: 'overview' }, at: ['.home-list', '.home-panel'], mood: 'wow', needsDemo: true, say: [
     'Готово! Я створила «ДЕМО · Квартира Прага 9» з кошторисом, трьох працівників, графік на 5 тижнів, табель і дві фактури. Ось він у списку об’єктів.',
     'Hotovo! Vytvořila jsem «ДЕМО · Квартира Прага 9» s rozpočtem, tři pracovníky, rozvrh na 5 týdnů, docházku a dvě faktury. Tady je v seznamu staveb.'] },

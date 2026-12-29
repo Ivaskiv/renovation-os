@@ -1,12 +1,13 @@
 import { handleCallback, handleOwnerInput, VOICE_HINT, type VoiceDeps } from './voice.ts'
 import { handleFile, handleFileCallback, type FileDeps } from './files.ts'
+import { keyboard, langOf, PROFILE, ROLE_HELP, welcome, type Who } from './welcome.ts'
 
 /* Owner bot (TELEGRAM-01). One bot, one event stream: project_events → owner chats; a daily digest at 7:00 Prague.
    Everything that touches data goes through the Store (service-role RPCs), so this file stays testable. */
 type TelegramUpdate = { update_id?: unknown
-  message?: { text?: unknown; chat?: { id?: unknown; type?: unknown }; from?: { id?: unknown }; contact?: { phone_number?: unknown; user_id?: unknown }; voice?: { file_id?: unknown; duration?: unknown }
+  message?: { text?: unknown; chat?: { id?: unknown; type?: unknown }; from?: { id?: unknown; first_name?: unknown; language_code?: unknown }; contact?: { phone_number?: unknown; user_id?: unknown }; voice?: { file_id?: unknown; duration?: unknown }
     photo?: { file_id?: unknown; file_size?: unknown }[]; document?: { file_id?: unknown; mime_type?: unknown; file_size?: unknown }; caption?: unknown }
-  callback_query?: { id?: unknown; data?: unknown; message?: { message_id?: unknown; chat?: { id?: unknown; type?: unknown } } } }
+  callback_query?: { id?: unknown; data?: unknown; from?: { language_code?: unknown }; message?: { message_id?: unknown; chat?: { id?: unknown; type?: unknown } } } }
 type Settings = { secret: string; miniAppUrl: string }
 type TelegramCall = (method: string, body: Record<string, unknown>) => Promise<void>
 
@@ -23,6 +24,7 @@ export type Store = {
   claimInvite?: (code: string, chatId: number) => Promise<CrewInvite>
   confirmContact?: (chatId: number, phone: string) => Promise<CrewLink>
   unlinkCrew?: (chatId: number) => Promise<number>
+  whoami?: (chatId: number) => Promise<Who>
 }
 export type NotifyStore = {
   pending: () => Promise<PendingEvent[]>
@@ -42,9 +44,9 @@ export function appUrl(raw: string): string | null {
 }
 export const APP_BUTTON = (url: string, text = '📱 Відкрити застосунок') => ({ inline_keyboard: [[{ text, web_app: { url } }]] })
 export const MENU_BUTTON = (url: string) => ({ type: 'web_app', text: '📱 Застосунок', web_app: { url } })
-const INTRO = 'RENOVATION OS — бот власника.\nЩоб отримувати сповіщення, відкрийте застосунок → Профіль компанії → «Підключити Telegram» і натисніть посилання.'
+const INTRO = 'Я Рулетка — помічниця будівельної фірми. Напишіть мені в особисті повідомлення.'
 const LINKED = (company: string) => `Підключено: ${company}.\nСюди приходитимуть погодження кошторисів, рахунки, оплати й прострочки, а щодня о 7:00 — зведення дня.\nСьогодні — зведення зараз · /stop — відключити.`
-const NOT_LINKED = 'Цей чат ще не підключено. Відкрийте застосунок → Профіль компанії → «Підключити Telegram».'
+const NOT_LINKED = 'Я вас ще не знаю 🙂 Власнику: застосунок → «Кабінет власника» → «Підключити Telegram». Працівнику: попросіть у власника запрошення.'
 const FALLBACK = 'Команди: «Сьогодні» — зведення дня, /app — відкрити застосунок, /stop — відключити сповіщення.\n' + VOICE_HINT
 
 export const kc = (cents: unknown) => typeof cents === 'number' && Number.isFinite(cents) ? Math.round(cents / 100).toLocaleString('cs-CZ').replace(/ /g, ' ') + ' Kč' : '—'
@@ -128,6 +130,15 @@ export function createWebhookHandler(settings: Settings, call: TelegramCall, sto
         for (const r of await handleFileCallback(files, chatId, cq.data.slice(0, 64))) await call('sendMessage', { chat_id: chatId, text: r.text, ...(r.extra ?? {}) })
         return
       }
+      /* BOT-WELCOME buttons: w:today (owner's digest), w:owner / w:worker (a stranger tells who they are). */
+      if (cq && typeof cq.data === 'string' && cq.data.startsWith('w:') && typeof cq.message?.chat?.id === 'number' && Number.isSafeInteger(cq.message.chat.id) && cq.message.chat.type === 'private') {
+        const chatId = cq.message.chat.id, lang = langOf(cq.from?.language_code), app = appUrl(settings.miniAppUrl)
+        await call('answerCallbackQuery', { callback_query_id: cq.id })
+        if (cq.data === 'w:today') await call('sendMessage', { chat_id: chatId, text: store ? formatDigest(await store.digest(chatId)) : NOT_LINKED })
+        else if (cq.data === 'w:owner') await call('sendMessage', { chat_id: chatId, text: ROLE_HELP.owner[lang], ...(app ? { reply_markup: APP_BUTTON(app, lang === 'ua' ? '📱 Відкрити застосунок' : '📱 Otevřít aplikaci') } : {}) })
+        else if (cq.data === 'w:worker') await call('sendMessage', { chat_id: chatId, text: ROLE_HELP.worker[lang] })
+        return
+      }
       if (cq && voice && typeof cq.data === 'string' && typeof cq.message?.chat?.id === 'number' && Number.isSafeInteger(cq.message.chat.id) && cq.message.chat.type === 'private') {
         const chatId = cq.message.chat.id
         await call('answerCallbackQuery', { callback_query_id: cq.id })
@@ -191,9 +202,14 @@ export function createWebhookHandler(settings: Settings, call: TelegramCall, sto
           return
         }
         const app = appUrl(settings.miniAppUrl)
-        if (privateChat && app) await call('setChatMenuButton', { chat_id: chatId, menu_button: MENU_BUTTON(app) })
-        await send(INTRO, { reply_markup: KEYBOARD })
-        if (privateChat && app) await send('Застосунок відкривається прямо тут, у Telegram — без пароля:', { reply_markup: APP_BUTTON(app) })
+        if (!privateChat) { await send(INTRO); return }
+        /* BOT-WELCOME: one message that already knows who came. */
+        const who = store?.whoami ? await store.whoami(chatId) : null
+        const digest = who?.role === 'owner' && store ? (await store.digest(chatId))[0] : undefined
+        const first = typeof message.from?.first_name === 'string' ? message.from.first_name.slice(0, 40) : ''
+        const w = welcome(langOf(message.from?.language_code), who, first, new Date(), digest)
+        if (app && who) await call('setChatMenuButton', { chat_id: chatId, menu_button: MENU_BUTTON(app) })
+        await send(w.text, { reply_markup: keyboard(w, app) })
       } else if (/^(\/app(?:@[A-Za-z0-9_]+)?|застосунок|додаток|aplikace)$/i.test(text) && appUrl(settings.miniAppUrl)) {
         const app = appUrl(settings.miniAppUrl)!
         if (privateChat) await call('setChatMenuButton', { chat_id: chatId, menu_button: MENU_BUTTON(app) })
@@ -278,12 +294,15 @@ export async function runSetup(d: SetupDeps): Promise<Record<string, unknown>> {
   const info = (before.result ?? {}) as { url?: string; last_error_message?: string; last_error_date?: number; pending_update_count?: number }
   const set = await d.api('setWebhook', { url: d.selfUrl, ...(d.secret ? { secret_token: d.secret } : {}), allowed_updates: ['message', 'callback_query'], drop_pending_updates: false })
   const menu = d.app ? await d.api('setChatMenuButton', { menu_button: MENU_BUTTON(d.app) }) : { ok: false, description: 'no app url' }
+  const profile = [await d.api('setMyDescription', { description: PROFILE.ua.description }), await d.api('setMyDescription', { description: PROFILE.cz.description, language_code: 'cs' }),
+    await d.api('setMyShortDescription', { short_description: PROFILE.ua.short }), await d.api('setMyShortDescription', { short_description: PROFILE.cz.short, language_code: 'cs' }),
+    await d.api('setMyCommands', { commands: PROFILE.commands.ua }), await d.api('setMyCommands', { commands: PROFILE.commands.cz, language_code: 'cs' })]
   const after = ((await d.api('getWebhookInfo')).result ?? {}) as { url?: string; pending_update_count?: number }
   return {
     bot: me.ok ? '@' + String((me.result as { username?: string } | undefined)?.username ?? '?') : 'TOKEN NOT VALID: ' + (me.description ?? ''),
     webhook_before: info.url || '(не встановлено)', last_error: info.last_error_message ?? null,
     last_error_at: info.last_error_date ? new Date(info.last_error_date * 1000).toISOString() : null,
     webhook_now: after.url ?? null, webhook_ok: !!set.ok && after.url === d.selfUrl, webhook_secret: d.secret ? 'set' : 'MISSING (TELEGRAM_WEBHOOK_SECRET)',
-    menu_button: menu.ok ? 'ok' : 'failed: ' + (menu.description ?? ''), waiting_messages: after.pending_update_count ?? 0,
+    menu_button: menu.ok ? 'ok' : 'failed: ' + (menu.description ?? ''), profile: profile.every(r => r.ok) ? 'ok' : 'failed', waiting_messages: after.pending_update_count ?? 0,
   }
 }

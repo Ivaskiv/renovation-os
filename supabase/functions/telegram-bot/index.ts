@@ -2,6 +2,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 import { createAi } from '../_shared/ai.ts'
 import type { Owner, VoiceDeps } from './voice.ts'
 import type { WorkerDraft } from '../_shared/workerDraft.ts'
+import type { Who } from './welcome.ts'
 import { receiptFromModel, receiptRequest, type FileDeps, type FileDraft, type Sender } from './files.ts'
 import { appUrl, runSetup, createNotifier, createTelegramCall, createWebhookHandler, type CrewEvening, type CrewInvite, type CrewLink, type Digest, type NotifyStore, type PendingEvent, type Store } from './core.ts'
 
@@ -19,6 +20,7 @@ const store: Store & NotifyStore = {
   claimInvite: (code, chatId) => rpc<CrewInvite>('crew_claim_invite', { p_code: code, p_chat_id: chatId }),
   confirmContact: (chatId, phone) => rpc<CrewLink>('crew_confirm_contact', { p_chat_id: chatId, p_phone: phone }),
   unlinkCrew: chatId => rpc<number>('crew_unlink_chat', { p_chat_id: chatId }),
+  whoami: chatId => rpc<Who>('telegram_whoami', { p_chat_id: chatId }),
   crewEvening: () => rpc<CrewEvening[]>('crew_evening'),
   pending: () => rpc<PendingEvent[]>('telegram_pending_events'),
   markNotified: async ids => { await rpc<null>('telegram_mark_notified', { p_ids: ids }) },
