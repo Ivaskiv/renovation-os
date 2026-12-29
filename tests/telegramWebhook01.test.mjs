@@ -8,14 +8,13 @@ const request = (body, secret = 'test-secret') => new Request('https://localhost
 const digest = { company: 'VIRASRO', date: '2026-12-14', overdue: [{ number: '2026-0001', project: 'Byt', amount_cents: 9340000, due_on: '2026-12-10' }], due_soon: [], waiting_approval: [], crew_today: [{ project: 'Byt', people: 'Oleh, Petr' }], no_crew: ['Dům'], idle: ['Ivan'] }
 const store = (o = {}) => ({ consumeLink: async code => code === 'a'.repeat(32) ? 'VIRASRO' : null, unlink: async () => 1, digest: async () => [digest], ...o })
 
-test('plain start explains how to link and sets the Mini App menu', async () => {
-  const calls = []; const handler = createWebhookHandler(settings, async (method, body) => calls.push({ method, body }), store())
+test('plain start from a stranger: one message, who-are-you buttons, no menu button yet', async () => {
+  const calls = []; const handler = createWebhookHandler(settings, async (method, body) => calls.push({ method, body }), store({ whoami: async () => null }))
   assert.equal((await handler(request(update(1, '/start')))).status, 200)
-  assert.deepEqual(calls.map(x => x.method), ['setChatMenuButton', 'sendMessage', 'sendMessage'])
-  assert.match(calls[1].body.text, /Підключити Telegram/)
-  assert.equal(calls[0].body.menu_button.type, 'web_app')
-  assert.match(calls[2].body.reply_markup.inline_keyboard[0][0].web_app.url, /^https:\/\//)
-  assert.doesNotMatch(JSON.stringify(calls), /Тестова компанія/)
+  assert.deepEqual(calls.map(x => x.method), ['sendMessage'])
+  assert.match(calls[0].body.text, /Я Рулетка/)
+  assert.doesNotMatch(calls[0].body.text, /бот власника/)
+  assert.deepEqual(calls[0].body.reply_markup.inline_keyboard.map(r => r[0].callback_data), ['w:owner', 'w:worker'])
 })
 test('link code binds the chat once; a wrong or expired code is refused', async () => {
   const calls = []; const handler = createWebhookHandler(settings, async (method, body) => calls.push({ method, body }), store())
@@ -59,7 +58,7 @@ test('events are formatted for the owner; unknown kinds are not sent raw', () =>
   assert.match(formatEvent('lifecycle.approve', { name: 'Byt', version: 2, price_cents: 23350000 }), /погодив кошторис v2 — 233 500 Kč/)
   assert.match(formatEvent('invoice.issued', { name: 'Byt', number: '2026-0001', amount_cents: 9340000, due_on: '2026-12-26' }), /до 26\. 12\./)
   assert.equal(formatEvent('something.else', {}), null)
-  assert.match(formatDigest([]), /не підключено/)
+  assert.match(formatDigest([]), /ще не знаю/)
   assert.match(formatDigest([{ ...digest, overdue: [], crew_today: [], no_crew: [], idle: [] }]), /без сигналів/)
 })
 

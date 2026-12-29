@@ -67,11 +67,10 @@ function AssistantLauncher({ language, context, analysisRequest, route, selected
     : route.section === 'finance' ? (ua ? 'Тут фінансовий огляд: зарплати бригади за місяць, відрядження й експорт для бухгалтера.' : 'Zde finanční přehled: mzdy týmu, cesty a export pro účetní.')
     : (ua ? 'На головній відкрийте об’єкти або розділ бригади та графіка.' : 'Na přehledu otevřete stavby nebo sekci týmu a rozvrhu.')
   return <>
-    <button ref={launcher} type="button" className="ai-launcher" aria-label={ua ? 'Відкрити AI-помічника' : 'Otevřít AI asistenta'} aria-haspopup="dialog" onClick={() => setOpen(true)}><img src={assistantIcon} alt="" /></button>
+    <button ref={launcher} type="button" className="ai-launcher" aria-label={ua ? 'Відкрити Рулетку — помічницю' : 'Otevřít asistentku Metrinku'} aria-haspopup="dialog" onClick={() => setOpen(true)}><img src={assistantIcon} alt="" /></button>
     {isOpen && <dialog {...backdrop} ref={dialog} className="ai-panel" aria-labelledby="ai-panel-title" aria-describedby="ai-panel-description" onCancel={event => { event.preventDefault(); close() }}>
-      <div className="ai-panel-heading"><div><h2 id="ai-panel-title">{ua ? 'Помічник' : 'Pomocník'}</h2></div><button type="button" className="modal-close" aria-label={ua ? 'Закрити' : 'Zavřít'} autoFocus onClick={close}><span aria-hidden="true">×</span></button></div>
+      <div className="ai-panel-heading"><div><h2 id="ai-panel-title">{ua ? 'Рулетка' : 'Metrinka'}</h2></div><button type="button" className="modal-close" aria-label={ua ? 'Закрити' : 'Zavřít'} autoFocus onClick={close}><span aria-hidden="true">×</span></button></div>
       <p id="ai-panel-description">{activeContext ? <><strong>{activeContext.title}</strong><br />{ua ? 'Крок' : 'Krok'} {activeContext.checkId} / 7 · {activeContext.status === 'done' ? (ua ? 'Виконано' : 'Hotovo') : activeContext.status === 'current' ? (ua ? 'Поточний' : 'Aktuální') : (ua ? 'Не завершено' : 'Nedokončeno')}<br />{activeContext.description}</> : guidance}</p>
-      <p>{ua ? 'AI-аналіз ще не підключено' : 'AI analýza zatím není připojena'}</p>
       {activeAnalysis && <div className="ai-analysis" aria-live="polite">
         <p>{ua ? `Збережена версія: ${activeAnalysis.revision}` : `Uložená verze: ${activeAnalysis.revision}`}</p>
         {activeAnalysis.dirty && <p role="status">{ua ? 'Є незбережені зміни. Аналізується остання збережена версія, без цих змін.' : 'Máte neuložené změny. Analyzuje se poslední uložená verze bez těchto změn.'}</p>}
