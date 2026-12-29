@@ -69,8 +69,8 @@ export function welcome(lang: Lang, who: Who, first: string, now: Date, digest?:
 /* Answers to the stranger's buttons. */
 export const ROLE_HELP = {
   owner: {
-    ua: 'Чудово! Відкрийте застосунок кнопкою нижче й увійдіть у свій акаунт — потім у «Кабінеті власника» натисніть «Підключити Telegram». Це один раз, далі я впізнаватиму вас сама.',
-    cz: 'Skvělé! Otevřete aplikaci tlačítkem níže a přihlaste se — pak v «Účtu majitele» klikněte na «Připojit Telegram». Stačí jednou, pak vás poznám sama.',
+    ua: 'Чудово! Відкрийте застосунок кнопкою нижче: «Створити мою фірму» — якщо ви новенький, або «У мене вже є акаунт» — увійдете один раз, і далі я впізнаватиму вас сама. Сайт не потрібен.',
+    cz: 'Skvělé! Otevřete aplikaci tlačítkem níže: «Vytvořit moji firmu», pokud jste noví, nebo «Už mám účet» — přihlásíte se jednou a pak vás poznám sama. Web není potřeba.',
   },
   worker: {
     ua: 'Попросіть власника фірми надіслати вам запрошення з розділу «Бригада» — це одне посилання. Натиснете — і я покажу ваш графік.',

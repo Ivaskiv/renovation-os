@@ -11,6 +11,33 @@ Deno.serve(createMiniAppAuth({
     if (error) throw new Error('identity')
     return data as Identity
   },
+  signup: {
+    async account(tgUser) {
+      const { data, error } = await db.rpc('miniapp_account', { p_tg_user: tgUser })
+      if (error) throw new Error('account')
+      return typeof data === 'string' ? data : null
+    },
+    /* A passwordless account for this Telegram user; the address is never mailed (it ends in .invalid). */
+    async createUser(tgUser, firstName) {
+      const { data, error } = await db.auth.admin.createUser({ email: `telegram-${tgUser}@users.renovation-os.invalid`, email_confirm: true, user_metadata: { telegram_id: tgUser, first_name: firstName } })
+      if (error || !data.user) throw new Error('create_user')
+      return data.user.id
+    },
+    async register(tgUser, userId, company, firstName, lang) {
+      const { data, error } = await db.rpc('miniapp_register', { p_tg_user: tgUser, p_user: userId, p_company: company, p_first: firstName, p_lang: lang })
+      if (error) throw new Error('register')
+      return data as { status: string; company?: string }
+    },
+    async userFromToken(jwt) {
+      const { data, error } = await db.auth.getUser(jwt)
+      return error ? null : data.user?.id ?? null
+    },
+    async linkOwner(tgUser, userId) {
+      const { data, error } = await db.rpc('miniapp_link_owner', { p_tg_user: tgUser, p_user: userId })
+      if (error) throw new Error('link')
+      return data as { status: string }
+    },
+  },
   async ownerToken(userId) {
     const { data: u, error } = await db.auth.admin.getUserById(userId)
     if (error || !u.user?.email) return null
