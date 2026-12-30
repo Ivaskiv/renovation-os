@@ -35,6 +35,7 @@ import { DEMO_OFFER_KEY, showDemoOffer } from '../domain/demoOffer'
 import { FIRST_RUN_KEY, showFirstRun } from '../domain/firstRun'
 import { GUEST_TOUR_KEY, autoGuestTour } from '../domain/guest'
 import { GuestBanner } from '../features/guest/GuestBanner'
+import { useCzScreen } from '../shared/i18n/useCzScreen'
 import { NAV_GROUPS, SECTION_LABEL, groupOf, type GroupId } from '../domain/navGroups'
 import { ensureDemo } from '../features/tour/demoApi'
 import { readProgress, tourKey } from '../domain/platformTour'
@@ -158,6 +159,7 @@ const groupIcons: Record<GroupId, ReactNode> = {
 
 export function Dashboard({ onSignOut, onRegister, identity, client }: { onSignOut: () => void; onRegister?: () => void; identity: OwnerIdentity; client: ReturnType<typeof createClient> }) {
   const [language, setLanguage] = useState<Language>('ua')
+  useCzScreen(language)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [tourStep, setTourStep] = useState<number | null>(null)
   const [stepHelp, setStepHelp] = useState<StepHelp | null>(null)
