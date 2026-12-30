@@ -29,6 +29,8 @@ import { ownerFeedback } from '../features/feedback/ownerFeedback'
 import { PlatformTour } from '../features/tour/PlatformTour'
 import { AssistantChat } from '../features/assistant/AssistantChat'
 import { Dictation } from '../shared/ui/Dictation'
+import { FirstRun } from './home/FirstRun'
+import { FIRST_RUN_KEY, showFirstRun } from '../domain/firstRun'
 import { NAV_GROUPS, SECTION_LABEL, groupOf, type GroupId } from '../domain/navGroups'
 import { ensureDemo } from '../features/tour/demoApi'
 import { readProgress, tourKey } from '../domain/platformTour'
@@ -202,6 +204,14 @@ export function Dashboard({ onSignOut, identity, client }: { onSignOut: () => vo
     void (async () => { const { data } = await client.from('projects').select('id').eq('tenant_id', identity.tenantId).eq('is_demo', true).limit(1); if (live) setDemoId((data?.[0] as { id?: string } | undefined)?.id ?? null) })()
     return () => { live = false }
   }, [client, identity.tenantId, projectRevision])
+  function startTour() { let p = readProgress(null); try { p = readProgress(localStorage.getItem(tourKey(identity.tenantId))) } catch { /* private mode */ } const step = p.done ? 0 : p.step; switchDemo(true, () => setTourStep(step)) }
+  /* UX-07: first visit (no objects yet) — Рулетка's three steps instead of an empty home. */
+  const [firstRunDone, setFirstRunDone] = useState(() => { try { return localStorage.getItem(FIRST_RUN_KEY(identity.tenantId)) === 'done' } catch { return false } })
+  const finishFirstRun = (projectId: string | null) => {
+    try { localStorage.setItem(FIRST_RUN_KEY(identity.tenantId), 'done') } catch { /* private mode */ }
+    setFirstRunDone(true); setProjectRevision(v => v + 1)
+    if (projectId) applyNavigation({ section: 'projects', projectId, workspace: 'estimate', invalid: false }, 'push')
+  }
   function switchDemo(on: boolean, then?: () => void) {
     setDemoMode(on); setProjectResult({ status: 'loading', projects: [] }); setProjectRevision(value => value + 1)
     setLastProjectRoute({ section: 'projects', projectId: null, workspace: 'estimate', invalid: false })
@@ -307,9 +317,11 @@ export function Dashboard({ onSignOut, identity, client }: { onSignOut: () => vo
           {groupOf(active).sections.map(sec => <button key={sec} type="button" aria-current={active === sec ? 'page' : undefined} className={active === sec ? 'active' : ''} onClick={() => navigate(sec)}>{SECTION_LABEL[sec][language === 'ua' ? 0 : 1]}</button>)}
         </nav>}
         <div className="content dashboard-home" hidden={!showOverview}>
+          {showFirstRun({ projectsReady: projectResult.status === 'ready', projects: projectResult.projects.length, demoMode, dismissed: firstRunDone }) &&
+            <FirstRun client={client} tenantId={identity.tenantId} ua={language === 'ua'} onDone={finishFirstRun} onDemo={() => { finishFirstRun(null); startTour() }} />}
           <HomeOverview language={language} companyName={identity.companyName} now={today} today={todayIso} projects={projectResult} facts={homeFacts} colors={projectColors} onOpen={openProject} onNew={() => { setProjectAction(true); navigate('projects') }} onCrew={() => navigate('shifts')} onAll={() => navigate('projects')}
             client={client} tenantId={identity.tenantId} demoMode={demoMode} onGo={go => 'project' in go ? openProject(go.project) : navigate(go.section)}
-            demo={projectResult.status === 'ready' ? <DemoCard client={client} tenantId={identity.tenantId} today={todayIso} language={language} demoId={demoId} demoMode={demoMode} onOpen={id => switchDemo(true, () => openProject(id))} onExit={() => switchDemo(false)} onChanged={() => switchDemo(false)} onTour={() => { let p = readProgress(null); try { p = readProgress(localStorage.getItem(tourKey(identity.tenantId))) } catch { /* private mode */ } const step = p.done ? 0 : p.step; switchDemo(true, () => setTourStep(step)) }} /> : null} />
+            demo={projectResult.status === 'ready' ? <DemoCard client={client} tenantId={identity.tenantId} today={todayIso} language={language} demoId={demoId} demoMode={demoMode} onOpen={id => switchDemo(true, () => openProject(id))} onExit={() => switchDemo(false)} onChanged={() => switchDemo(false)} onTour={startTour} /> : null} />
           <footer><span>RENOVATION OS <b> / </b> {t.footer}</span></footer>
         </div>
         {active === 'shifts' && !projectsView && !plansView && !accountView && <CrewWorkspace key={identity.tenantId} client={client} tenantId={identity.tenantId} language={language} loadProjects={listProjects} onOpenProject={openProject} onDeleteProject={item => projectCardAction(item, 'delete')} onArchiveProject={item => projectCardAction(item, 'archive')} onNewProject={() => { setProjectAction(true); navigate('projects') }} />}
