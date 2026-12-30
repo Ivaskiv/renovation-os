@@ -3,12 +3,11 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { autoGuestTour, isGuestUser, guestCopy, GUEST_TOUR_KEY } from '../src/domain/guest.ts'
 
-const base = { guest: true, ready: true, demoMode: false, touring: false, started: false }
+const base = { guest: true, demoMode: false, touring: false, started: false }
 test('guest tour starts by itself once, only for guests', () => {
   assert.equal(autoGuestTour(base), true)
   assert.equal(autoGuestTour({ ...base, guest: false }), false)
   assert.equal(autoGuestTour({ ...base, started: true }), false)
-  assert.equal(autoGuestTour({ ...base, ready: false }), false)
   assert.equal(autoGuestTour({ ...base, touring: true }), false)
   assert.equal(GUEST_TOUR_KEY('t1'), 'ros:guest-tour:t1')
 })
@@ -19,7 +18,7 @@ test('only an anonymous Supabase user is a guest', () => {
   assert.equal(isGuestUser(null), false)
 })
 test('guest texts exist in both languages', () => {
-  for (const l of ['ua', 'cz']) for (const k of ['try', 'tryHint', 'banner', 'own', 'busy']) assert.ok(guestCopy[l][k].length > 5)
+  for (const l of ['ua', 'cz']) for (const k of ['try', 'tryHint', 'banner', 'own', 'busy', 'tour']) assert.ok(guestCopy[l][k].length > 5)
 })
 test('login page offers the guest entry; access creates the guest company; Dashboard hides setup for guests', () => {
   const screen = readFileSync('src/features/auth/AuthScreen.tsx', 'utf8')
@@ -42,4 +41,9 @@ test('guest: Telegram hidden in the owner account; «own account» opens registr
   assert.match(readFileSync('src/features/account/OwnerAccount.tsx', 'utf8'), /identity\.guest \? /)
   assert.match(readFileSync('src/features/auth/AuthBoundary.tsx', 'utf8'), /form\.setRegister\(true\); signOut\(\)/)
   assert.match(readFileSync('src/app/Dashboard.tsx', 'utf8'), /onRegister \?\? onSignOut/)
+})
+test('guest tour does not wait for the objects list; banner can restart the tour', () => {
+  const dash = readFileSync('src/app/Dashboard.tsx', 'utf8')
+  assert.doesNotMatch(dash, /autoGuestTour\(\{ guest, ready/)
+  assert.match(dash, /onTour=\{tourStep === null \? startTour : undefined\}/)
 })
