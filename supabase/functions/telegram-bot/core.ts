@@ -56,7 +56,7 @@ const LINKED = (company: string) => `Підключено: ${company}.\nСюди
 const NOT_LINKED = 'Я вас ще не знаю 🙂 Власнику: застосунок → «Кабінет власника» → «Підключити Telegram». Працівнику: попросіть у власника запрошення.'
 const FALLBACK = 'Команди: «Сьогодні» — зведення дня, /app — відкрити застосунок, /stop — відключити сповіщення.\n' + VOICE_HINT
 
-export const kc = (cents: unknown) => typeof cents === 'number' && Number.isFinite(cents) ? Math.round(cents / 100).toLocaleString('cs-CZ').replace(/ /g, ' ') + ' Kč' : '—'
+export const kc = (cents: unknown) => typeof cents === 'number' && Number.isFinite(cents) ? Math.round(cents / 100).toLocaleString('cs-CZ').replace(/\u00a0/g, ' ') + ' Kč' : '—'
 export const dm = (iso: unknown) => typeof iso === 'string' && /^\d{4}-\d{2}-\d{2}/.test(iso) ? Number(iso.slice(8, 10)) + '. ' + Number(iso.slice(5, 7)) + '.' : ''
 const name = (p: Record<string, unknown>) => typeof p.name === 'string' && p.name ? '«' + p.name + '»' : 'об\'єкт'
 
