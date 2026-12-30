@@ -58,6 +58,9 @@ export function HomeOverview({ language, companyName, now, today, projects, fact
       </div>
     </header>
 
+    {/* UX-09: the DEMO card is the first thing on Home, not below the fold. */}
+    {demo && <div className="home-demo-top">{demo}</div>}
+
     <section id="finance" className="home-kpis" aria-label={L('Головні цифри', 'Hlavní čísla')}>
       <article><span>{L('Активні об’єкти', 'Aktivní stavby')}</span><strong>{projects.status === 'ready' ? active.length : dash}</strong>
         <small>{known ? L(`у роботі ${inWork} · кошторис ${inEstimate}`, `probíhá ${inWork} · rozpočet ${inEstimate}`) : loadingNote}</small></article>
@@ -97,7 +100,6 @@ export function HomeOverview({ language, companyName, now, today, projects, fact
       </section>
 
       <aside className="home-side">
-        {demo}
         <section className="home-panel home-ruler" aria-labelledby="home-attention-title">
           <div className="home-panel-head"><h2 id="home-attention-title"><img src={assistantImg} alt="" />{L('Сьогодні з Рулеткою', 'Dnes s Metrinkou')}</h2></div>
           {!daily.ready ? <p className="home-empty">{L('Рулетка дивиться, що сьогодні важливо…', 'Metrinka zjišťuje, co je dnes důležité…')}</p>
