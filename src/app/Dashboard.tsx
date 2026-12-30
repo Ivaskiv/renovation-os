@@ -30,6 +30,8 @@ import { PlatformTour } from '../features/tour/PlatformTour'
 import { AssistantChat } from '../features/assistant/AssistantChat'
 import { Dictation } from '../shared/ui/Dictation'
 import { FirstRun } from './home/FirstRun'
+import { DemoOffer } from './home/DemoOffer'
+import { DEMO_OFFER_KEY, showDemoOffer } from '../domain/demoOffer'
 import { FIRST_RUN_KEY, showFirstRun } from '../domain/firstRun'
 import { NAV_GROUPS, SECTION_LABEL, groupOf, type GroupId } from '../domain/navGroups'
 import { ensureDemo } from '../features/tour/demoApi'
@@ -205,6 +207,9 @@ export function Dashboard({ onSignOut, identity, client }: { onSignOut: () => vo
     return () => { live = false }
   }, [client, identity.tenantId, projectRevision])
   function startTour() { let p = readProgress(null); try { p = readProgress(localStorage.getItem(tourKey(identity.tenantId))) } catch { /* private mode */ } const step = p.done ? 0 : p.step; switchDemo(true, () => setTourStep(step)) }
+  /* UX-08: first visit — an invitation to the DEMO tour (the DEMO card stays on Home). */
+  const [demoOfferSeen, setDemoOfferSeen] = useState(() => { try { return localStorage.getItem(DEMO_OFFER_KEY(identity.tenantId)) === 'seen' } catch { return false } })
+  const closeDemoOffer = () => { try { localStorage.setItem(DEMO_OFFER_KEY(identity.tenantId), 'seen') } catch { /* private mode */ } setDemoOfferSeen(true) }
   /* UX-07: first visit (no objects yet) — Рулетка's three steps instead of an empty home. */
   const [firstRunDone, setFirstRunDone] = useState(() => { try { return localStorage.getItem(FIRST_RUN_KEY(identity.tenantId)) === 'done' } catch { return false } })
   const finishFirstRun = (projectId: string | null) => {
@@ -306,6 +311,8 @@ export function Dashboard({ onSignOut, identity, client }: { onSignOut: () => vo
         onClose={done => { try { localStorage.setItem(tourKey(identity.tenantId), JSON.stringify({ step: done ? 0 : tourStep, done })) } catch { /* private mode */ } setTourStep(null); switchDemo(false) }}
         ensureDemo={async () => { const id = await ensureDemo(client, identity.tenantId, todayIso); setProjectRevision(value => value + 1); return id }}
         navigate={navigate} openObject={id => applyNavigation({ section: 'projects', projectId: id, workspace: 'estimate', invalid: false }, 'push')} />}
+      {showDemoOffer({ ready: projectResult.status === 'ready', demoMode, touring: tourStep !== null, seen: demoOfferSeen }) &&
+        <DemoOffer ua={language === 'ua'} onStart={() => { closeDemoOffer(); startTour() }} onLater={closeDemoOffer} />}
       {feedbackOpen && <FeedbackDialog lang={language} send={ownerFeedback(client, identity.tenantId, identity.userId)} onClose={() => setFeedbackOpen(false)} />}
 
       <main className="main" id="overview" key={demoMode ? 'demo' : 'real'}>

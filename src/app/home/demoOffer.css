@@ -1,0 +1,9 @@
+/* UX-08 welcome modal (tokens only). */
+.demo-offer{width:min(440px,calc(100vw - 32px));padding:24px;border:0;border-radius:20px;background:var(--surface);color:var(--text);text-align:center;box-shadow:var(--glass-shadow)}
+.demo-offer::backdrop{background:var(--overlay)}
+.demo-offer img{width:96px;height:96px;border-radius:50%;object-fit:cover}
+.demo-offer h2{margin:10px 0 6px;font-size:var(--fs-xl)}
+.demo-offer p{margin:0 0 16px;font-size:var(--fs-md);line-height:1.5}
+.demo-offer small{display:block;margin-top:12px;color:var(--text-muted);font-size:var(--fs-xs)}
+.do-actions{display:grid;gap:8px}
+.do-actions .home-btn{min-height:48px}
