@@ -12,7 +12,8 @@ const LANG_KEY = /^(ua|uk)$/
 const T_CALL = /^(t|tr|translateCs)$/
 /* Shown on purpose in Ukrainian: the bilingual language switch, and the invite text that goes to Ukrainian-speaking workers. */
 export const ALLOW = [/^Jazyk \/ Мова$/, /^Привіт! Тут твій графік робіт/, /^\{n\}, завтра \(/]
-export const SKIP = [/fixtures\//, /\/i18n\/(translate|dna)\.ts$/, /demoWorkspace\.ts$/, /\.test\./, /\.d\.ts$/]
+/* botPreview.ts holds the bot's own Ukrainian messages (shown as the bot sends them; tests/roles02 keeps them equal to the bot). */
+export const SKIP = [/fixtures\//, /domain\/botPreview\.ts$/, /\/i18n\/(translate|dna)\.ts$/, /demoWorkspace\.ts$/, /\.test\./, /\.d\.ts$/]
 
 function files(dir, out = []) {
   for (const name of readdirSync(dir)) {
