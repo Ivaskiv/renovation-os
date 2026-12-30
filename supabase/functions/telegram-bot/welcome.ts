@@ -55,7 +55,7 @@ export function welcome(lang: Lang, who: Who, first: string, now: Date, digest?:
       : (ua ? '📍 Найближчих змін поки немає — щойно власник поставить, я напишу.' : '📍 Zatím žádná směna — jakmile vás majitel naplánuje, napíšu.')
     return {
       text: `${ua ? 'Привіт' : 'Ahoj'}, ${who.name || first} 👷\n${ua ? `Я ${me} з ${who.company}.` : `Jsem ${me} z firmy ${who.company}.`}\n\n${next}\n${ua ? '📷 Надішли фото чи чек — збережу до об’єкта.' : '📷 Pošlete fotku nebo účtenku — uložím ji ke stavbě.'}`,
-      buttons: [[{ text: ua ? '📅 Мій графік' : '📅 Můj rozvrh', app: true }]],
+      buttons: [[{ text: ua ? '▶️ Почати зміну' : '▶️ Začít směnu', data: 's:start' }, { text: ua ? '⏹ Завершити зміну' : '⏹ Ukončit směnu', data: 's:end' }], [{ text: ua ? '📅 Мій графік' : '📅 Můj rozvrh', app: true }]],
     }
   }
   return {

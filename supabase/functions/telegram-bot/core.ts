@@ -1,6 +1,7 @@
 import { handleCallback, handleOwnerInput, VOICE_HINT, type VoiceDeps } from './voice.ts'
 import { handleFile, handleFileCallback, type FileDeps } from './files.ts'
 import { keyboard, langOf, PROFILE, ROLE_HELP, welcome, type Who } from './welcome.ts'
+import { isShiftText, shiftCallback, shiftKeyboard, shiftReplies, type ShiftCall } from './shifts.ts'
 
 /* Owner bot (TELEGRAM-01). One bot, one event stream: project_events → owner chats; a daily digest at 7:00 Prague.
    Everything that touches data goes through the Store (service-role RPCs), so this file stays testable. */
@@ -27,6 +28,7 @@ export type Store = {
   whoami?: (chatId: number) => Promise<Who>
   adminReview?: (chatId: number, request: string, approve: boolean) => Promise<{ status: string; company?: string }>
   tasks?: (chatId: number) => Promise<{ computed_at: string; tasks: { key: string; ua: string; cz: string }[] } | null>
+  shift?: ShiftCall
 }
 export type NotifyStore = {
   pending: () => Promise<PendingEvent[]>
@@ -54,7 +56,7 @@ const LINKED = (company: string) => `Підключено: ${company}.\nСюди
 const NOT_LINKED = 'Я вас ще не знаю 🙂 Власнику: застосунок → «Кабінет власника» → «Підключити Telegram». Працівнику: попросіть у власника запрошення.'
 const FALLBACK = 'Команди: «Сьогодні» — зведення дня, /app — відкрити застосунок, /stop — відключити сповіщення.\n' + VOICE_HINT
 
-export const kc = (cents: unknown) => typeof cents === 'number' && Number.isFinite(cents) ? Math.round(cents / 100).toLocaleString('cs-CZ').replace(/ /g, ' ') + ' Kč' : '—'
+export const kc = (cents: unknown) => typeof cents === 'number' && Number.isFinite(cents) ? Math.round(cents / 100).toLocaleString('cs-CZ').replace(/\u00a0/g, ' ') + ' Kč' : '—'
 export const dm = (iso: unknown) => typeof iso === 'string' && /^\d{4}-\d{2}-\d{2}/.test(iso) ? Number(iso.slice(8, 10)) + '. ' + Number(iso.slice(5, 7)) + '.' : ''
 const name = (p: Record<string, unknown>) => typeof p.name === 'string' && p.name ? '«' + p.name + '»' : 'об\'єкт'
 
@@ -141,6 +143,15 @@ export function createWebhookHandler(settings: Settings, call: TelegramCall, sto
         for (const r of await handleFileCallback(files, chatId, cq.data.slice(0, 64))) await call('sendMessage', { chat_id: chatId, text: r.text, ...(r.extra ?? {}) })
         return
       }
+      /* SHIFT-01: s:start / s:end / s:p:<object> — the worker's shift buttons. */
+      if (cq && store?.shift && typeof cq.data === 'string' && cq.data.startsWith('s:') && typeof cq.message?.chat?.id === 'number' && Number.isSafeInteger(cq.message.chat.id) && cq.message.chat.type === 'private') {
+        const chatId = cq.message.chat.id, parsed = shiftCallback(cq.data.slice(0, 64)), lang = langOf(cq.from?.language_code)
+        await call('answerCallbackQuery', { callback_query_id: cq.id })
+        if (!parsed) return
+        if (parsed.project && typeof cq.message.message_id === 'number') await call('editMessageReplyMarkup', { chat_id: chatId, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [] } })
+        for (const r of shiftReplies(lang, await store.shift(chatId, parsed.action, parsed.project))) await call('sendMessage', { chat_id: chatId, text: r.text, ...(r.extra ?? {}) })
+        return
+      }
       /* TG-SIGNUP: a platform admin approves or rejects a company request with one tap. The database checks the admin. */
       if (cq && typeof cq.data === 'string' && /^adm:[yn]:[0-9a-f-]{36}$/.test(cq.data) && store?.adminReview && typeof cq.message?.chat?.id === 'number' && Number.isSafeInteger(cq.message.chat.id)) {
         const [, yn, id] = cq.data.split(':'), chatId = cq.message.chat.id
@@ -196,6 +207,7 @@ export function createWebhookHandler(settings: Settings, call: TelegramCall, sto
           await call('setChatMenuButton', { chat_id: chatId, menu_button: MENU_BUTTON(app) })
           await reply('Ваш графік на 2 тижні — тут, кнопкою «📱 Застосунок»:', { reply_markup: APP_BUTTON(app, '📱 Мій графік') })
         }
+        if (result.status === 'linked' && store.shift) await reply('На об’єкті натисніть «▶️ Почати зміну», а коли їдете — «⏹ Завершити зміну». Години самі підуть у табель.', { reply_markup: shiftKeyboard('ua') })
         return
       }
       if (!message || typeof message.text !== 'string' || typeof message.chat?.id !== 'number' || !Number.isSafeInteger(message.chat.id)) return
@@ -238,6 +250,8 @@ export function createWebhookHandler(settings: Settings, call: TelegramCall, sto
       } else if (/^\/stop(?:@[A-Za-z0-9_]+)?$/.test(text)) {
         const n = store ? await store.unlink(chatId) + (store.unlinkCrew ? await store.unlinkCrew(chatId) : 0) : 0
         await send(n ? 'Сповіщення відключено. Підключити знову можна в застосунку.' : NOT_LINKED, { reply_markup: { remove_keyboard: true } })
+      } else if (privateChat && store?.shift && isShiftText(text)) {
+        for (const r of shiftReplies(langOf(message.from?.language_code), await store.shift(chatId, isShiftText(text)!))) await send(r.text, r.extra ?? {})
       } else {
         const replies = voice && privateChat ? await handleOwnerInput(voice, chatId, { text }) : null
         if (replies) for (const r of replies) await send(r.text, r.extra ?? {})

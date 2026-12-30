@@ -3,6 +3,7 @@ import { createAi } from '../_shared/ai.ts'
 import type { Owner, VoiceDeps } from './voice.ts'
 import type { WorkerDraft } from '../_shared/workerDraft.ts'
 import type { Who } from './welcome.ts'
+import type { ShiftAnswer } from './shifts.ts'
 import { receiptFromModel, receiptRequest, type FileDeps, type FileDraft, type Sender } from './files.ts'
 import { appUrl, runSetup, createNotifier, createTelegramCall, createWebhookHandler, type CrewEvening, type CrewInvite, type CrewLink, type Digest, type NotifyStore, type PendingEvent, type Store } from './core.ts'
 
@@ -21,6 +22,7 @@ const store: Store & NotifyStore = {
   confirmContact: (chatId, phone) => rpc<CrewLink>('crew_confirm_contact', { p_chat_id: chatId, p_phone: phone }),
   unlinkCrew: chatId => rpc<number>('crew_unlink_chat', { p_chat_id: chatId }),
   whoami: chatId => rpc<Who>('telegram_whoami', { p_chat_id: chatId }),
+  shift: (chatId, action, project) => rpc<ShiftAnswer>('telegram_shift', { p_chat_id: chatId, p_action: action, p_project: project ?? null }),
   adminReview: (chatId, request, approve) => rpc<{ status: string; company?: string }>('telegram_admin_review', { p_chat_id: chatId, p_request: request, p_approve: approve }),
   tasks: chatId => rpc<{ computed_at: string; tasks: { key: string; ua: string; cz: string }[] } | null>('telegram_tasks', { p_chat_id: chatId }),
   outbox: () => rpc<{ id: number; chat_id: number; text: string; markup: unknown }[]>('telegram_outbox_take'),
