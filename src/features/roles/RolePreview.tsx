@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import type { createClient } from '@supabase/supabase-js'
 import { PortalPage } from '../portal/PortalPage'
 import { portalCall } from '../portal/portalApi'
-import { eveningMessage, previewTargets, tomorrowOf, type PreviewRole, type PreviewTarget } from '../../domain/rolePreview'
+import { previewTargets, type PreviewRole, type PreviewTarget } from '../../domain/rolePreview'
+import { workerChat, type BotMsg, type WorkerDay } from '../../domain/botPreview'
+import { BotChat } from './BotChat'
 import './rolePreview.css'
 
 type Client = ReturnType<typeof createClient>
@@ -19,7 +21,8 @@ export function RolePreview({ client, tenantId, ua, demoMode, today, onClose, st
   const [objects, setObjects] = useState<PreviewTarget[] | null>(null)
   const [target, setTarget] = useState('')
   const [session, setSession] = useState<string | null>(null)
-  const [sms, setSms] = useState<string | null | undefined>(undefined)
+  const [chat, setChat] = useState<BotMsg[] | null>(null)
+  const [tab, setTab] = useState<'page' | 'bot'>('page')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -46,23 +49,23 @@ export function RolePreview({ client, tenantId, ua, demoMode, today, onClose, st
     setBusy(false)
     if (r.error || typeof r.data !== 'string') { setError(L('Не вдалося відкрити перегляд. Спробуйте ще раз.', 'Náhled se nepodařilo otevřít. Zkuste to znovu.')); return }
     setSession(r.data)
+    setTab('page')
     if (role === 'worker') {
-      const v = await portalCall({ action: 'view', session: r.data }).catch(() => null) as { name?: string; days?: { date: string; project: string; address: string | null; note?: string | null }[] } | null
-      const day = tomorrowOf(today)
-      setSms(v?.days ? eveningMessage(v.name ?? '', day, v.days.filter(d => d.date === day)) : undefined)
-    } else setSms(undefined)
+      const v = await portalCall({ action: 'view', session: r.data }).catch(() => null) as { name?: string; company?: string; days?: WorkerDay[] } | null
+      setChat(v ? workerChat(v.name ?? '', v.company ?? '', today, v.days ?? []) : null)
+    } else setChat(null)
   }
 
   const name = list?.find(t => t.id === (target || list?.[0]?.id))?.name ?? ''
   if (session) return <div className="rp-full" role="dialog" aria-modal="true" aria-label={L('Перегляд очима', 'Náhled očima')}>
     <div className="rp-bar"><span>👁 {role === 'worker' ? L('Так бачить працівник', 'Takto to vidí pracovník') : L('Так бачить замовник', 'Takto to vidí zákazník')}: <b translate="no">{name}</b> · {L('лише перегляд, нічого не зберігається', 'jen náhled, nic se neukládá')}</span>
-      <button type="button" onClick={() => { setSession(null); setSms(undefined) }}>{L('← Інша роль', '← Jiná role')}</button>
+      {role === 'worker' && chat && <span className="rp-tabs" role="tablist">
+        <button type="button" role="tab" aria-selected={tab === 'page'} onClick={() => setTab('page')}>{L('📅 Сторінка', '📅 Stránka')}</button>
+        <button type="button" role="tab" aria-selected={tab === 'bot'} onClick={() => setTab('bot')}>{L('💬 Telegram-бот', '💬 Telegram bot')}</button></span>}
+      <button type="button" onClick={() => { setSession(null); setChat(null) }}>{L('← Інша роль', '← Jiná role')}</button>
       <button type="button" onClick={onClose}>{L('Закрити', 'Zavřít')}</button></div>
-    {role === 'worker' && sms !== undefined && <aside className="rp-tg" aria-label="Telegram">
-      <p className="rp-tg-head">{L('Telegram · щовечора о 18:00 бот надсилає:', 'Telegram · každý večer v 18:00 bot pošle:')}</p>
-      {sms ? <pre className="rp-tg-msg" translate="no">{sms}</pre> : <p className="rp-tg-none">{L('На завтра роботи не заплановано — бот нічого не надсилає. Призначте людину в «Бригада → Графік».', 'Na zítra není naplánovaná práce — bot nic nepošle. Přiřaďte člověka v „Parta → Rozvrh“.')}</p>}
-    </aside>}
-    <div className="rp-page"><PortalPage token="preview" session={session} today={today} initialLang={ua ? 'ua' : 'cz'} /></div>
+    {tab === 'bot' && chat ? <BotChat messages={chat} ua={ua} /> :
+    <div className="rp-page"><PortalPage token="preview" session={session} today={today} initialLang={ua ? 'ua' : 'cz'} /></div>}
   </div>
 
   return <div className="rp-full rp-pick" role="dialog" aria-modal="true" aria-labelledby="rp-title">
