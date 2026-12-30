@@ -34,19 +34,18 @@ try {
     const czServer = await createServer({ configFile: false, envDir: false, plugins: [{ name: 'dashboard-cz-test', enforce: 'pre', transform(code, id) { return id.endsWith('/src/app/Dashboard.tsx') ? code.replace("useState<Language>('ua')", "useState<Language>('cz')") : null } }], server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' })
     try {
       const { Dashboard: CzechDashboard } = await czServer.ssrLoadModule('/src/app/Dashboard.tsx')
-      /* Current home: one sidebar menu (9 sections, the unfinished ones marked "скоро"), one row of head actions. */
-      for (const [Component, nav, action, crew] of [[Dashboard, 'Головна', 'Новий об’єкт', 'Графік бригади'], [CzechDashboard, 'Přehled', 'Nová stavba', 'Rozvrh týmu']]) {
+      /* Current home: one sidebar menu (5 places — UX-01 groups), one row of head actions. */
+      for (const [Component, nav, action, crew] of [[Dashboard, 'Сьогодні', 'Новий об’єкт', 'Графік бригади'], [CzechDashboard, 'Dnes', 'Nová stavba', 'Rozvrh týmu']]) {
         const html = renderToStaticMarkup(createElement(Component, { identity: { tenantId: 'a', companyName: 'Company' }, onSignOut: () => {} }))
         assert.doesNotMatch(html, /section-kicker|0[1-5] \/ (?:ОГЛЯД|PŘEHLED|ACTIONS|PROJECTS|SHIFTS|FINANCE)|id="projects"/)
         assert.match(html, new RegExp(`<span>${nav}</span>`)); assert.match(html, new RegExp(action))
-        assert.equal((html.match(/class="nav-item/g) ?? []).length, 9)
+        assert.equal((html.match(/class="nav-item/g) ?? []).length, 5)
         assert.equal((html.match(/class="nav-soon"/g) ?? []).length, 0)
         assert.doesNotMatch(html, />ЩЕ<|>DALŠÍ<|>···</)
         assert.equal((html.match(/class="home-head-actions"/g) ?? []).length, 1); assert.match(html, new RegExp(crew))
         const profile = html.match(/<div class="profile-panel">(.*?)<\/div>/)?.[1]
-        assert.ok(profile); assert.equal((profile.match(/<button/g) ?? []).length, 3)
-        assert.match(profile, /КАБІНЕТ ВЛАСНИКА|ÚČET MAJITELE/)
-        assert.doesNotMatch(profile, />Кабінет власника<|>Účet majitele</)
+        assert.ok(profile); assert.equal((profile.match(/<button/g) ?? []).length, 4)
+        assert.match(profile, /Кабінет власника|Účet majitele/); assert.match(profile, /Відгуки|Napište nám/)
       }
     } finally { await czServer.close() }
   })
@@ -65,7 +64,7 @@ try {
       assert.doesNotMatch(html, /оплату успішно|підписку активовано|payment successful|subscription active/i)
     }
     const dashboard = renderToStaticMarkup(createElement(Dashboard, { identity: { tenantId: 'a', companyName: 'Company' }, onSignOut: () => {} }))
-    assert.match(dashboard, /ТАРИФИ/)
+    assert.match(dashboard, /Тарифи/)
   })
   test('owner account shows verified identity and both account entry points', () => {
     const identity = { tenantId: 'tenant-a', companyName: 'VIRASRO', email: 'owner@example.test' }
@@ -75,7 +74,7 @@ try {
       assert.match(html, /Перевіряємо підписку|Ověřujeme předplatné/)
     }
     const dashboard = renderToStaticMarkup(createElement(Dashboard, { identity, onSignOut: () => {} }))
-    assert.match(dashboard, /owner-account-link/); assert.match(dashboard, /КАБІНЕТ ВЛАСНИКА/); assert.match(dashboard, /ВИЙТИ/)
+    assert.match(dashboard, /owner-account-link/); assert.match(dashboard, /Кабінет власника/); assert.match(dashboard, /Вийти/)
   })
   test('account tabs reuse identity, profile editor and selected tariff in UA and CZ', () => {
     const identity = { tenantId: 'tenant-a', companyName: 'VIRASRO', email: 'owner@example.test' }
@@ -107,8 +106,7 @@ try {
     const html = renderToStaticMarkup(createElement(Dashboard, { identity: { tenantId: 'a', companyName: 'VIRASRO', email: 'owner@example.test' }, onSignOut: () => {} }))
     const profile = html.match(/<div class="profile-panel">(.*?)<\/div>/)?.[1]
     assert.ok(profile); assert.match(profile, /VIRASRO/); assert.match(profile, /owner@example.test/)
-    assert.match(profile, /ТАРИФИ/); assert.match(profile, /ВИЙТИ/); assert.match(profile, /КАБІНЕТ ВЛАСНИКА/); assert.equal((profile.match(/<button/g) ?? []).length, 3)
-    assert.doesNotMatch(profile, />Кабінет власника<|>Účet majitele</)
+    assert.match(profile, /Тарифи/); assert.match(profile, /Вийти/); assert.match(profile, /Кабінет власника/); assert.match(profile, /Відгуки/); assert.equal((profile.match(/<button/g) ?? []).length, 4)
     assert.match(html, /owner-account-link/)
   })
   test('both owner entry handlers use the existing account-opening function', async () => {

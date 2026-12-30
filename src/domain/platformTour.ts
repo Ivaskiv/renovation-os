@@ -34,23 +34,23 @@ export const TOUR: TourStep[] = [
     'Рахунки: аванс, фактура за місяць і кінцева. Номер і реквізити ставляться самі, PDF — одним кліком. Тут уже є оплачений аванс ДЕМО.',
     'Faktury: záloha, měsíční a konečná. Číslo a údaje se doplní samy, PDF jedním klikem. Tady už je zaplacená DEMO záloha.'] },
   { id: 'crew', go: { section: 'shifts' }, at: ['.cs-grid', '.home-panel', '.crew-head'], mood: 'point', say: [
-    'Бригада і графік: хто де працює кожного дня. Працівника можна додати голосом — просто надиктуйте ім’я, ставку й телефон. Увечері кожен отримає в Telegram свій об’єкт на завтра.',
-    'Tým a rozvrh: kdo kde pracuje každý den. Pracovníka přidáte hlasem — nadiktujte jméno, sazbu a telefon. Večer každý dostane v Telegramu svou stavbu na zítra.'] },
+    'Бригада → Графік: хто де працює кожного дня. Працівника можна додати голосом — просто надиктуйте ім’я, ставку й телефон. Увечері кожен отримає в Telegram свій об’єкт на завтра.',
+    'Parta → Rozvrh: kdo kde pracuje každý den. Pracovníka přidáte hlasem — nadiktujte jméno, sazbu a telefon. Večer každý dostane v Telegramu svou stavbu na zítra.'] },
   { id: 'handover', go: { section: 'handover' }, at: ['.ho-page .inv-panel', '.home-head'], mood: 'point', say: [
-    'Приймання та акти: протокол здачі з роботами кошторису, недоробки з фото, PDF чеською. Замовник підтверджує його у своєму порталі.',
-    'Předání a protokoly: předávací protokol s pracemi z rozpočtu, vady s fotkami, PDF česky. Zákazník ho potvrdí ve svém portálu.'] },
+    'Об’єкти → Приймання: протокол здачі з роботами кошторису, недоробки з фото, PDF чеською. Замовник підтверджує його у своєму порталі.',
+    'Stavby → Přejímky: předávací protokol s pracemi z rozpočtu, vady s fotkami, PDF česky. Zákazník ho potvrdí ve svém portálu.'] },
   { id: 'finance', go: { section: 'finance' }, at: ['.bill', '.finance-payroll', '.home-head'], mood: 'point', say: [
-    'Фінанси та виплати: календар оплат і зарплата за місяць — години з графіка, форма роботи (DPP, HPP, OSVČ) і скільки на руки кожному.',
-    'Finance a výplaty: kalendář plateb a mzdy za měsíc — hodiny z rozvrhu, forma práce (DPP, HPP, OSVČ) a kolik dostane každý.'] },
+    'Бригада → Зарплати: календар оплат і зарплата за місяць — години з графіка, форма роботи (DPP, HPP, OSVČ) і скільки на руки кожному.',
+    'Parta → Výplaty: kalendář plateb a mzdy za měsíc — hodiny z rozvrhu, forma práce (DPP, HPP, OSVČ) a kolik dostane každý.'] },
   { id: 'dna', go: { section: 'dna' }, at: ['.dna-heading', '.dna-page'], mood: 'tip', say: [
-    'Словник ДНК — ваші слова й переклади. Пишете українською, а документи для замовника виходять чеською. «+ Термін» — додати своє.',
-    'Slovník DNA — vaše slova a překlady. Píšete svým jazykem a dokumenty pro zákazníka vycházejí česky. «+ Termín» — přidat vlastní.'] },
+    'Ще → Мої роботи й ціни — ваші слова й переклади. Пишете українською, а документи для замовника виходять чеською. «+ Термін» — додати своє.',
+    'Další → Moje práce a ceny — vaše slova a překlady. Píšete svým jazykem a dokumenty pro zákazníka vycházejí česky. «+ Termín» — přidat vlastní.'] },
   { id: 'all-invoices', go: { section: 'invoices' }, at: ['.inv-kpis', '.home-head'], mood: 'point', say: [
     'Фактури — усі рахунки всіх об’єктів в одному місці: хто винен, скільки прострочено, позначка «Оплачено» прямо в рядку.',
     'Faktury — všechny faktury všech staveb na jednom místě: kdo dluží, co je po splatnosti, «Zaplaceno» přímo v řádku.'] },
   { id: 'growth', go: { section: 'growth' }, at: ['.gr-page .inv-panel', '.home-head'], mood: 'wow', say: [
-    'Агент розвитку підказує, де гроші: прострочки, роботи з малим прибутком і до якої ціни їх підняти, кого попросити про відгук, готові оголошення для нових замовлень.',
-    'Agent růstu radí, kde jsou peníze: dluhy, málo ziskové práce a na jakou cenu je zvednout, koho požádat o recenzi, hotové inzeráty pro nové zakázky.'] },
+    'Ще → Як заробити більше: підказую, де гроші: прострочки, роботи з малим прибутком і до якої ціни їх підняти, кого попросити про відгук, готові оголошення для нових замовлень.',
+    'Další → Jak vydělat víc: radím, kde jsou peníze: dluhy, málo ziskové práce a na jakou cenu je zvednout, koho požádat o recenzi, hotové inzeráty pro nové zakázky.'] },
   { id: 'reports', go: { section: 'reports' }, at: ['.inv-kpis', '.home-head'], mood: 'point', say: [
     'Звітність: прибуток по кожному об’єкту за місяць або за весь час і Excel для бухгалтера. Чеки з Telegram підтверджуєте тут — і вони йдуть у витрати.',
     'Výkazy: zisk každé stavby za měsíc nebo celkově a Excel pro účetní. Účtenky z Telegramu zde potvrdíte — a započtou se do nákladů.'] },

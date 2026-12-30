@@ -14,7 +14,7 @@ test('mobile drawer exposes the existing navigation and backdrop when open', asy
     const html = renderToStaticMarkup(createElement(Dashboard, { identity: { tenantId: 't', companyName: 'Company' }, onSignOut() {} }))
     assert.match(html, /aria-expanded="true" aria-controls="app-navigation"/)
     assert.match(html, /class="drawer-backdrop"/); assert.match(html, /class="sidebar drawer-open"/)
-    assert.equal((html.match(/class="nav-item/g) ?? []).length, 9) // all sections listed; unfinished ones disabled «скоро»
+    assert.equal((html.match(/class="nav-item/g) ?? []).length, 5) // UX-01: 5 places; the phone uses the bottom bar
     assert.match(html, /aria-label="Закрити меню"/)
   } finally { await server.close() }
 })

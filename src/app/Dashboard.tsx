@@ -1,7 +1,7 @@
 import { useBackdropDismiss } from '../shared/ui/useBackdropDismiss'
 import { DnaDictionary } from '../features/dna/DnaDictionary'
 import { BrandMark } from './BrandMark'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { createClient } from '@supabase/supabase-js'
 import { money } from '../features/estimates'
 import type { EstimateAnalysisRequest, EstimateLeaveGuard, Language } from '../features/estimates'
@@ -29,6 +29,7 @@ import { ownerFeedback } from '../features/feedback/ownerFeedback'
 import { PlatformTour } from '../features/tour/PlatformTour'
 import { AssistantChat } from '../features/assistant/AssistantChat'
 import { Dictation } from '../shared/ui/Dictation'
+import { NAV_GROUPS, SECTION_LABEL, groupOf, type GroupId } from '../domain/navGroups'
 import { ensureDemo } from '../features/tour/demoApi'
 import { readProgress, tourKey } from '../domain/platformTour'
 import { setDemoMode, useDemoMode } from './demoMode'
@@ -97,7 +98,6 @@ function AssistantLauncher({ language, context, analysisRequest, route, selected
 
 const copy = {
   ua: {
-    nav: ['Головна', "Об'єкти", 'Бригада і графік', 'Приймання та акти', 'Фінанси та виплати', 'Словник ДНК', 'Фактури', 'Агент розвитку', 'Звітність'],
     preview: 'РОБОЧИЙ ПРОСТІР',
     title: 'Все під контролем', subtitle: 'Ваш бізнес в одному місці. Почніть з огляду об’єктів та роботи команди.',
     overview: 'ОГЛЯД', overviewNote: 'Дані для огляду поки недоступні',
@@ -115,7 +115,6 @@ const copy = {
     footer: 'ПРОСТІР ДЛЯ БУДІВЕЛЬНОГО БІЗНЕСУ',
   },
   cz: {
-    nav: ['Přehled', 'Stavby', 'Tým a rozvrh', 'Přejímky a protokoly', 'Finance a výplaty', 'Slovník DNA', 'Faktury', 'Rozvojový agent', 'Reporty'],
     workspace: 'PRACOVNÍ PROSTOR', owner: 'Účet majitele', preview: 'PRACOVNÍ PROSTOR',
     title: 'Všechno pod kontrolou.', subtitle: 'Vaše podnikání na jednom místě. Začněte přehledem staveb a práce týmu.',
     overview: 'PŘEHLED', overviewNote: 'Údaje pro přehled zatím nejsou k dispozici',
@@ -134,7 +133,6 @@ const copy = {
   },
 }
 
-const sidebarSections: (Section | null)[] = ['overview', 'projects', 'shifts', 'handover', 'finance', 'dna', 'invoices', 'growth', 'reports']
 const sidebarIcons = [
   <g key="0"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></g>,
   <g key="1"><path d="M4 21V5l8-2 8 2v16" /><path d="M9 21v-5h6v5M8 9h2M14 9h2M8 13h2M14 13h2" /></g>,
@@ -146,6 +144,11 @@ const sidebarIcons = [
   <g key="6"><path d="m3 17 6-6 4 4 8-8M15 7h6v6" /></g>,
   <path key="7" d="M4 20V10M10 20V4M16 20v-7M22 20H2" />,
 ]
+
+const groupIcons: Record<GroupId, ReactNode> = {
+  today: sidebarIcons[0], objects: sidebarIcons[1], crew: sidebarIcons[2], money: sidebarIcons[4],
+  more: <g key="more"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></g>,
+}
 
 export function Dashboard({ onSignOut, identity, client }: { onSignOut: () => void; identity: OwnerIdentity; client: ReturnType<typeof createClient> }) {
   const [language, setLanguage] = useState<Language>('ua')
@@ -278,9 +281,9 @@ export function Dashboard({ onSignOut, identity, client }: { onSignOut: () => vo
         </a>
         <div className="sidebar-label">{t.preview}</div>
         <nav className="navigation" aria-label={t.preview}>
-          {sidebarSections.map((section, i) => {
-            const isActive = section !== null && !plansView && !accountView && active === section
-            return <button key={i} type="button" className={isActive ? 'nav-item active' : 'nav-item'} disabled={section === null} title={section === null ? (language === 'ua' ? 'Поки недоступно' : 'Zatím nedostupné') : undefined} aria-current={isActive ? 'page' : undefined} onClick={() => { if (section) navigate(section) }}><span className="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{sidebarIcons[i]}</svg></span><span>{t.nav[i]}</span>{section === null && <span className="nav-soon">{language === 'ua' ? 'скоро' : 'brzy'}</span>}{isActive && <span className="nav-dot" />}</button>
+          {NAV_GROUPS.map(g => {
+            const isActive = !plansView && !accountView && groupOf(active).id === g.id
+            return <button key={g.id} type="button" className={isActive ? 'nav-item active' : 'nav-item'} aria-current={isActive ? 'page' : undefined} onClick={() => navigate(g.sections[0])}><span className="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{groupIcons[g.id]}</svg></span><span>{g.label[language === 'ua' ? 0 : 1]}</span>{isActive && <span className="nav-dot" />}</button>
           })}
         </nav>
         <button type="button" className="sidebar-feedback" onClick={() => setFeedbackOpen(true)}><span aria-hidden="true">💬</span><span>{language === 'ua' ? 'Відгуки' : 'Napište nám'}</span></button>
@@ -298,7 +301,11 @@ export function Dashboard({ onSignOut, identity, client }: { onSignOut: () => vo
       <main className="main" id="overview" key={demoMode ? 'demo' : 'real'}>
         {demoMode && <div className="demo-banner" role="status"><span>🧪 {language === 'ua' ? 'ДЕМО-режим: ви бачите лише ДЕМО-компанію. Ваші справжні об’єкти, бригада й гроші тут не показуються і не змінюються.' : 'DEMO režim: vidíte jen DEMO firmu. Vaše skutečné stavby, parta a peníze se zde nezobrazují a nemění.'}</span>
           <button type="button" onClick={() => { setTourStep(null); switchDemo(false) }}>{language === 'ua' ? 'Вийти з ДЕМО' : 'Opustit DEMO'}</button></div>}
-        <header className="topbar"><span className="topbar-company">{identity.companyName}</span><div className="topbar-right"><details className="profile-menu"><summary aria-label={language === 'ua' ? 'Профіль' : 'Profil'}><span className="avatar" aria-hidden="true">{Array.from(identity.companyName)[0].toLocaleUpperCase()}</span></summary><div className="profile-panel"><strong>{identity.companyName}</strong>{identity.email && <span>{identity.email}</span>}<button type="button" className="dashboard-signout" onClick={event => { event.currentTarget.closest('details')?.removeAttribute('open'); openOwnerAccount() }}>{language === 'ua' ? 'КАБІНЕТ ВЛАСНИКА' : 'ÚČET MAJITELE'}</button><button type="button" className="dashboard-signout" onClick={event => { event.currentTarget.closest('details')?.removeAttribute('open'); guardEstimateExit(() => { setProjectsView(false); setAccountView(false); setPlansView(true); window.scrollTo({ top: 0, behavior: 'smooth' }) }) }}>{language === 'ua' ? 'ТАРИФИ' : 'TARIFY'}</button><button type="button" className="dashboard-signout" onClick={() => guardEstimateExit(onSignOut)}>{language === 'ua' ? 'ВИЙТИ' : 'ODHLÁSIT SE'}</button></div></details><div className="languages" aria-label="Language"><button type="button" className={language === 'ua' ? 'selected' : ''} aria-pressed={language === 'ua'} onClick={() => setLanguage('ua')}>UA</button><button type="button" className={language === 'cz' ? 'selected' : ''} aria-pressed={language === 'cz'} onClick={() => setLanguage('cz')}>CZ</button></div></div></header>
+        <header className="topbar"><span className="topbar-company">{identity.companyName}</span><div className="topbar-right"><details className="profile-menu"><summary aria-label={language === 'ua' ? 'Профіль' : 'Profil'}><span className="avatar" aria-hidden="true">{Array.from(identity.companyName)[0].toLocaleUpperCase()}</span></summary><div className="profile-panel"><strong>{identity.companyName}</strong>{identity.email && <span>{identity.email}</span>}<button type="button" className="dashboard-signout" onClick={event => { event.currentTarget.closest('details')?.removeAttribute('open'); openOwnerAccount() }}>{language === 'ua' ? 'Кабінет власника' : 'Účet majitele'}</button><button type="button" className="dashboard-signout" onClick={event => { event.currentTarget.closest('details')?.removeAttribute('open'); guardEstimateExit(() => { setProjectsView(false); setAccountView(false); setPlansView(true); window.scrollTo({ top: 0, behavior: 'smooth' }) }) }}>{language === 'ua' ? 'Тарифи' : 'Tarify'}</button><button type="button" className="dashboard-signout" onClick={event => { event.currentTarget.closest('details')?.removeAttribute('open'); setFeedbackOpen(true) }}>{language === 'ua' ? '💬 Відгуки' : '💬 Napište nám'}</button><button type="button" className="dashboard-signout" onClick={() => guardEstimateExit(onSignOut)}>{language === 'ua' ? 'Вийти' : 'Odhlásit se'}</button></div></details><div className="languages" aria-label="Language"><button type="button" className={language === 'ua' ? 'selected' : ''} aria-pressed={language === 'ua'} onClick={() => setLanguage('ua')}>UA</button><button type="button" className={language === 'cz' ? 'selected' : ''} aria-pressed={language === 'cz'} onClick={() => setLanguage('cz')}>CZ</button></div></div></header>
+        {/* UX-01: the screens of the current group as tabs (hidden inside an open object, so it keeps the whole screen). */}
+        {!plansView && !accountView && groupOf(active).sections.length > 1 && !(active === 'projects' && route.projectId) && <nav className="section-tabs" aria-label={groupOf(active).label[language === 'ua' ? 0 : 1]}>
+          {groupOf(active).sections.map(sec => <button key={sec} type="button" aria-current={active === sec ? 'page' : undefined} className={active === sec ? 'active' : ''} onClick={() => navigate(sec)}>{SECTION_LABEL[sec][language === 'ua' ? 0 : 1]}</button>)}
+        </nav>}
         <div className="content dashboard-home" hidden={!showOverview}>
           <HomeOverview language={language} companyName={identity.companyName} now={today} today={todayIso} projects={projectResult} facts={homeFacts} colors={projectColors} onOpen={openProject} onNew={() => { setProjectAction(true); navigate('projects') }} onCrew={() => navigate('shifts')} onAll={() => navigate('projects')}
             client={client} tenantId={identity.tenantId} demoMode={demoMode} onGo={go => 'project' in go ? openProject(go.project) : navigate(go.section)}
@@ -330,6 +337,12 @@ export function Dashboard({ onSignOut, identity, client }: { onSignOut: () => vo
           <footer><span>RENOVATION OS <b> / </b> {t.footer}</span></footer>
         </div>}
       </main>
+      {/* UX-01: on phones and in Telegram the same 5 places sit at the bottom, within thumb reach. */}
+      <nav className="bottom-nav" aria-label={language === 'ua' ? 'Розділи' : 'Sekce'}>
+        {NAV_GROUPS.map(g => { const on = !plansView && !accountView && groupOf(active).id === g.id
+          return <button key={g.id} type="button" className={on ? 'active' : ''} aria-current={on ? 'page' : undefined} onClick={() => navigate(g.sections[0])}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{groupIcons[g.id]}</svg><span>{g.label[language === 'ua' ? 0 : 1]}</span></button> })}
+      </nav>
       {/* The object screen has its own launcher with a bell and one drawer (OBJECT-PARITY-01). */}
       {!(route.section === 'projects' && route.workspace === 'estimate' && !route.invalid && route.projectId && selectedProjectId === route.projectId && !accountView && !plansView) && <AssistantLauncher chat={{ client, tenantId: identity.tenantId, company: identity.companyName }} analysisRequest={analysisRequest} language={language} context={stepHelp} route={route} selectedProjectId={selectedProjectId} view={accountView ? 'account' : plansView ? 'plans' : 'route'} clearContext={() => setStepHelp(null)} />}
     </div>

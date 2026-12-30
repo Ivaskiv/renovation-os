@@ -43,7 +43,7 @@ export function CrewWorkspace({ client, tenantId, language, loadProjects, onNewP
     return () => { current = false }
   }, [client, tenantId, loadProjects])
   return <div className="content crew-page">
-    <header className="home-head crew-head"><div><p className="home-eyebrow">{ua ? 'Хто де працює цього тижня · одна людина — один об’єкт на день' : 'Kdo kde pracuje tento týden · jeden člověk — jedna stavba denně'}</p><h1>{ua ? 'Бригада і графік' : 'Tým a rozvrh'}</h1></div>
+    <header className="home-head crew-head"><div><p className="home-eyebrow">{ua ? 'Хто де працює цього тижня · одна людина — один об’єкт на день' : 'Kdo kde pracuje tento týden · jeden člověk — jedna stavba denně'}</p><h1>{ua ? 'Графік' : 'Rozvrh'}</h1></div>
       <div className="home-head-actions"><button type="button" className="home-btn" onClick={onNewProject}>＋ {ua ? 'Новий об’єкт' : 'Nová stavba'}</button></div></header>
     <CrewSchedule client={client} tenantId={tenantId} onOpenProject={onOpenProject} />
     <section className="home-panel crew-objects" aria-labelledby="crew-projects">

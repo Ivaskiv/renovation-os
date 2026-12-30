@@ -84,7 +84,7 @@ export function GrowthWorkspace({ client, tenantId, language, onOpenProject, onN
   const msgFor = (c: (typeof candidates)[number], lang: 'cz' | 'ua') => reviewMessage(lang, c.customer, data?.company.name ?? '', link.trim())
 
   return <div className="content inv-page gr-page">
-    <header className="home-head"><div><p className="home-eyebrow">{L('Поради з ваших даних · ДЕМО не входить · нічого не надсилається без вас', 'Rady z vašich dat · DEMO se nepočítá · nic se neodešle bez vás')}</p><h1>{L('Агент розвитку', 'Agent růstu')}</h1></div></header>
+    <header className="home-head"><div><p className="home-eyebrow">{L('Поради з ваших даних · ДЕМО не входить · нічого не надсилається без вас', 'Rady z vašich dat · DEMO se nepočítá · nic se neodešle bez vás')}</p><h1>{L('Як заробити більше', 'Jak vydělat víc')}</h1></div></header>
     {failed && <p className="bill-empty" role="alert">{L('Не вдалося завантажити дані.', 'Data se nepodařilo načíst.')}</p>}
     {!data && !failed && <p className="bill-empty" role="status">{L('Аналізуємо компанію…', 'Analyzujeme firmu…')}</p>}
 

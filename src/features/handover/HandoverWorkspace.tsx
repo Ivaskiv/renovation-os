@@ -55,7 +55,7 @@ export function HandoverWorkspace({ client, tenantId, language, onOpenProject }:
   }
 
   return <div className="content inv-page ho-page">
-    <header className="home-head"><div><p className="home-eyebrow">{L('Předávací protokol · недоробки · підпис замовника', 'Předávací protokol · vady · podpis objednatele')}</p><h1>{L('Приймання та акти', 'Předání a protokoly')}</h1></div></header>
+    <header className="home-head"><div><p className="home-eyebrow">{L('Акт приймання · недоробки · підпис замовника', 'Předávací protokol · vady · podpis objednatele')}</p><h1>{L('Приймання', 'Přejímky')}</h1></div></header>
     {failed && <p className="bill-empty" role="alert">{L('Не вдалося завантажити протоколи.', 'Protokoly se nepodařilo načíst.')} <button type="button" className="home-link" onClick={() => setRevision(v => v + 1)}>{L('Спробувати ще', 'Zkusit znovu')}</button></p>}
     {!data && !failed && <p className="bill-empty" role="status">{L('Завантажуємо…', 'Načítáme…')}</p>}
     {data && projects.length === 0 && <p className="bill-empty">{L('Протокол створюється для об’єкта з погодженим кошторисом. Погодьте кошторис на екрані об’єкта — і він з’явиться тут.', 'Protokol se vytváří pro stavbu se schváleným rozpočtem. Schvalte rozpočet na obrazovce stavby — pak se objeví zde.')}</p>}
