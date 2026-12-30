@@ -1,3 +1,4 @@
+import { useCzScreen } from '../../shared/i18n/useCzScreen'
 /* Page for a customer or a worker who opened the owner's link (#portal=<token>). No account:
    last 4 digits of their phone → a session kept on this device. Czech by default, Ukrainian on request. */
 import { PortalHandovers } from './PortalHandovers'
@@ -19,6 +20,7 @@ const weekday = (iso: string, lang: Lang) => new Date(iso + 'T12:00:00Z').toLoca
 export function PortalPage({ token, call = portalCall, today: fixedToday, session: given }: { token: string; call?: Call; today?: string; session?: string }) {
   const [today] = useState(() => fixedToday ?? new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Prague' }))
   const [lang, setLang] = useState<Lang>(() => read('ros-portal-lang') === 'ua' ? 'ua' : 'cz')
+  useCzScreen(lang)
   const L = (cz: string, ua: string) => lang === 'ua' ? ua : cz
   /* `session` comes from the Telegram Mini App (already proven by Telegram); otherwise from this device. */
   const [session, setSession] = useState<string | null>(() => given ?? read(sessionKey(token)))
