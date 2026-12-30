@@ -6,6 +6,7 @@ import { buildReport } from '../../domain/reports'
 import { assistantRequest, buildFacts, QUICK_QUESTIONS, type AssistantLang, type AssistantTurn } from '../../domain/assistantFacts'
 import { confirmed, loadReportData } from '../reports/ReportsWorkspace'
 import { getDemoMode } from '../../app/demoMode'
+import { loadCrewFacts } from './crewData'
 import './assistant.css'
 
 type Client = ReturnType<typeof createClient>
@@ -26,11 +27,13 @@ export function AssistantChat({ client, tenantId, company, language, screen }: P
 
   async function currentFacts() {
     if (facts.current && Date.now() - facts.current.at < 5 * 60000) return facts.current.value
-    const data = await loadReportData(client, tenantId), demo = getDemoMode()
-    const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Prague' }), monthKey = today.slice(0, 7), receipts = confirmed(data.receipts)
+    const demo = getDemoMode(), today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Prague' })
+    const [data, crew] = await Promise.all([loadReportData(client, tenantId), loadCrewFacts(client, tenantId, today, demo).catch(() => null)])
+    const monthKey = today.slice(0, 7), receipts = confirmed(data.receipts)
     const value = buildFacts({ company, today, screen, demo, monthKey,
       allTime: buildReport(data.projects, data.invoices, data.logs, data.kinds, 'all', receipts, demo),
       month: buildReport(data.projects, data.invoices, data.logs, data.kinds, { month: monthKey }, receipts, demo) })
+    if (crew) Object.assign(value, { crew })
     facts.current = { at: Date.now(), value }
     return value
   }
