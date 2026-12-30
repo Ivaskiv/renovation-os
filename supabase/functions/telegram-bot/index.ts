@@ -22,6 +22,7 @@ const store: Store & NotifyStore = {
   unlinkCrew: chatId => rpc<number>('crew_unlink_chat', { p_chat_id: chatId }),
   whoami: chatId => rpc<Who>('telegram_whoami', { p_chat_id: chatId }),
   adminReview: (chatId, request, approve) => rpc<{ status: string; company?: string }>('telegram_admin_review', { p_chat_id: chatId, p_request: request, p_approve: approve }),
+  tasks: chatId => rpc<{ computed_at: string; tasks: { key: string; ua: string; cz: string }[] } | null>('telegram_tasks', { p_chat_id: chatId }),
   outbox: () => rpc<{ id: number; chat_id: number; text: string; markup: unknown }[]>('telegram_outbox_take'),
   markOutbox: async ids => { await rpc<null>('telegram_outbox_mark', { p_ids: ids }) },
   crewEvening: () => rpc<CrewEvening[]>('crew_evening'),

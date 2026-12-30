@@ -86,3 +86,10 @@
 .home-btn.danger{background:#b3261e;border-color:#b3261e;color:#fff}
 .home-btn:disabled{opacity:.6;cursor:wait}
 .home-demo-error{margin:10px 0 0;color:#b3261e;font-size:14px}
+
+/* DAILY-TASKS: Рулетка's list — a task and its «Завтра» side by side. Tokens only. */
+.home-ruler h2{display:flex;align-items:center;gap:8px}
+.home-ruler h2 img{width:28px;height:28px;border-radius:50%;object-fit:cover}
+.home-tasks li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center}
+.home-snooze{min-height:32px;padding:0 10px;border:1px solid var(--border)!important;border-radius:8px;background:var(--surface);color:var(--text-muted);font:inherit;font-size:var(--fs-xs);cursor:pointer}
+.home-snooze:hover{color:var(--text);border-color:var(--accent)!important}
