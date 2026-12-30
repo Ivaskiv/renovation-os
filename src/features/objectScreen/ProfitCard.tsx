@@ -6,7 +6,7 @@ import type { createClient } from '@supabase/supabase-js'
 import type { ObjectState } from '../../domain/objectScreen'
 import { costForecast, num } from '../../domain/objectScreen'
 import type { PayKind } from '../../domain/payroll'
-import { crewAverage, employerFactor, normKey, profitSummary, rowProfit, typicalNorm, type ProfitWorker, type RowProfit, type VatMode } from '../../domain/workProfit'
+import { crewAverage, employerFactor, normKey, profitSummary, rowProfit, suggestedNorm, SUGGESTED_RATE_KC, type ProfitWorker, type RowProfit, type VatMode } from '../../domain/workProfit'
 import type { Invoice } from './useLifecycle'
 import { DEMO_NORMS, isDemoName } from '../../domain/demoWorkspace'
 
@@ -50,10 +50,12 @@ export function ProfitCard({ client, tenantId, projectId, S, contractCents, taxM
   const crew = useMemo(() => {
     const all = workers ?? []
     const picked = all.find(w => w.id === who)
-    if (picked) return { label: picked.name, who: { rateKc: picked.rateKc, costPerHour: picked.rateKc ? picked.rateKc * employerFactor(picked.kind, year) : null, speed: picked.speed } }
+    if (picked) { const rate = picked.rateKc ?? SUGGESTED_RATE_KC; return { label: picked.name, who: { rateKc: rate, costPerHour: rate * employerFactor(picked.kind, year), speed: picked.speed }, rateSuggested: !picked.rateKc } }
     const site = all.filter(w => onSite.includes(w.id)), list = site.length ? site : all
     const avg = crewAverage(list, year)
-    return { label: (site.length ? t('бригада об’єкта') : t('уся бригада')) + ` (${avg.size})`, who: avg }
+    /* VALUES-01: no rates yet → count with a typical rate (marked as a suggestion) instead of an empty table. */
+    const counted = avg.rateKc ? avg : { ...avg, rateKc: SUGGESTED_RATE_KC, costPerHour: SUGGESTED_RATE_KC }
+    return { label: (site.length ? t('бригада об’єкта') : t('уся бригада')) + ` (${avg.size})`, who: counted, rateSuggested: !avg.rateKc }
   }, [workers, who, onSite, year, t])
 
   const inputs = S.groups.flatMap(g => g.rows.map(r => ({ id: r.id, group: g.name, name: r.name, qty: r.qty, unit: r.unit, price: r.price })))
@@ -62,7 +64,7 @@ export function ProfitCard({ client, tenantId, projectId, S, contractCents, taxM
   /* Norm: what the owner typed → the company's saved norm → a typical norm for this kind of work (marked «типова»).
      ДЕМО uses its own norms and never writes to the company's norms. */
   const demo = isDemoName(S.project.name)
-  const typicalOf = (r: (typeof inputs)[number]) => typicalNorm(r.name, r.unit)
+  const typicalOf = (r: (typeof inputs)[number]) => suggestedNorm(r.name, r.unit, r.unit === 'паушально' || String(r.qty).trim() === '')
   const normOf = (k: string, r: (typeof inputs)[number]) => demo ? DEMO_NORMS[k] ?? typicalOf(r) : norms[k] ?? typicalOf(r)
   const isTypical = (k: string, r: (typeof inputs)[number]) => typed[k] === undefined && (demo ? DEMO_NORMS[k] === undefined : norms[k] === undefined) && typicalOf(r) !== null
   const rows: RowProfit[] = inputs.map(r => { const k = keyOf(r), v = typed[k]; return rowProfit(r, v !== undefined ? num(v) || null : normOf(k, r), crew.who) })
@@ -84,6 +86,17 @@ export function ProfitCard({ client, tenantId, projectId, S, contractCents, taxM
     setTyped(m => { const next = { ...m }; delete next[k]; return next })
     setMsg(t('Норму збережено — вона підставиться в усіх об’єктах.'))
   }
+  /* VALUES-01: one click turns all suggested norms into the company's own (saved for every object). */
+  async function acceptAll() {
+    if (demo) return
+    const list = inputs.filter(r => isTypical(keyOf(r), r)).map(r => ({ tenant_id: tenantId, key: keyOf(r), per_day: typicalOf(r) }))
+    if (!list.length) return
+    const table = client.from('work_norms') as unknown as { upsert: (v: Row[]) => PromiseLike<{ error: unknown }> }
+    const r = await table.upsert(list)
+    if (r.error) { setMsg(t('Не вдалося зберегти норму. Спробуйте ще раз.')); return }
+    setNorms(n => ({ ...n, ...Object.fromEntries(list.map(x => [x.key, x.per_day])) }))
+    setMsg(t('Пропозиції прийнято — норми збережено для всіх об’єктів.'))
+  }
   function pick(id: string) { setWho(id); try { localStorage.setItem(whoKey(projectId), id) } catch { /* private mode */ } }
 
   const shown = rows.filter(r => r.status !== 'skip')
@@ -94,7 +107,7 @@ export function ProfitCard({ client, tenantId, projectId, S, contractCents, taxM
       <label className="profit-who">{t('Хто робить')}<select value={who} onChange={e => pick(e.target.value)}>
         <option value="">{crew.label && !who ? crew.label : t('бригада об’єкта (середнє)')}</option>
         {(workers ?? []).map(w => <option key={w.id} value={w.id}>{w.name}{w.rateKc ? ` · ${w.rateKc} Kč/год` : ''}{w.speed !== 1 ? ` · ×${w.speed}` : ''}</option>)}</select></label></div>
-    {workers && !crew.who.rateKc && <p className="profit-warn">{t('У бригади немає ставок. Вкажіть ставку в «Бригада і графік» → «Профіль», щоб порахувати оплату.')}</p>}
+    {workers && crew.rateSuggested && <p className="profit-warn">{t('Ставки ще немає — рахую за типовою ставкою') + ` ${SUGGESTED_RATE_KC} Kč/` + t('год') + '. ' + t('Свою ставку вкажіть у профілі працівника: «Бригада» → «Профіль».')}</p>}
     {shown.length === 0 ? <p className="profit-empty">{t('Додайте в кошторис роботи з ціною й кількістю — тут з’явиться розрахунок.')}</p> :
       <div className="profit-scroll"><table className="profit-table">
         <thead><tr><th scope="col">{t('Робота')}</th><th scope="col">{t('Обсяг')}</th><th scope="col">{t('Клієнт платить')}</th><th scope="col">{t('Норма за день')}</th><th scope="col">{t('Годин')}</th><th scope="col">{t('Працівнику')}</th><th scope="col">{t('Коштує вам')}</th><th scope="col">{t('Лишається')}</th></tr></thead>
@@ -108,14 +121,14 @@ export function ProfitCard({ client, tenantId, projectId, S, contractCents, taxM
               <td data-label={t('Норма за день')}><input className={'profit-norm' + (r.status === 'no_norm' ? ' need' : typical ? ' typical' : '')} inputMode="decimal" aria-label={t('Норма за день') + ': ' + r.name}
                 value={typed[k] ?? (r.norm ?? '').toString().replace('.', ',')} placeholder={t('вкажіть')} title={typical ? t('Типова норма. Впишіть свою — вона збережеться для всіх об’єктів.') : undefined}
                 onChange={e => setTyped(m => ({ ...m, [k]: e.target.value }))} onBlur={() => void saveNorm(k)} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
-                <small>{r.lump ? t('днів на всю роботу') : r.unit + '/' + t('день')}{typical ? ' · ' + t('типова') : ''}</small></td>
+                <small>{r.lump ? t('днів на всю роботу') : r.unit + '/' + t('день')}{typical ? ' · ' + t('пропозиція') : ''}</small></td>
               <td data-label={t('Годин')}>{num1(r.hours)}</td>
               <td data-label={t('Працівнику')}>{kc(r.pay)}</td>
               <td data-label={t('Коштує вам')}>{kc(r.cost)}</td>
               <td data-label={t('Лишається')} className="profit-left"><b>{kc(r.left)}</b>{r.leftPct !== null && <small>{Math.round(r.leftPct)} %{r.leftPerUnit !== null ? ` · ${kc(r.leftPerUnit)}/${r.unit}` : ''}</small>}
                 {r.status === 'no_norm' && <small>{t('вкажіть норму')}</small>}{r.status === 'no_rate' && <small>{t('немає ставки')}</small>}</td></tr> })}</tbody>)}
       </table></div>}
-    {typicalCount > 0 && <p className="profit-typical">{t('Норми з пунктиром — типові для такої роботи, щоб рахунок був одразу. Якщо ваша бригада робить інакше — впишіть своє число: воно збережеться для всіх об’єктів.')} ({typicalCount})</p>}
+    {typicalCount > 0 && <p className="profit-typical">{t('Жовті числа — мої пропозиції, щоб рахунок був одразу. Поправте, де ваша бригада робить інакше, або прийміть усі.')} ({typicalCount}){!demo && <> <button type="button" className="home-btn profit-accept" onClick={() => void acceptAll()}>{t('Прийняти всі пропозиції')}</button></>}</p>}
     <div className="profit-sum">
       <dl>
         <div><dt>{t('Клієнт платить (ціна договору)')}</dt><dd>{kc(sum.price)}</dd></div>

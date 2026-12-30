@@ -1808,7 +1808,13 @@
     "Цифри не збігаються. Лишилось спроб": "Číslice nesedí. Zbývá pokusů",
     "Кошторис v{n} погоджено: роботи й ціну змінює лише нова версія (крок {n} → «Нова версія»). «Мої витрати» змінюйте вільно.": "Rozpočet v{n} schválen: práce a cenu změní jen nová verze (krok {n} → „Nová verze“). „Moje náklady“ měňte volně.",
     "Кошторис v{n} надіслано: роботи й ціну змінює лише нова версія (крок {n} → «Нова версія»). «Мої витрати» змінюйте вільно.": "Rozpočet v{n} odeslán: práce a cenu změní jen nová verze (krok {n} → „Nová verze“). „Moje náklady“ měňte volně.",
-    "Цифри не збігаються. Лишилось спроб: {n}.": "Číslice nesedí. Zbývá pokusů: {n}."
+    "Цифри не збігаються. Лишилось спроб: {n}.": "Číslice nesedí. Zbývá pokusů: {n}.",
+    "Ставки ще немає — рахую за типовою ставкою": "Sazba zatím není – počítám s typickou sazbou",
+    "Свою ставку вкажіть у профілі працівника: «Бригада» → «Профіль».": "Vlastní sazbu zadejte v profilu pracovníka: „Parta“ → „Profil“.",
+    "Пропозиції прийнято — норми збережено для всіх об’єктів.": "Návrhy přijaty – normy jsou uloženy pro všechny stavby.",
+    "Жовті числа — мої пропозиції, щоб рахунок був одразу. Поправте, де ваша бригада робить інакше, або прийміть усі.": "Žlutá čísla jsou moje návrhy, aby byl výpočet hned. Opravte je tam, kde vaše parta pracuje jinak, nebo přijměte všechny.",
+    "Прийняти всі пропозиції": "Přijmout všechny návrhy",
+    "пропозиція": "návrh"
   },
   "phrases": {
     "(майстер)": "(mistr)",
