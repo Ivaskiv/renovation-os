@@ -6,10 +6,11 @@ export const GUEST_DAYS = 2
 export function isGuestUser(user: { is_anonymous?: unknown } | null | undefined): boolean {
   return user?.is_anonymous === true
 }
-export function autoGuestTour(a: { guest: boolean; ready: boolean; demoMode: boolean; touring: boolean; started: boolean }): boolean {
-  return a.guest && a.ready && !a.demoMode && !a.touring && !a.started
+/* Does not wait for the objects list: that list loads only on «Сьогодні», and a guest can land on any screen. */
+export function autoGuestTour(a: { guest: boolean; demoMode: boolean; touring: boolean; started: boolean }): boolean {
+  return a.guest && !a.demoMode && !a.touring && !a.started
 }
 export const guestCopy = {
-  ua: { try: 'Спробувати без реєстрації', tryHint: 'ДЕМО-об’єкт і тур з Рулеткою. Дані гостя зникнуть через 2 дні.', banner: 'Гостьовий режим: це ДЕМО, дані зникнуть через 2 дні.', own: 'Створити свій акаунт', busy: 'Гостьовий вхід зараз недоступний. Спробуйте пізніше або зареєструйтеся.', telegram: 'Telegram доступний після реєстрації.' },
-  cz: { try: 'Vyzkoušet bez registrace', tryHint: 'DEMO zakázka a prohlídka s Metrinkou. Data hosta zmizí za 2 dny.', banner: 'Režim hosta: toto je DEMO, data zmizí za 2 dny.', own: 'Vytvořit vlastní účet', busy: 'Vstup pro hosty teď není dostupný. Zkuste to později nebo se zaregistrujte.', telegram: 'Telegram je dostupný po registraci.' },
+  ua: { try: 'Спробувати без реєстрації', tryHint: 'ДЕМО-об’єкт і тур з Рулеткою. Дані гостя зникнуть через 2 дні.', banner: 'Гостьовий режим: це ДЕМО, дані зникнуть через 2 дні.', own: 'Створити свій акаунт', tour: 'Почати тур', busy: 'Гостьовий вхід зараз недоступний. Спробуйте пізніше або зареєструйтеся.', telegram: 'Telegram доступний після реєстрації.' },
+  cz: { try: 'Vyzkoušet bez registrace', tryHint: 'DEMO zakázka a prohlídka s Metrinkou. Data hosta zmizí za 2 dny.', banner: 'Režim hosta: toto je DEMO, data zmizí za 2 dny.', own: 'Vytvořit vlastní účet', tour: 'Spustit prohlídku', busy: 'Vstup pro hosty teď není dostupný. Zkuste to později nebo se zaregistrujte.', telegram: 'Telegram je dostupný po registraci.' },
 } as const

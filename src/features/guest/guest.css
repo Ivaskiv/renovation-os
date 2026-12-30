@@ -8,3 +8,5 @@
 .guest-banner button{min-height:40px;padding:0 var(--space-4);border:0;border-radius:var(--radius-card);background:var(--brand);color:var(--on-brand);font-weight:var(--weight-strong);font-size:var(--fs-sm);cursor:pointer}
 .guest-banner button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .account-note{margin:var(--space-3) 0;padding:var(--space-3) var(--pad-card);border-radius:var(--radius-card);background:var(--surface-soft);color:var(--text-muted);font-size:var(--fs-sm)}
+.guest-banner-actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.guest-banner button.guest-tour{background:var(--surface);color:var(--brand);border:1px solid var(--brand)}
