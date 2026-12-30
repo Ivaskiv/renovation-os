@@ -37,10 +37,10 @@ export function buildFacts(a: { company: string; today: string; screen: string; 
 
 /* Request validation shared by the screen and the edge function. */
 export const ASSISTANT_LIMITS = { question: 500, facts: 40000, history: 4, answer: 1500 }
-export function assistantRequest(question: string, facts: unknown, lang: AssistantLang, history: AssistantTurn[]) {
+export function assistantRequest(question: string, facts: unknown, lang: AssistantLang, history: AssistantTurn[], mode: 'answer' | 'command' = 'answer') {
   const q = question.trim().slice(0, ASSISTANT_LIMITS.question)
   const h = history.slice(-ASSISTANT_LIMITS.history).map(t => ({ q: t.q.slice(0, ASSISTANT_LIMITS.question), a: t.a.slice(0, ASSISTANT_LIMITS.answer) }))
-  return { question: q, facts, lang, history: h }
+  return { question: q, facts, lang, history: h, mode }
 }
 
 /* Starter questions under the input (the owner's real worries). */
