@@ -10,11 +10,12 @@ type Props = {
   language: 'ua' | 'cz'; step: number; setStep: (n: number) => void; onClose: (done: boolean) => void
   demoId: string | null; ensureDemo: () => Promise<string | null>
   navigate: (s: TourSection) => void; openObject: (id: string) => void
+  onPreview?: (role: 'worker' | 'customer') => void
 }
 export const OBJECT_VIEW_EVENT = 'renovation:object-view'
 const MADE = [['об’єкт і кошторис', 'stavba a rozpočet'], ['3 працівники', '3 pracovníci'], ['графік на 5 тижнів', 'rozvrh na 5 týdnů'], ['табель годин', 'docházka'], ['2 фактури', '2 faktury']] as const
 
-export function PlatformTour({ language, step, setStep, onClose, demoId, ensureDemo, navigate, openObject }: Props) {
+export function PlatformTour({ language, step, setStep, onClose, demoId, ensureDemo, navigate, openObject, onPreview }: Props) {
   const ua = language === 'ua', L = (u: string, c: string) => (ua ? u : c)
   const s = TOUR[clampStep(step)], last = step === TOUR.length - 1
   const [demo, setDemo] = useState(demoId), [making, setMaking] = useState(0), [failed, setFailed] = useState(false), [attempt, setAttempt] = useState(0)
@@ -94,6 +95,7 @@ export function PlatformTour({ language, step, setStep, onClose, demoId, ensureD
         {failed ? <p>{L('Не вдалося створити ДЕМО. Перевірте інтернет і спробуйте ще раз.', 'DEMO se nepodařilo vytvořit. Zkontrolujte připojení a zkuste to znovu.')}</p>
           : busy ? <><p><b>{L('Створюю ДЕМО-компанію…', 'Vytvářím DEMO firmu…')}</b></p><ul className="tr-made">{MADE.map((m, i) => <li key={m[0]} className={making > i + 1 ? 'ok' : making === i + 1 ? 'now' : ''}>{making > i + 1 ? '✓' : '…'} {ua ? m[0] : m[1]}</li>)}</ul></>
           : <p>{s.say[ua ? 0 : 1]}</p>}
+        {s.preview && onPreview && <button type="button" className="tr-preview" onClick={() => onPreview(s.preview!)}>{s.preview === 'worker' ? L('👁 Подивитися очима працівника', '👁 Podívat se očima pracovníka') : L('👁 Подивитися очима замовника', '👁 Podívat se očima zákazníka')}</button>}
         <div className="tr-dots" aria-hidden="true">{TOUR.map((_, i) => <span key={i} className={i === step ? 'on' : i < step ? 'past' : ''} />)}</div>
         <div className="tr-actions">
           <button type="button" className="tr-fold" onClick={() => { setFolded(true); setPinned(true) }}>{L('Згорнути', 'Sbalit')}</button>

@@ -11,7 +11,7 @@ const LANG_COND = /\b(ua|cz|cs|uk|lang|language|isUa|isCz|isCs|locale)\b|'ua'|'c
 const LANG_KEY = /^(ua|uk)$/
 const T_CALL = /^(t|tr|translateCs)$/
 /* Shown on purpose in Ukrainian: the bilingual language switch, and the invite text that goes to Ukrainian-speaking workers. */
-export const ALLOW = [/^Jazyk \/ Мова$/, /^Привіт! Тут твій графік робіт/]
+export const ALLOW = [/^Jazyk \/ Мова$/, /^Привіт! Тут твій графік робіт/, /^\{n\}, завтра \(/]
 export const SKIP = [/fixtures\//, /\/i18n\/(translate|dna)\.ts$/, /demoWorkspace\.ts$/, /\.test\./, /\.d\.ts$/]
 
 function files(dir, out = []) {

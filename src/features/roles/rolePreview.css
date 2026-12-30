@@ -1,0 +1,23 @@
+/* ROLES-01: look-only preview of the worker / customer page (tokens only). */
+.rp-full{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;background:var(--canvas);overflow:auto}
+.rp-pick{align-items:center;justify-content:center;background:var(--overlay);padding:var(--gutter)}
+.rp-card{width:min(100%,520px);padding:var(--pad-card);border-radius:var(--radius-card);background:var(--surface);color:var(--text);box-shadow:var(--glass-shadow)}
+.rp-card h2{margin:0 0 var(--space-2);font-size:var(--fs-xl)}
+.rp-card p{margin:0 0 var(--space-3);font-size:var(--fs-md);line-height:1.5}
+.rp-roles{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-2);margin-bottom:var(--space-3)}
+.rp-roles button{min-height:52px;border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface);color:var(--text);font-size:var(--fs-md);font-weight:var(--weight-strong);cursor:pointer}
+.rp-roles button.on{border-color:var(--brand);background:var(--accent-soft)}
+.rp-select{display:grid;gap:var(--space-1);font-size:var(--fs-sm);font-weight:var(--weight-strong)}
+.rp-select select{min-height:44px;padding:0 var(--space-2);border:1px solid var(--border);border-radius:var(--radius-card);font-size:var(--fs-md);background:var(--surface);color:var(--text)}
+.rp-actions{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-top:var(--space-4)}
+.rp-card .rp-note{margin:var(--space-4) 0 0;font-size:var(--fs-sm);color:var(--text-muted)}
+.rp-card .rp-error{color:var(--danger)}
+.rp-empty{color:var(--text-muted)}
+.rp-bar{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);padding:var(--space-2) var(--gutter);background:var(--brand-dark);color:var(--on-brand);font-size:var(--fs-sm)}
+.rp-bar span{flex:1 1 240px}
+.rp-bar button{min-height:40px;padding:0 var(--space-3);border:1px solid var(--on-brand);border-radius:var(--radius-card);background:transparent;color:var(--on-brand);font-weight:var(--weight-strong);cursor:pointer}
+.rp-tg{margin:var(--space-3) auto 0;width:min(100% - 2 * var(--gutter),560px);padding:var(--space-3);border-radius:var(--radius-card);background:var(--info-soft);color:var(--text)}
+.rp-tg-head{margin:0 0 var(--space-2);font-size:var(--fs-sm);font-weight:var(--weight-strong)}
+.rp-tg-msg{margin:0;padding:var(--space-3);border-radius:var(--radius-card);background:var(--surface);font:inherit;font-size:var(--fs-md);white-space:pre-wrap}
+.rp-tg-none{margin:0;font-size:var(--fs-sm)}
+.rp-page{flex:1}
