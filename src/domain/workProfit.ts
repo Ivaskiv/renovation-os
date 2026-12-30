@@ -108,3 +108,20 @@ export function typicalNorm(name: string, unit: string): number | null {
   const hit = TYPICAL.find(([re, k]) => re.test(name) && k === kind)
   return hit ? hit[2] : null
 }
+
+/* VALUES-01: the owner should not have to know norms or rates to see a result. When the work is not in the list above,
+   a norm by the kind of unit is suggested; when the crew has no rates, a typical Czech hourly rate. Both stay marked
+   «пропозиція» (yellow) until the owner types his own number or accepts them. */
+export const SUGGESTED_RATE_KC = 250
+export function fallbackNorm(unit: string, lump: boolean): number {
+  if (lump) return 1
+  const u = unit.toLowerCase()
+  if (/м³|m3|м3|m³/.test(u)) return 3
+  if (/год|hod|^\s*h\.?\s*$/.test(u)) return 8
+  if (/шт|ks|kus/.test(u)) return 5
+  if (/кг|kg|^\s*t\.?\s*$|тон/.test(u)) return 300
+  return 15
+}
+export function suggestedNorm(name: string, unit: string, lump: boolean): number {
+  return typicalNorm(name, unit) ?? fallbackNorm(unit, lump)
+}

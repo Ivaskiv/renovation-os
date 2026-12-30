@@ -6,6 +6,7 @@ import { formatTasks, createNotifier } from '../supabase/functions/telegram-bot/
 
 const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' })
 const d = await vite.ssrLoadModule('/src/domain/dailyTasks.ts')
+const wp = await vite.ssrLoadModule('/src/domain/workProfit.ts')
 await vite.close()
 
 const crew = { payroll: {
@@ -55,4 +56,17 @@ test('home shows the list with «Завтра»; snapshot only in real mode; tab
   assert.match(u, /if \(!attention \|\| !extra \|\| demo \|\| !stored\) return/)
   const sql = readFileSync(new URL('../supabase/migrations/20261230100000_assistant_tasks.sql', import.meta.url), 'utf8')
   assert.match(sql, /m\.role = 'OWNER'/); assert.match(sql, /grant execute on function public\.telegram_tasks\(bigint\) to service_role/)
+})
+
+test('VALUES-01: every work gets a suggested norm; no rates → typical rate', () => {
+  const { suggestedNorm, fallbackNorm, SUGGESTED_RATE_KC } = wp
+  assert.equal(suggestedNorm('Montáž sádrokartonu', 'm²', false), 16)
+  assert.equal(suggestedNorm('Щось незвичне', 'м²', false), 15)
+  assert.equal(suggestedNorm('Щось незвичне', 'шт', false), 5)
+  assert.equal(suggestedNorm('Щось незвичне', 'паушально', true), 1)
+  assert.equal(fallbackNorm('год', false), 8)
+  assert.ok(SUGGESTED_RATE_KC > 0)
+  const card = readFileSync('src/features/objectScreen/ProfitCard.tsx', 'utf8')
+  assert.match(card, /Прийняти всі пропозиції/)
+  assert.match(card, /rateSuggested/)
 })
