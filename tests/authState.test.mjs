@@ -44,7 +44,7 @@ try {
         assert.doesNotMatch(html, />ЩЕ<|>DALŠÍ<|>···</)
         assert.equal((html.match(/class="home-head-actions"/g) ?? []).length, 1); assert.match(html, new RegExp(crew))
         const profile = html.match(/<div class="profile-panel">(.*?)<\/div>/)?.[1]
-        assert.ok(profile); assert.equal((profile.match(/<button/g) ?? []).length, 5); assert.match(profile, /ДЕМО і тур|DEMO a prohlídka/)
+        assert.ok(profile); assert.equal((profile.match(/<button/g) ?? []).length, 6); assert.match(profile, /ДЕМО і тур|DEMO a prohlídka/)
         assert.match(profile, /Кабінет власника|Účet majitele/); assert.match(profile, /Відгуки|Napište nám/)
       }
     } finally { await czServer.close() }
@@ -106,7 +106,7 @@ try {
     const html = renderToStaticMarkup(createElement(Dashboard, { identity: { tenantId: 'a', companyName: 'VIRASRO', email: 'owner@example.test' }, onSignOut: () => {} }))
     const profile = html.match(/<div class="profile-panel">(.*?)<\/div>/)?.[1]
     assert.ok(profile); assert.match(profile, /VIRASRO/); assert.match(profile, /owner@example.test/)
-    assert.match(profile, /Тарифи/); assert.match(profile, /Вийти/); assert.match(profile, /Кабінет власника/); assert.match(profile, /Відгуки/); assert.equal((profile.match(/<button/g) ?? []).length, 5); assert.match(profile, /ДЕМО і тур/)
+    assert.match(profile, /Тарифи/); assert.match(profile, /Вийти/); assert.match(profile, /Кабінет власника/); assert.match(profile, /Відгуки/); assert.equal((profile.match(/<button/g) ?? []).length, 6); assert.match(profile, /ДЕМО і тур/)
     assert.match(html, /owner-account-link/)
   })
   test('both owner entry handlers use the existing account-opening function', async () => {

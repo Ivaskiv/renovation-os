@@ -9,6 +9,7 @@ export type TourStep = {
   say: [string, string]            // UA, CZ
   mood?: 'hello' | 'point' | 'wow' | 'tip' | 'done'
   needsDemo?: boolean
+  preview?: 'worker' | 'customer'  // ROLES-01: the bubble gets «See it as …» (look-only page of that role)
 }
 
 export const TOUR: TourStep[] = [
@@ -36,6 +37,9 @@ export const TOUR: TourStep[] = [
   { id: 'crew', go: { section: 'shifts' }, at: ['.cs-grid', '.home-panel', '.crew-head'], mood: 'point', say: [
     'Бригада → Графік: хто де працює кожного дня. Працівника можна додати голосом — просто надиктуйте ім’я, ставку й телефон. Увечері кожен отримає в Telegram свій об’єкт на завтра.',
     'Parta → Rozvrh: kdo kde pracuje každý den. Pracovníka přidáte hlasem — nadiktujte jméno, sazbu a telefon. Večer každý dostane v Telegramu svou stavbu na zítra.'] },
+  { id: 'worker-view', go: { section: 'shifts' }, at: ['.cs-grid', '.home-panel'], mood: 'tip', preview: 'worker', say: [
+    'А що бачить працівник? Ви нічого не пересилаєте вручну: щовечора о 18:00 бот сам надсилає кожному його об’єкт на завтра, а за посиланням він бачить свій графік на 2 тижні. Натисніть «Подивитися очима працівника».',
+    'A co vidí pracovník? Nic ručně neposíláte: každý večer v 18:00 bot sám pošle každému jeho stavbu na zítra a přes odkaz vidí svůj rozvrh na 2 týdny. Klikněte na „Podívat se očima pracovníka“.'] },
   { id: 'handover', go: { section: 'handover' }, at: ['.ho-page .inv-panel', '.home-head'], mood: 'point', say: [
     'Об’єкти → Приймання: протокол здачі з роботами кошторису, недоробки з фото, PDF чеською. Замовник підтверджує його у своєму порталі.',
     'Stavby → Přejímky: předávací protokol s pracemi z rozpočtu, vady s fotkami, PDF česky. Zákazník ho potvrdí ve svém portálu.'] },
