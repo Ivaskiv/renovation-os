@@ -21,5 +21,10 @@ export function useAuthForm() {
       setPassword('')
     } catch { setError(true) } finally { setBusy(false) }
   }
-  return { language, setLanguage, register, setRegister, email, setEmail, password, setPassword, busy, error, setError, confirmation, setConfirmation, submit }
+  async function tryAsGuest() {
+    if (!authClient || busy) return
+    setBusy(true); setError(false); setConfirmation(false)
+    try { const result = await authClient.auth.signInAnonymously(); if (result.error) setError(true) } catch { setError(true) } finally { setBusy(false) }
+  }
+  return { tryAsGuest, language, setLanguage, register, setRegister, email, setEmail, password, setPassword, busy, error, setError, confirmation, setConfirmation, submit }
 }

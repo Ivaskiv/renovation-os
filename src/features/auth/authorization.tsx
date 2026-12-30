@@ -1,7 +1,8 @@
 import type { createClient } from '@supabase/supabase-js'
 import type { OwnerIdentity } from './types'
+import { isGuestUser } from '../../domain/guest'
 
-type AccessState = 'loading' | 'revalidating' | 'login' | 'owner' | 'noCompany' | 'forbidden' | 'error'
+type AccessState = 'loading' | 'revalidating' | 'login' | 'owner' | 'noCompany' | 'forbidden' | 'error' | 'guestBusy'
 export type AccessResult = { state: Exclude<AccessState, 'owner' | 'revalidating'> } | { state: 'owner' | 'revalidating'; identity: OwnerIdentity }
 type AuthView = 'config' | AccessState
 export function authEventAccess(previous: AccessResult, event: string, userId: string | undefined): AccessResult {
@@ -14,6 +15,8 @@ export async function resolveAccess(client: ReturnType<typeof createClient>): Pr
   const { data, error } = await client.auth.getUser()
   if (error) return { state: error.name === 'AuthSessionMissingError' ? 'login' : 'error' }
   if (!data.user) return { state: 'login' }
+  const guest = isGuestUser(data.user)
+  if (guest) { const started = await client.rpc('start_guest_tenant'); if (started.error) return { state: 'guestBusy' } }
   const result = await client.from('tenant_members').select('role,tenant_id').eq('user_id', data.user.id)
   if (result.error || !Array.isArray(result.data)) return { state: 'error' }
   const memberships: unknown[] = result.data
@@ -26,7 +29,7 @@ export async function resolveAccess(client: ReturnType<typeof createClient>): Pr
   const tenant = await client.from('tenants').select('name').eq('id', tenantId).maybeSingle()
   const record: unknown = tenant.data
   if (tenant.error || !record || typeof record !== 'object' || !('name' in record) || typeof record.name !== 'string' || !record.name.trim()) return { state: 'error' }
-  return { state: 'owner', identity: { tenantId, userId: data.user.id, companyName: record.name.trim(), email: data.user.email } }
+  return { state: 'owner', identity: { tenantId, userId: data.user.id, companyName: record.name.trim(), email: data.user.email, ...(guest ? { guest: true } : {}) } }
 }
 export function commitAccess(tracker: { current: number }, current: number, setAccess: (value: AccessResult) => void, result: AccessResult) {
   if (tracker.current === current) setAccess(result)
