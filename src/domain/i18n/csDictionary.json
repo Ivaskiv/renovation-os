@@ -912,7 +912,8 @@
   "✓ Замовник погодив v{n} · {n} Kč · до імпорту (у таблиці). Ціну зафіксовано.": "✓ Zákazník schválil v{n} · {n} Kč · před importem (v tabulce). Cena je zafixována.",
   "💬 питання": "💬 dotaz",
   "📷 фото": "📷 foto",
-  "🔔 Зауваження помічника ({n})": "🔔 Připomínky asistenta ({n})"
+  "🔔 Зауваження помічника ({n})": "🔔 Připomínky asistenta ({n})",
+  "Більше деталей": "Další údaje"
  },
  "phrases": {
   "(майстер)": "(mistr)",
