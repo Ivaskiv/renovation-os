@@ -6,12 +6,11 @@ import { HELP, STAGE_CZ, TOURS, assistantNotes, facts, ownerBrief, ownerBriefTex
 import { BLOCKED } from './constants'
 import type { ChatMsg } from './types'
 
-export function Drawer({ n, S, R, saved, dirty, lang, setLang, chat, chatText, setChatText, sendChat, close, openDrawer, go, startTour }: { n: number; S: ObjectState; R: Readiness; saved: ObjectState; dirty: boolean; lang: Lang; setLang: (lang: Lang) => void; chat: ChatMsg[]; chatText: string; setChatText: (value: string) => void; sendChat: (q?: string) => void; close: () => void; openDrawer: (n: number) => void; go: (id: string) => void; startTour: (id: string) => void }) {
+export function Drawer({ n, S, R, saved, dirty, lang, chat, chatText, setChatText, sendChat, close, openDrawer, go, startTour }: { n: number; S: ObjectState; R: Readiness; saved: ObjectState; dirty: boolean; lang: Lang; setLang: (lang: Lang) => void; chat: ChatMsg[]; chatText: string; setChatText: (value: string) => void; sendChat: (q?: string) => void; close: () => void; openDrawer: (n: number) => void; go: (id: string) => void; startTour: (id: string) => void }) {
   const t = useT(lang)
   const cz = lang === 'cz', L = (u: string, c: string) => t(cz ? c : u)
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => { ref.current?.querySelector<HTMLElement>('.x')?.focus() }, [n])
-  const langSeg = <div className="seg lang" role="radiogroup" aria-label={t(L('Мова підказок', 'Jazyk nápovědy'))}>{([['ua', 'UA'], ['cz', 'CZ']] as const).map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={lang === v} onClick={() => setLang(v)}>{l}</button>)}</div>
   const head = <button className="icon x" type="button" aria-label={t(L('Закрити', 'Zavřít'))} onClick={close}>×</button>
   const ai = <div className="note"><span>ℹ</span><span>{L('Помічник нічого не змінює в даних: лише пояснює й веде до потрібного поля. Відповіді складені з цифр вашого об\'єкта за фіксованими правилами; модель не викликається.', 'Asistent nic nemění v datech: jen vysvětluje a vede k poli. Odpovědi vznikají z čísel vaší zakázky podle pevných pravidel; model se nevolá.')}</span></div>
   const privacy = <div className="msg">{L('Помічникові передаються: ID об\'єкта, номер і статус перевірки, підсумки. Імена, контакти й платіжні дані не передаються.', 'Asistentovi se předává: ID zakázky, číslo a stav kontroly, součty. Jména, kontakty a platební údaje se nepředávají.')}</div>
@@ -19,7 +18,7 @@ export function Drawer({ n, S, R, saved, dirty, lang, setLang, chat, chatText, s
   const brief = <OwnerBriefView S={saved} lang={lang} dirty={dirty} go={go} />
   if (!n) {
     const cur = R.stages.filter(x => x.cur)[0], notes = assistantNotes(S, R, lang)
-    return <div className="drawer" role="dialog" aria-label={t(L('Помічник', 'Asistent'))} data-component="AssistantDrawer" ref={ref}>{head}<div className="dr-h">{av}<h3>{cz ? 'Metrinka' : 'Рулетка'}</h3></div>{langSeg}
+    return <div className="drawer" role="dialog" aria-label={cz ? 'Metrinka' : 'Рулетка'} data-component="AssistantDrawer" ref={ref}>{head}<div className="dr-h">{av}<h3>{cz ? 'Metrinka' : 'Рулетка'}</h3></div>
       <p style={{ marginTop: 12 }}>{L('Бачу ваш об\'єкт: що не зведено, де ризик, що робити далі. Рішення завжди за вами.', 'Vidím vaši zakázku: co nesedí, kde je riziko, co dál. Rozhodnutí je vždy na vás.')}</p>
       {cur && <div className="note"><span>●</span><span>{L('Поточний етап: ', 'Aktuální etapa: ')}{cur.id}. {t(cz ? STAGE_CZ[cur.id] : cur.name)}</span></div>}
       {notes.length ? <><h4>{t('🔔 Зауваження помічника (' + notes.length + ')')}</h4><ul className="notes">{notes.map((x, i) => <li key={i} className={x.sev}><span>{x.t}</span><button className="btn link" type="button" onClick={() => go(x.go)}>{t("Перейти")}</button></li>)}</ul></> : <div className="note ok"><span>✓</span><span>{t("Зауважень немає.")}</span></div>}
@@ -31,7 +30,7 @@ export function Drawer({ n, S, R, saved, dirty, lang, setLang, chat, chatText, s
   }
   const h = HELP[n][lang], c = R.c[n]
   return <div className="drawer" role="dialog" aria-label={t(L('Підказка помічника', 'Nápověda asistenta'))} data-component="AssistantDrawer" ref={ref}>{head}
-    <div className="dr-h">{av}<div><h3>{n}. {t(h.t)}</h3><div className="msg" style={{ margin: 0 }}>{L('Перевірка ', 'Kontrola ')}{n} / 7</div></div></div>{langSeg}
+    <div className="dr-h">{av}<div><h3>{n}. {t(h.t)}</h3><div className="msg" style={{ margin: 0 }}>{L('Перевірка ', 'Kontrola ')}{n} / 7</div></div></div>
     <div className={'note ' + (c.ok ? 'ok' : 'warn')} style={{ marginTop: 12 }}><span>{c.ok ? '✓' : '●'}</span><span>{L('Зараз: ', 'Nyní: ')}{t(c.ok ? L('виконано', 'hotovo') : L('не завершено', 'nedokončeno'))}{cz ? '' : ' · ' + t(c.detail)}</span></div>
     <h4>{L('Що це', 'Co to je')}</h4><p>{t(h.what)}</p><h4>{L('Що ввести', 'Co zadat')}</h4><p>{t(h.enter)}</p><h4>{L('Де натиснути', 'Kde kliknout')}</h4><p>{t(h.click)}</p>
     <div style={{ marginTop: 8 }}><button className="btn sm" type="button" onClick={() => go(HELP[n].show)}>{L('Показати де', 'Ukázat kde')}</button></div>
