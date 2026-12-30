@@ -232,3 +232,6 @@
 .miniapp-gate h1{margin:0;font-size:20px}.miniapp-gate p{margin:0;max-width:420px;line-height:1.5;color:#3d4b43}.miniapp-gate .miniapp-cz{font-size:13px;color:#5c6b62}
 .in-telegram .build-stamp{display:none}
 @keyframes tr-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+/* UX-02: the card's next step (tokens only). */
+.unified-project-card .project-card-hint{display:block;width:100%;margin-top:10px;padding:8px 10px;border:1px dashed currentColor;border-radius:10px;background:transparent;color:inherit;font:inherit;font-size:var(--fs-sm);font-weight:700;text-align:left;cursor:pointer;opacity:.92}
+.unified-project-card .project-card-hint:hover{opacity:1;background:rgba(255,255,255,.08)}

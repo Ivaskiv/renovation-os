@@ -9,7 +9,7 @@ const item = { id: 1, kind: 'item', description: 'Work', quantity: '2', unit: 'k
 const document = { version: 1, source: null, contractPrice: '100', rows: { work: [item], labor: [], materials: [], transport: [], other: [] } }
 async function renderWith(doc) {
   const server = await createServer({ configFile: false, envDir: false, plugins: [{ name: 'card-financial-fixture', enforce: 'pre', transform(code, id) {
-    return id.endsWith('/src/features/projects/ProjectsPanel.tsx') ? code.replace('useState<{ tenantId: string; projectId: string; figures: PortfolioFigures } | null>(null)', `useState({ tenantId: 'tenant', projectId: 'id', figures: portfolioFigures(${JSON.stringify(doc)}) })`) : null
+    return id.endsWith('/src/features/projects/ProjectsPanel.tsx') ? code.replace('useState<{ tenantId: string; projectId: string; figures: PortfolioFigures; rows?: number } | null>(null)', `useState({ tenantId: 'tenant', projectId: 'id', figures: portfolioFigures(${JSON.stringify(doc)}) })`) : null
   } }], server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' })
   try {
     const { ProjectCard } = await server.ssrLoadModule('/src/features/projects/ProjectsPanel.tsx')
@@ -23,7 +23,7 @@ test('card uses complete planned costs once and never treats draft contract or c
   assert.match(html, /ВИТРАТИ<\/span><strong>10,00 Kč/)
   assert.match(html, /З них зарплати<\/span><strong>—/)
   assert.doesNotMatch(html, /100,00 Kč|900,00 Kč|Чернетка|>ВІДКРИТИ STAVBU</)
-  assert.match(html, /Дані неповні/)
+  assert.match(html, /project-card-hint">Надішліть кошторис замовнику/, 'complete draft: the next step, not «Дані неповні»')
 })
 test('empty price and partial costs remain unknown and do not fabricate zeros or profit', async () => {
   const html = await renderWith({ ...document, contractPrice: '', rows: { ...document.rows, work: [{ ...item, costs: { materials: '1' } }] } })
@@ -47,4 +47,14 @@ test('shared card reserves at least 20px below the decoration for the entire fin
   // The unrounded rotated rectangle bounds the visible rounded decoration.
   const motifBottom = px(motif, 'top') + height / 2 + (height * Math.cos(angle) + width * Math.sin(angle)) / 2
   assert.ok(paddingTop + px(heading, 'min-height') + px(summary, 'margin-top') - motifBottom >= 20)
+})
+
+test('card hint names the one missing step', async () => {
+  const v = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' })
+  const { cardHint } = await v.ssrLoadModule('/src/domain/projectCard.ts'); await v.close()
+  assert.match(cardHint({ rows: 0, hasPrice: false, costsComplete: false })[0], /Додайте роботи/)
+  assert.match(cardHint({ rows: 3, hasPrice: false, costsComplete: false })[0], /Допишіть витрати/)
+  assert.match(cardHint({ rows: 3, hasPrice: false, costsComplete: true })[0], /ціну договору/)
+  assert.match(cardHint({ rows: 3, hasPrice: false, costsComplete: true })[1], /smluvní cenu/)
+  assert.match(cardHint(null)[0], /Відкрийте/)
 })

@@ -9,6 +9,7 @@ import readXlsxFile from 'read-excel-file/universal'
 import type { Sheet } from 'read-excel-file/universal'
 import { previewSheet } from '../../xlsxPreview'
 import type { ImportPreview } from '../../xlsxPreview'
+import { cardHint } from '../../domain/projectCard'
 import { CalculatorDialogActions, expectedProfit, hundredths, linkedCostKeys, money, readWorkingEstimate } from '../estimates'
 import type { EstimateAnalysisRequest, EstimateLeaveGuard, Language, RowCosts, WorkingEstimate } from '../estimates'
 import type { NavigationState } from '../../app/navigation'
@@ -263,18 +264,18 @@ function CreationChoices({ language, selected, onSelect }: { language: Language;
 }
 
 export function ProjectCard({ project, language, color, client, tenantId, busy = false, onOpen, onDelete, onArchive, children }: { project: Project; language: Language; color: string | undefined; client?: ReturnType<typeof createClient>; tenantId?: string; busy?: boolean; onOpen: (id: string) => void; onDelete: (project: Project) => void; onArchive: (project: Project) => void; children?: React.ReactNode }) {
-  const [summary, setSummary] = useState<{ tenantId: string; projectId: string; figures: PortfolioFigures } | null>(null)
+  const [summary, setSummary] = useState<{ tenantId: string; projectId: string; figures: PortfolioFigures; rows?: number } | null>(null)
   useEffect(() => {
     let current = true
     if (!client || !tenantId || project.tenant_id !== tenantId) return
-    readWorkingEstimate(client, tenantId, project.id).then(({ document }) => { if (current) setSummary({ tenantId, projectId: project.id, figures: portfolioFigures(document) }) }).catch(() => { if (current) setSummary(null) })
+    readWorkingEstimate(client, tenantId, project.id).then(({ document }) => { if (current) setSummary({ tenantId, projectId: project.id, figures: portfolioFigures(document), rows: document.rows.work.length }) }).catch(() => { if (current) setSummary(null) })
     return () => { current = false }
   }, [client, tenantId, project.id, project.tenant_id])
   const ua = language === 'ua'
   // The persisted contract price is a draft with no confirmation metadata;
   // no canonical payroll ledger exists. Do not label either as confirmed.
   const cost = summary && summary.tenantId === tenantId && summary.projectId === project.id ? summary.figures.cost : null
-  return <article className="project-card saved-project unified-project-card" style={{ backgroundColor: color }}><h2>{project.name}</h2><div className="project-financial-summary"><div className="project-financial-primary"><span>{ua ? 'ПЛАНОВА СУМА' : 'PLÁNOVANÁ ČÁSTKA'}</span><strong>—</strong></div><div className="project-financial-grid"><div><span>{ua ? 'ПЛАНОВИЙ ПРИБУТОК' : 'PLÁNOVANÝ ZISK'}</span><strong>—</strong></div><div><span>{ua ? 'ВИТРАТИ' : 'NÁKLADY'}</span><strong>{cost === null ? '—' : money(cost)}</strong></div></div><div className="project-financial-wages"><span>{ua ? 'З них зарплати' : 'Z toho mzdy'}</span><strong>—</strong></div><small>{ua ? 'Дані неповні' : 'Neúplné údaje'}</small></div><ProjectCardActions project={project} language={language} busy={busy} onOpen={onOpen} onDelete={onDelete} onArchive={onArchive} />{children}</article>
+  return <article className="project-card saved-project unified-project-card" style={{ backgroundColor: color }}><h2>{project.name}</h2><div className="project-financial-summary"><div className="project-financial-primary"><span>{ua ? 'ПЛАНОВА СУМА' : 'PLÁNOVANÁ ČÁSTKA'}</span><strong>—</strong></div><div className="project-financial-grid"><div><span>{ua ? 'ПЛАНОВИЙ ПРИБУТОК' : 'PLÁNOVANÝ ZISK'}</span><strong>—</strong></div><div><span>{ua ? 'ВИТРАТИ' : 'NÁKLADY'}</span><strong>{cost === null ? '—' : money(cost)}</strong></div></div><div className="project-financial-wages"><span>{ua ? 'З них зарплати' : 'Z toho mzdy'}</span><strong>—</strong></div><button type="button" className="project-card-hint" onClick={() => onOpen(project.id)}>{cardHint(summary && summary.projectId === project.id ? { rows: summary.rows ?? 1, hasPrice: summary.figures.price !== null, costsComplete: summary.figures.cost !== null } : null)[ua ? 0 : 1]}</button></div><ProjectCardActions project={project} language={language} busy={busy} onOpen={onOpen} onDelete={onDelete} onArchive={onArchive} />{children}</article>
 }
 
 const briefFields = ['customer_contact', 'project_address', 'project_type', 'work_description', 'measurements', 'customer_budget', 'customer_budget_currency', 'material_purchasing_responsibility', 'delivery_responsibility', 'requested_start_date', 'requested_end_date'] as const
