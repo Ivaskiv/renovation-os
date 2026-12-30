@@ -1,5 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0'
-import { createHandler, modelRequest, readAnswer } from './core.ts'
+import { commandRequest, createHandler, modelRequest, readAnswer } from './core.ts'
 
 const url = Deno.env.get('SUPABASE_URL') ?? '', anon = Deno.env.get('SUPABASE_ANON_KEY') ?? ''
 const apiKey = Deno.env.get('OPENAI_API_KEY') ?? '', model = Deno.env.get('OPENAI_ASSISTANT_MODEL') || Deno.env.get('OPENAI_MODEL') || ''
@@ -21,5 +21,10 @@ Deno.serve(createHandler({
     const r = await fetch('https://api.openai.com/v1/responses', { method: 'POST', signal, headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' }, body: JSON.stringify(modelRequest(model, input)) })
     if (!r.ok) throw new Error('provider_error')
     return readAnswer(await r.json())
+  },
+  async command(text, signal) {
+    const r = await fetch('https://api.openai.com/v1/responses', { method: 'POST', signal, headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' }, body: JSON.stringify(commandRequest(model, text)) })
+    if (!r.ok) throw new Error('provider_error')
+    return JSON.parse(readAnswer(await r.json()) || 'null')
   },
 }))

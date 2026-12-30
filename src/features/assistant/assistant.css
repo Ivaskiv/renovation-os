@@ -17,3 +17,12 @@
 .as-form textarea:focus-visible{outline:3px solid var(--focus);outline-offset:1px}
 .as-form button{min-height:44px;padding:0 14px;border:0;border-radius:12px;background:var(--brand);color:var(--on-brand);font:inherit;font-weight:700;cursor:pointer}
 .as-form button:disabled{opacity:.5;cursor:default}
+/* SAY-01 confirm card */
+.as-card{display:grid;gap:8px;padding:12px;border:2px solid var(--accent);border-radius:14px;background:var(--surface)}
+.as-card b{font-size:var(--fs-md)}
+.as-card label{display:grid;gap:4px;color:var(--text-muted);font-size:var(--fs-xs);font-weight:700}
+.as-card input{min-height:40px;padding:0 10px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);font:inherit;font-size:max(1rem,var(--fs-md))}
+.as-card-actions{display:flex;justify-content:flex-end;gap:8px}
+.as-card-actions button,.as-open{min-height:40px;padding:0 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);font:inherit;font-weight:700;cursor:pointer}
+.as-card-actions .primary{border:0;background:var(--brand);color:var(--on-brand)}
+.as-open{justify-self:start;border-color:var(--brand);color:var(--brand)}
