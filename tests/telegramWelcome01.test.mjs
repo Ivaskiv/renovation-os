@@ -28,7 +28,9 @@ test('worker: next shift (today / tomorrow / date) and the schedule button; Czec
   assert.match(welcome('ua', who('2027-01-05'), '', evening).text, /— 5\. 1\.: brukivka/)
   assert.match(welcome('ua', who(null), '', evening).text, /Найближчих змін поки немає/)
   assert.match(welcome('cz', who('2026-12-29'), '', evening).text, /Jsem Metrinka z firmy VIRASRO[\s\S]*Další směna — dnes/)
-  assert.equal(keyboard(welcome('ua', who(null), '', evening), null).inline_keyboard.length, 0, 'no app URL → no dead button')
+  const kb = keyboard(welcome('ua', who(null), '', evening), null).inline_keyboard
+  assert.equal(kb.length, 1, 'no app URL → no dead schedule button; the shift buttons stay')
+  assert.deepEqual(kb[0].map(b => b.callback_data), ['s:start', 's:end'])
 })
 
 test('webhook: owner gets the summary and the menu button; the buttons answer', async () => {
