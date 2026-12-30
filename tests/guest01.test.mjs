@@ -38,3 +38,8 @@ test('migration: guest-only RPC, Telegram blocked, cleanup scheduled, smaller AI
   assert.match(sql, /cron\.schedule\('purge-guests'/)
   assert.match(sql, /then 20 else 120/)
 })
+test('guest: Telegram hidden in the owner account; «own account» opens registration', () => {
+  assert.match(readFileSync('src/features/account/OwnerAccount.tsx', 'utf8'), /identity\.guest \? /)
+  assert.match(readFileSync('src/features/auth/AuthBoundary.tsx', 'utf8'), /form\.setRegister\(true\); signOut\(\)/)
+  assert.match(readFileSync('src/app/Dashboard.tsx', 'utf8'), /onRegister \?\? onSignOut/)
+})
