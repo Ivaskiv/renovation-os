@@ -93,3 +93,11 @@
 .home-tasks li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center}
 .home-snooze{min-height:32px;padding:0 10px;border:1px solid var(--border)!important;border-radius:8px;background:var(--surface);color:var(--text-muted);font:inherit;font-size:var(--fs-xs);cursor:pointer}
 .home-snooze:hover{color:var(--text);border-color:var(--accent)!important}
+/* UX-09: DEMO strip on top of Home — text left, buttons right; stacks on narrow screens. */
+.home-demo-top{margin:0 0 var(--gap)}
+.home-demo-top .home-demo{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:var(--gap);border-color:var(--accent);background:var(--accent-soft)}
+.home-demo-top .home-panel-head,.home-demo-top .home-demo-text{grid-column:1}
+.home-demo-top .home-demo-text{margin:var(--space-1) 0 0}
+.home-demo-top .home-demo-actions,.home-demo-top > .home-demo > .home-btn{grid-column:2;grid-row:1 / span 2;justify-content:flex-end}
+.home-demo-top .home-demo-error{grid-column:1 / -1}
+@media (max-width:680px){.home-demo-top .home-demo{grid-template-columns:1fr}.home-demo-top .home-demo-actions,.home-demo-top > .home-demo > .home-btn{grid-column:1;grid-row:auto;justify-content:flex-start;margin-top:var(--space-2)}}

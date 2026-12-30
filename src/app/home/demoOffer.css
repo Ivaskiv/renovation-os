@@ -7,3 +7,5 @@
 .demo-offer small{display:block;margin-top:12px;color:var(--text-muted);font-size:var(--fs-xs)}
 .do-actions{display:grid;gap:8px}
 .do-actions .home-btn{min-height:48px}
+.do-never{display:flex;align-items:center;justify-content:center;gap:var(--space-2);margin-top:var(--space-3);font-size:var(--fs-sm);color:var(--text);cursor:pointer}
+.do-never input{width:18px;height:18px;accent-color:var(--brand)}
