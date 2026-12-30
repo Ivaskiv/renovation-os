@@ -30,6 +30,8 @@ export function Header({ language, S, R, dirty, status, savedAt, menu, menuRef, 
   </header>
 }
 
+type TgMain = { initData?: string; MainButton?: { setText: (t: string) => void; show: () => void; hide: () => void; onClick: (f: () => void) => void; offClick: (f: () => void) => void } }
+
 export function NextBar({ language, S, R, go, takePrice, approve }: { language: 'ua' | 'cz'; S: ObjectState; R: Readiness; go: (id: string) => void; takePrice: () => void; approve: () => void }) {
   const t = useT(language)
   const n = nextAction(S, R)
@@ -43,10 +45,23 @@ export function NextBar({ language, S, R, go, takePrice, approve }: { language: 
     io.observe(el); return () => io.disconnect()
   }, [])
   const title = translateObjectCopy(n.t, t, objectUserTerms(S)), stage = R.stages.filter(x => x.cur)[0]
+  /* In Telegram the same step is Telegram's own big button at the bottom (instead of our dock). */
+  const tg = typeof window !== 'undefined' ? (window as unknown as { Telegram?: { WebApp?: TgMain } }).Telegram?.WebApp : undefined
+  const clickRef = useRef(click)
+  useEffect(() => { clickRef.current = click })
+  const label = t(n.btn)
+  useEffect(() => {
+    const mb = tg?.MainButton
+    if (!mb || !tg?.initData) return
+    if (n.done) { mb.hide(); return }
+    const handler = () => clickRef.current()
+    mb.setText(label); mb.onClick(handler); mb.show()
+    return () => { mb.offClick(handler); mb.hide() }
+  }, [tg, label, n.done])
   return <>
     <div ref={ref} className={'next' + (n.done ? ' done' : '')} data-component="NextActionBanner"><div className="t"><small>{t("Наступна дія")}</small><b>{title}</b><span>{translateObjectCopy(n.d, t, objectUserTerms(S))}</span></div>
       <button className="btn primary" type="button" onClick={click}>{t(n.btn)}</button></div>
-    {away && !n.done && <div className="next-dock" role="region" aria-label={t("Наступна дія")}>
+    {away && !n.done && !tg?.initData && <div className="next-dock" role="region" aria-label={t("Наступна дія")}>
       <span>{stage ? <small>{t("Крок")} {stage.id} · {t(stage.name)}</small> : null}<b>{title}</b></span>
       <button className="btn primary" type="button" onClick={click}>{t(n.btn)} →</button></div>}
   </>
