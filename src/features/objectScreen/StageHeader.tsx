@@ -1,6 +1,6 @@
 import { objectUserTerms, translateObjectCopy } from '../../domain/i18n/objectCopy'
 import { useT } from '../../shared/i18n/useT'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { nextAction, type ObjectState, type Readiness } from '../../domain/objectScreen'
 
 function TitleInput({ language, value, onRename }: { language: 'ua' | 'cz'; value: string; onRename: (name: string) => void }) {
@@ -34,8 +34,22 @@ export function NextBar({ language, S, R, go, takePrice, approve }: { language: 
   const t = useT(language)
   const n = nextAction(S, R)
   const click = () => { if (n.act === 'takePrice') takePrice(); else if (n.act === 'approve') approve(); else if (n.act === 'newVersion') go('sec-send'); else if (n.act === 'invNext') go('sec-invoices'); else if (n.go) go(n.go) }
-  return <div className={'next' + (n.done ? ' done' : '')} data-component="NextActionBanner"><div className="t"><small>{t("Наступна дія")}</small><b>{translateObjectCopy(n.t, t, objectUserTerms(S))}</b><span>{translateObjectCopy(n.d, t, objectUserTerms(S))}</span></div>
-    <button className="btn primary" type="button" onClick={click}>{t(n.btn)}</button></div>
+  /* UX-05: the object as a road — when the banner scrolls away, the same next step stays docked at the bottom. */
+  const ref = useRef<HTMLDivElement>(null), [away, setAway] = useState(false)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    const io = new IntersectionObserver(([e]) => setAway(!e.isIntersecting && e.boundingClientRect.top < 0))
+    io.observe(el); return () => io.disconnect()
+  }, [])
+  const title = translateObjectCopy(n.t, t, objectUserTerms(S)), stage = R.stages.filter(x => x.cur)[0]
+  return <>
+    <div ref={ref} className={'next' + (n.done ? ' done' : '')} data-component="NextActionBanner"><div className="t"><small>{t("Наступна дія")}</small><b>{title}</b><span>{translateObjectCopy(n.d, t, objectUserTerms(S))}</span></div>
+      <button className="btn primary" type="button" onClick={click}>{t(n.btn)}</button></div>
+    {away && !n.done && <div className="next-dock" role="region" aria-label={t("Наступна дія")}>
+      <span>{stage ? <small>{t("Крок")} {stage.id} · {t(stage.name)}</small> : null}<b>{title}</b></span>
+      <button className="btn primary" type="button" onClick={click}>{t(n.btn)} →</button></div>}
+  </>
 }
 
 export function LockedStage({ language, text }: { language: 'ua' | 'cz'; text: string }) {

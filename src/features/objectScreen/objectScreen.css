@@ -353,3 +353,10 @@
   .profit-table th,.profit-table td{border:0;padding:0;text-align:left!important}.profit-table th[scope=row],.profit-group th{grid-column:1/-1}
   .profit-table td::before{content:attr(data-label);display:block;font-size:11px;color:var(--muted,#5c6b62)}
 }
+/* UX-05: the next step docked at the bottom while the owner scrolls the object (tokens only). */
+.next-dock{position:fixed;z-index:4;left:max(12px,calc(var(--sidebar-w) + 12px));right:calc(var(--launcher) + 36px);bottom:calc(16px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:760px;margin-inline:auto;padding:8px 8px 8px 14px;border:1px solid var(--border);border-radius:16px;background:var(--surface);box-shadow:var(--glass-shadow)}
+.next-dock span{display:grid;min-width:0}
+.next-dock small{color:var(--text-muted);font-size:var(--fs-xs)}
+.next-dock b{overflow:hidden;color:var(--text);font-size:var(--fs-sm);text-overflow:ellipsis;white-space:nowrap}
+.next-dock .btn{flex:none;min-height:44px}
+@media (max-width:680px){.next-dock{left:10px;right:calc(var(--launcher) + 22px);bottom:calc(76px + env(safe-area-inset-bottom,0px))}}
