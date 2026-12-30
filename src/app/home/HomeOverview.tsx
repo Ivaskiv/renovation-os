@@ -2,9 +2,13 @@ import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Language } from '../../features/estimates'
 import type { Project } from '../../features/projects/ProjectsPanel'
-import { STAGE_LABEL, attentionItems, attentionText, contractPriceCents, crowns, matchesFilter, moneySummary, newestFirst, stageOf, todaySites } from '../../domain/portfolio'
+import { STAGE_LABEL, attentionItems, contractPriceCents, crowns, matchesFilter, moneySummary, newestFirst, stageOf, todaySites } from '../../domain/portfolio'
 import type { HomeFilter, ProjectFacts } from '../../domain/portfolio'
 import type { HomeFacts } from './useHomeFacts'
+import type { createClient } from '@supabase/supabase-js'
+import { useDailyTasks } from '../../features/assistant/useDailyTasks'
+import type { TaskGo } from '../../domain/dailyTasks'
+import assistantImg from '../../../references/renovation-ai-assistant-png.png'
 import './home.css'
 
 /* Home: four live figures, one dense list of objects (newest first) that fits the screen, and what needs the owner today. */
@@ -15,9 +19,10 @@ type Props = {
   facts: HomeFacts; colors: Map<string, string>
   onOpen: (id: string) => void; onNew: () => void; onCrew: () => void; onAll: () => void
   demo?: ReactNode
+  client: ReturnType<typeof createClient>; tenantId: string; demoMode: boolean; onGo: (go: TaskGo) => void
 }
 
-export function HomeOverview({ language, companyName, now, today, projects, facts, colors, onOpen, onNew, onCrew, onAll, demo }: Props) {
+export function HomeOverview({ language, companyName, now, today, projects, facts, colors, onOpen, onNew, onCrew, onAll, demo, client, tenantId, demoMode, onGo }: Props) {
   const ua = language === 'ua', L = (u: string, c: string) => (ua ? u : c)
   const [filter, setFilter] = useState<HomeFilter>('active')
   const known = facts.status === 'ready' && !facts.unavailable.lifecycle
@@ -30,7 +35,9 @@ export function HomeOverview({ language, companyName, now, today, projects, fact
   const realInvoices = facts.invoices.filter(i => realIds.has(i.projectId))
   const active = real.filter(p => stageOf(p) !== 'done')
   const shown = all.filter(p => matchesFilter(stageOf(p), filter))
-  const attention = known ? attentionItems(active, realInvoices, today) : []
+  const attention = useMemo(() => known ? attentionItems(active, realInvoices, today) : [], [known, active, realInvoices, today]) // eslint-disable-line react-hooks/exhaustive-deps
+  /* Рулетка's «справи на сьогодні»: attention + crew + payroll + month report, one list (src/domain/dailyTasks.ts). */
+  const daily = useDailyTasks(client, tenantId, today, known ? attention : null, demoMode)
   const money = moneySummary(real, realInvoices, today)
   const sites = todaySites(facts.today.filter(a => realIds.has(a.projectId)), real)
   const people = new Set(facts.today.filter(a => sites.some(s => s.projectId === a.projectId)).map(a => a.memberId)).size
@@ -58,8 +65,8 @@ export function HomeOverview({ language, companyName, now, today, projects, fact
         <small>{!ready ? loadingNote : facts.unavailable.crew ? L('графік недоступний', 'rozvrh není dostupný') : sites.length ? L(`людей · об’єктів: ${sites.length}`, `lidí · staveb: ${sites.length}`) : L('на сьогодні нікого не заплановано', 'na dnes nikdo naplánován')}</small></article>
       <article><span>{L('Отримано', 'Přijato')}</span><strong>{facts.status === 'ready' && !facts.unavailable.invoices ? crowns(money.receivedCents) : dash}</strong>
         <small className={money.overdueCents ? 'warn' : ''}>{!ready ? loadingNote : facts.unavailable.invoices ? L('рахунки недоступні', 'faktury nejsou dostupné') : money.overdueCents ? L(`прострочено ${crowns(money.overdueCents)}`, `po splatnosti ${crowns(money.overdueCents)}`) : L(`очікуємо ${crowns(money.expectedCents)}`, `očekáváme ${crowns(money.expectedCents)}`)}</small></article>
-      <article className={attention.length ? 'alert' : ''}><span>{L('Потребує уваги', 'Vyžaduje pozornost')}</span><strong>{known ? attention.length : dash}</strong>
-        <small>{!known ? L('перевіряємо…', 'kontrolujeme…') : attention.length ? L('спершу: ', 'nejdřív: ') + attention[0].projectName : L('усе під контролем', 'vše pod kontrolou')}</small></article>
+      <article className={daily.tasks.length ? 'alert' : ''}><span>{L('Справи на сьогодні', 'Úkoly na dnes')}</span><strong>{daily.ready ? daily.tasks.length : dash}</strong>
+        <small>{!daily.ready ? L('Рулетка перевіряє…', 'Metrinka kontroluje…') : daily.tasks.length ? L('спершу: ', 'nejdřív: ') + daily.tasks[0][ua ? 'ua' : 'cz'].split(':')[0] : L('усе під контролем', 'vše pod kontrolou')}</small></article>
     </section>
 
     <div className="home-grid">
@@ -91,12 +98,14 @@ export function HomeOverview({ language, companyName, now, today, projects, fact
 
       <aside className="home-side">
         {demo}
-        <section className="home-panel" aria-labelledby="home-attention-title">
-          <div className="home-panel-head"><h2 id="home-attention-title">{L('Потребує уваги', 'Vyžaduje pozornost')}</h2></div>
-          {!known ? <p className="home-empty">{L('Перевіряємо стан об’єктів…', 'Kontrolujeme stav staveb…')}</p>
-            : attention.length === 0 ? <p className="home-ok">{L('Нічого термінового. Усі кошториси й рахунки в порядку.', 'Nic naléhavého. Rozpočty i faktury jsou v pořádku.')}</p>
-            : <ul className="home-attention">{attention.slice(0, 6).map((a, i) => <li key={a.kind + a.projectId + i} className={a.kind}>
-              <button type="button" onClick={() => onOpen(a.projectId)}><strong>{a.projectName}</strong><span>{attentionText(a, ua)}</span></button></li>)}</ul>}
+        <section className="home-panel home-ruler" aria-labelledby="home-attention-title">
+          <div className="home-panel-head"><h2 id="home-attention-title"><img src={assistantImg} alt="" />{L('Сьогодні з Рулеткою', 'Dnes s Metrinkou')}</h2></div>
+          {!daily.ready ? <p className="home-empty">{L('Рулетка дивиться, що сьогодні важливо…', 'Metrinka zjišťuje, co je dnes důležité…')}</p>
+            : daily.tasks.length === 0 ? <p className="home-ok">{L('На сьогодні все зроблено 🎉 Кошториси, рахунки, бригада й зарплати — в порядку.', 'Na dnes je hotovo 🎉 Rozpočty, faktury, parta i výplaty jsou v pořádku.')}</p>
+            : <ol className="home-attention home-tasks">{daily.tasks.map(t => <li key={t.key} className={t.rank <= 2 ? 'overdue' : t.rank <= 4 ? 'start' : 'waiting'}>
+              <button type="button" onClick={() => onGo(t.go)}><strong>{t[ua ? 'ua' : 'cz'].split(': ')[0]}</strong><span>{t[ua ? 'ua' : 'cz'].split(': ').slice(1).join(': ')}</span></button>
+              <button type="button" className="home-snooze" onClick={() => daily.snooze(t.key)} aria-label={L('Відкласти на завтра', 'Odložit na zítra')}>{L('Завтра', 'Zítra')}</button></li>)}</ol>}
+          {daily.ready && daily.total > daily.tasks.length && daily.tasks.length > 0 && <p className="home-empty">{L(`Ще справ: ${daily.total - daily.tasks.length} — покажу, коли ці буде зроблено.`, `Další úkoly: ${daily.total - daily.tasks.length} — ukážu je, až budou tyto hotové.`)}</p>}
         </section>
         <section className="home-panel" aria-labelledby="home-today-title">
           <div className="home-panel-head"><h2 id="home-today-title">{L('Сьогодні', 'Dnes')}</h2><button type="button" className="home-link" onClick={onCrew}>{L('Графік →', 'Rozvrh →')}</button></div>

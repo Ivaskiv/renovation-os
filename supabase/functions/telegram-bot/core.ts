@@ -26,6 +26,7 @@ export type Store = {
   unlinkCrew?: (chatId: number) => Promise<number>
   whoami?: (chatId: number) => Promise<Who>
   adminReview?: (chatId: number, request: string, approve: boolean) => Promise<{ status: string; company?: string }>
+  tasks?: (chatId: number) => Promise<{ computed_at: string; tasks: { key: string; ua: string; cz: string }[] } | null>
 }
 export type NotifyStore = {
   pending: () => Promise<PendingEvent[]>
@@ -33,6 +34,7 @@ export type NotifyStore = {
   linkedChats: () => Promise<number[]>
   digest: (chatId: number) => Promise<Digest[]>
   crewEvening?: () => Promise<CrewEvening[]>
+  tasks?: (chatId: number) => Promise<{ computed_at: string; tasks: { key: string; ua: string; cz: string }[] } | null>
   outbox?: () => Promise<{ id: number; chat_id: number; text: string; markup: unknown }[]>
   markOutbox?: (ids: number[]) => Promise<void>
 }
@@ -96,6 +98,12 @@ export function formatEvening(rows: CrewEvening[]): Map<number, string> {
   return out
 }
 
+/* DAILY-TASKS: Рулетка's list from the app's last snapshot (src/domain/dailyTasks.ts), appended to the digest. */
+export function formatTasks(t: { computed_at: string; tasks: { ua: string }[] } | null): string {
+  if (!t || !t.tasks.length) return ''
+  return '\n\n🧭 Справи від Рулетки:\n' + t.tasks.slice(0, 5).map((x, i) => `${i + 1}. ${x.ua}`).join('\n')
+}
+
 export function formatDigest(list: Digest[]): string {
   if (!list.length) return NOT_LINKED
   return list.map(d => {
@@ -145,7 +153,7 @@ export function createWebhookHandler(settings: Settings, call: TelegramCall, sto
       if (cq && typeof cq.data === 'string' && cq.data.startsWith('w:') && typeof cq.message?.chat?.id === 'number' && Number.isSafeInteger(cq.message.chat.id) && cq.message.chat.type === 'private') {
         const chatId = cq.message.chat.id, lang = langOf(cq.from?.language_code), app = appUrl(settings.miniAppUrl)
         await call('answerCallbackQuery', { callback_query_id: cq.id })
-        if (cq.data === 'w:today') await call('sendMessage', { chat_id: chatId, text: store ? formatDigest(await store.digest(chatId)) : NOT_LINKED })
+        if (cq.data === 'w:today') await call('sendMessage', { chat_id: chatId, text: store ? formatDigest(await store.digest(chatId)) + formatTasks(store.tasks ? await store.tasks(chatId).catch(() => null) : null) : NOT_LINKED })
         else if (cq.data === 'w:owner') await call('sendMessage', { chat_id: chatId, text: ROLE_HELP.owner[lang], ...(app ? { reply_markup: APP_BUTTON(app, lang === 'ua' ? '📱 Відкрити застосунок' : '📱 Otevřít aplikaci') } : {}) })
         else if (cq.data === 'w:worker') await call('sendMessage', { chat_id: chatId, text: ROLE_HELP.worker[lang] })
         return
@@ -262,7 +270,10 @@ export function createNotifier(cronSecret: string, call: TelegramCall, store: No
     }
     if (mode === 'digest') {
       for (const chat of await store.linkedChats()) {
-        try { await call('sendMessage', { chat_id: chat, text: formatDigest(await store.digest(chat)), ...(app ? { reply_markup: APP_BUTTON(app) } : {}) }); sent++ } catch { failed++ }
+        try {
+          const tasks = store.tasks ? await store.tasks(chat).catch(() => null) : null
+          await call('sendMessage', { chat_id: chat, text: formatDigest(await store.digest(chat)) + formatTasks(tasks), ...(app ? { reply_markup: APP_BUTTON(app) } : {}) }); sent++
+        } catch { failed++ }
       }
       return Response.json({ mode, sent, failed })
     }

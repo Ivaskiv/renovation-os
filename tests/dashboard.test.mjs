@@ -18,7 +18,7 @@ async function render(status, projects = [], language = 'ua') {
 test('home lists tenant objects as dense rows without fabricated figures before facts load', async () => {
   const html = await render('ready', [{ id: '1', tenant_id: 't', name: '<Site>', customer_name: null, state: 'DRAFT' }])
   assert.match(html, /&lt;Site&gt;/); assert.match(html, /class="home-row"/); assert.doesNotMatch(html, /<Site>/)
-  assert.match(html, /Активні об’єкти/); assert.match(html, /Потребує уваги/); assert.match(html, /Сьогодні/)
+  assert.match(html, /Активні об’єкти/); assert.match(html, /Справи на сьогодні/); assert.match(html, /Сьогодні/)
   assert.doesNotMatch(html, /unified-project-card|Kč/)
   assert.match(html, /aria-pressed="true"[^>]*>Активні/)
 })
@@ -26,7 +26,7 @@ test('loading, error, empty and Czech states are distinct', async () => {
   assert.match(await render('loading'), /Завантаження об’єктів/)
   assert.match(await render('error'), /Не вдалося завантажити об’єкти/)
   assert.match(await render('ready'), /Об’єктів ще немає/)
-  const cz = await render('ready', [], 'cz'); assert.match(cz, /Zatím nemáte žádné stavby/); assert.match(cz, /Vyžaduje pozornost/); assert.match(cz, /Přehled/)
+  const cz = await render('ready', [], 'cz'); assert.match(cz, /Zatím nemáte žádné stavby/); assert.match(cz, /Úkoly na dnes/); assert.match(cz, /Přehled/)
 })
 test('dashboard reuses tenant project loader and guarded hash navigation', async () => {
   const source = await readFile(new URL('../src/app/Dashboard.tsx', import.meta.url), 'utf8')
