@@ -26,7 +26,7 @@ test('loading, error, empty and Czech states are distinct', async () => {
   assert.match(await render('loading'), /Завантаження об’єктів/)
   assert.match(await render('error'), /Не вдалося завантажити об’єкти/)
   assert.match(await render('ready'), /Об’єктів ще немає/)
-  const cz = await render('ready', [], 'cz'); assert.match(cz, /Zatím nemáte žádné stavby/); assert.match(cz, /Úkoly na dnes/); assert.match(cz, /Přehled/)
+  const cz = await render('ready', [], 'cz'); assert.match(cz, /Zatím nemáte žádné stavby/); assert.match(cz, /Úkoly na dnes/); assert.match(cz, /<h1>Dnes<\/h1>/)
 })
 test('dashboard reuses tenant project loader and guarded hash navigation', async () => {
   const source = await readFile(new URL('../src/app/Dashboard.tsx', import.meta.url), 'utf8')

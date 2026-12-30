@@ -51,7 +51,7 @@ export function HomeOverview({ language, companyName, now, today, projects, fact
 
   return <div className="home">
     <header className="home-head">
-      <div><p className="home-eyebrow">{companyName} · {date}</p><h1>{L('Огляд', 'Přehled')}</h1></div>
+      <div><p className="home-eyebrow">{companyName} · {date}</p><h1>{L('Сьогодні', 'Dnes')}</h1></div>
       <div className="home-head-actions">
         <button type="button" className="home-btn" onClick={onCrew}>{L('Графік бригади', 'Rozvrh týmu')}</button>
         <button type="button" className="home-btn primary" onClick={onNew}>＋ {L('Новий об’єкт', 'Nová stavba')}</button>
