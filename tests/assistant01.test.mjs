@@ -70,3 +70,23 @@ test('the panel asks Рулетка only outside step help and estimate analysis
   assert.match(src, /!activeAnalysis && !activeContext && <AssistantChat/)
   assert.doesNotMatch(src, /AI-аналіз ще не підключено/)
 })
+
+test('crew facts: owed amounts from payLines, paid months owe nothing, first names, objects without crew', async () => {
+  const v = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' })
+  const { crewFacts } = await v.ssrLoadModule('/src/domain/assistantFacts.ts')
+  const { payLines } = await v.ssrLoadModule('/src/domain/payrollMonth.ts')
+  await v.close()
+  const members = [{ id: 'a', name: 'Oleh Kovalenko', engagement: 'osvc', hourly_rate_cents: 30000, active: true }, { id: 'b', name: 'Petr Novák', engagement: null, hourly_rate_cents: 25000, active: true }]
+  const logs = [{ member_id: 'a', project_id: 'p', work_date: '2026-12-10', hours: 10, rate_cents: null }, { member_id: 'b', project_id: 'p', work_date: '2026-11-20', hours: 8, rate_cents: null }]
+  const payouts = [{ member_id: 'a', month: '2026-12-01', kind: 'advance', amount_cents: 100000 }]
+  const f = crewFacts({ month: '2026-12-01', status: 'draft', lines: payLines('2026-12-01', members, logs, undefined, payouts), prevMonth: '2026-11-01', prevStatus: 'paid', prevLines: payLines('2026-11-01', members, logs),
+    week: [{ date: '2026-12-30', project: 'brukivka', people: ['Oleh Kovalenko'] }], activeProjects: ['brukivka', 'byt Čakovice'] })
+  const dec = f.payroll['month_2026-12-01']
+  assert.equal(dec.workers[0].name, 'Oleh'); assert.equal(dec.workers[0].toPay, 3000 - 1000); assert.equal(dec.owedTotal, 2000)
+  assert.ok(!('month_2026-11-01' in f.payroll), 'paid month left out')
+  assert.deepEqual(f.next7days[0].people, ['Oleh']); assert.deepEqual(f.activeObjectsWithoutCrewNext7days, ['byt Čakovice'])
+  const unpaid = crewFacts({ month: '2026-12-01', status: 'paid', lines: payLines('2026-12-01', members, logs), prevMonth: '2026-11-01', prevStatus: 'checked', prevLines: payLines('2026-11-01', members, logs), week: [], activeProjects: [] })
+  assert.equal(unpaid.payroll['month_2026-12-01'].owedTotal, 0)
+  assert.equal(unpaid.payroll['month_2026-11-01'].workers[0].note, 'choose the work form to get the amount')
+  assert.match(instructions('ua'), /crew\.payroll/)
+})

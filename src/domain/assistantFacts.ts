@@ -1,6 +1,7 @@
 /* ASSISTANT-01: the facts Рулетка answers from. Built from the same domain rules the screens use (buildReport),
    so her numbers always match the «Звітність» screen. Compact, whole crowns, no ids or personal data. */
 import type { buildReport, ReportRow } from './reports'
+import type { PayLine, MonthStatus } from './payrollMonth'
 
 type Report = ReturnType<typeof buildReport>
 export type AssistantLang = 'ua' | 'cz'
@@ -44,6 +45,34 @@ export function assistantRequest(question: string, facts: unknown, lang: Assista
 
 /* Starter questions under the input (the owner's real worries). */
 export const QUICK_QUESTIONS: Record<AssistantLang, string[]> = {
-  ua: ['Де я заробляю найбільше?', 'Чому об’єкт у мінусі?', 'Що виставити цього місяця?', 'Що мені зробити цього тижня?'],
-  cz: ['Kde vydělávám nejvíc?', 'Proč je stavba v mínusu?', 'Co vyfakturovat tento měsíc?', 'Co mám udělat tento týden?'],
+  ua: ['Кому й скільки треба заплатити?', 'Де я заробляю найбільше?', 'Хто де працює цього тижня?', 'Що мені зробити цього тижня?'],
+  cz: ['Komu a kolik mám zaplatit?', 'Kde vydělávám nejvíc?', 'Kdo kde pracuje tento týden?', 'Co mám udělat tento týden?'],
+}
+
+/* ASSISTANT-02: crew facts — what each person is owed (same payLines as «Фінанси та виплати») and the coming week.
+   First names only; amounts in whole crowns; a month marked «paid» owes nothing. */
+
+const FORM: Record<string, string> = { osvc: 'OSVČ (invoices himself)', dpp: 'DPP', hpp: 'HPP (employee)', fuska: 'fuška (cash)', unset: 'form not chosen' }
+const first = (name: string) => name.trim().split(/\s+/)[0] ?? name
+
+function payBlock(status: MonthStatus, lines: readonly PayLine[]) {
+  const workers = lines.filter(l => l.hours > 0 || l.advances > 0 || l.bonus > 0).slice(0, 30).map(l => ({
+    name: first(l.member.name), form: FORM[l.result.kind] ?? l.result.kind, hours: Math.round(l.hours * 10) / 10, days: l.days,
+    gross: Math.round(l.result.gross), toPay: status === 'paid' ? 0 : Math.round(l.toPay), advancesPaid: Math.round(l.advances),
+    ...(l.result.kind === 'unset' ? { note: 'choose the work form to get the amount' } : {}),
+    ...(l.result.warnings.length ? { warnings: l.result.warnings } : {}),
+  }))
+  return { status, owedTotal: workers.reduce((s, w) => s + w.toPay, 0), workers }
+}
+
+export type ScheduleDay = { date: string; project: string; people: string[] }
+export function crewFacts(a: { month: string; status: MonthStatus; lines: readonly PayLine[]; prevMonth: string; prevStatus: MonthStatus; prevLines: readonly PayLine[];
+  week: readonly ScheduleDay[]; activeProjects: readonly string[] }) {
+  const covered = new Set(a.week.map(d => d.project))
+  return {
+    payrollRules: 'toPay = net (or gross for OSVČ/fuška) + travel − advances already paid. Month status: draft → checked → paid; paid months owe nothing.',
+    payroll: { [`month_${a.month}`]: payBlock(a.status, a.lines), ...(a.prevStatus !== 'paid' ? { [`month_${a.prevMonth}`]: payBlock(a.prevStatus, a.prevLines) } : {}) },
+    next7days: a.week.slice(0, 60).map(d => ({ date: d.date, project: d.project, people: d.people.map(first) })),
+    activeObjectsWithoutCrewNext7days: a.activeProjects.filter(p => !covered.has(p)).slice(0, 20),
+  }
 }
