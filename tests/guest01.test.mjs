@@ -1,0 +1,40 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { autoGuestTour, isGuestUser, guestCopy, GUEST_TOUR_KEY } from '../src/domain/guest.ts'
+
+const base = { guest: true, ready: true, demoMode: false, touring: false, started: false }
+test('guest tour starts by itself once, only for guests', () => {
+  assert.equal(autoGuestTour(base), true)
+  assert.equal(autoGuestTour({ ...base, guest: false }), false)
+  assert.equal(autoGuestTour({ ...base, started: true }), false)
+  assert.equal(autoGuestTour({ ...base, ready: false }), false)
+  assert.equal(autoGuestTour({ ...base, touring: true }), false)
+  assert.equal(GUEST_TOUR_KEY('t1'), 'ros:guest-tour:t1')
+})
+test('only an anonymous Supabase user is a guest', () => {
+  assert.equal(isGuestUser({ is_anonymous: true }), true)
+  assert.equal(isGuestUser({ is_anonymous: false }), false)
+  assert.equal(isGuestUser({}), false)
+  assert.equal(isGuestUser(null), false)
+})
+test('guest texts exist in both languages', () => {
+  for (const l of ['ua', 'cz']) for (const k of ['try', 'tryHint', 'banner', 'own', 'busy']) assert.ok(guestCopy[l][k].length > 5)
+})
+test('login page offers the guest entry; access creates the guest company; Dashboard hides setup for guests', () => {
+  const screen = readFileSync('src/features/auth/AuthScreen.tsx', 'utf8')
+  assert.match(screen, /tryAsGuest\(\)/)
+  assert.match(readFileSync('src/features/auth/useAuthForm.ts', 'utf8'), /signInAnonymously\(\)/)
+  assert.match(readFileSync('src/features/auth/authorization.tsx', 'utf8'), /rpc\('start_guest_tenant'\)/)
+  const dash = readFileSync('src/app/Dashboard.tsx', 'utf8')
+  assert.match(dash, /!guest && showFirstRun/)
+  assert.match(dash, /!guest && showDemoOffer/)
+  assert.match(dash, /<GuestBanner/)
+})
+test('migration: guest-only RPC, Telegram blocked, cleanup scheduled, smaller AI cap', () => {
+  const sql = readFileSync('supabase/migrations/20261230180000_guest_mode.sql', 'utf8')
+  assert.match(sql, /is_anonymous/)
+  assert.match(sql, /guest_blocks_telegram_codes/)
+  assert.match(sql, /cron\.schedule\('purge-guests'/)
+  assert.match(sql, /then 20 else 120/)
+})
