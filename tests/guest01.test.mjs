@@ -58,3 +58,8 @@ test('UX-09: «Пізніше» hides for this visit, «Більше не пок
   const home = readFileSync('src/app/home/HomeOverview.tsx', 'utf8')
   assert.ok(home.indexOf('home-demo-top') < home.indexOf('home-kpis'))
 })
+test('UX-10: the welcome window has a close button top right that acts like «Пізніше»', () => {
+  const offer = readFileSync('src/app/home/DemoOffer.tsx', 'utf8')
+  assert.match(offer, /className="modal-close do-close" aria-label=\{L\('Закрити', 'Zavřít'\)\} onClick=\{\(\) => onLater\(never\)\}/)
+  assert.match(readFileSync('src/app/home/demoOffer.css', 'utf8'), /\.do-close\{position:absolute;top:var\(--space-3\);right:var\(--space-3\)\}/)
+})
