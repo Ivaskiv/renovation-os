@@ -9,6 +9,8 @@ export function DemoOffer({ ua, onStart, onLater }: { ua: boolean; onStart: () =
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => { const d = ref.current; if (d && !d.open) { try { d.showModal() } catch { d.setAttribute('open', '') } } }, [])
   return <dialog ref={ref} className="demo-offer" aria-labelledby="do-title" onCancel={e => { e.preventDefault(); onLater(never) }}>
+    {/* UX-10: a close button where people look for it — top right; same as «Пізніше» (keeps the checkbox choice). */}
+    <button type="button" className="modal-close do-close" aria-label={L('Закрити', 'Zavřít')} onClick={() => onLater(never)}><span aria-hidden="true">×</span></button>
     <img src={assistant} alt="" />
     <h2 id="do-title">{L('Привіт! Я Рулетка 👋', 'Ahoj! Jsem Metrinka 👋')}</h2>
     <p>{L('Покажу весь застосунок на ДЕМО-фірмі за 5 хвилин: кошторис і прибуток, бригаду, зарплати, фактури, Telegram. Ваші дані не зачіпаються — ДЕМО живе окремо.',
