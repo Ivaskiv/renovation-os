@@ -31,3 +31,8 @@ test('DEMO tour has a step with «look as a worker»', async () => {
   const src = readFileSync('src/domain/platformTour.ts', 'utf8')
   assert.match(src, /id: 'worker-view'.*preview: 'worker'/)
 })
+
+test('TOUR-PREVIEW: the platform tour hides while «Подивитися очима…» is open, so two guides never overlap', () => {
+  const d = readFileSync('src/app/Dashboard.tsx', 'utf8')
+  assert.match(d, /tourStep !== null && !preview && <PlatformTour/)
+})
