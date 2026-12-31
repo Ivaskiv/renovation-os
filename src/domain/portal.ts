@@ -70,3 +70,15 @@ export function shareText(kind: 'customer' | 'worker', name: string, url: string
     ? `Dobrý den, posíláme přehled vaší zakázky „${name}“: rozpočet, faktury a platby na jednom místě. Pro vstup zadejte poslední 4 číslice svého telefonu.\n${url}`
     : `Привіт! Тут твій графік робіт на 2 тижні: ${url}\nДля входу введи останні 4 цифри свого телефону.`
 }
+
+/* WORKER-14: the worker sees all 14 days, not only the planned ones: free weekdays and weekends are shown too,
+   so «графік на 14 днів» is really 14 days. Several sites on one day stay one row with all of them. */
+export type FortnightDay = { date: string; weekend: boolean; work: WorkerView['days'] }
+export function workerFortnight(days: WorkerView['days'], today: string, length = 14): FortnightDay[] {
+  const start = new Date(today + 'T12:00:00Z')
+  return Array.from({ length }, (_, i) => {
+    const d = new Date(start); d.setUTCDate(start.getUTCDate() + i)
+    const date = d.toISOString().slice(0, 10), w = d.getUTCDay()
+    return { date, weekend: w === 0 || w === 6, work: days.filter(x => x.date === date) }
+  })
+}

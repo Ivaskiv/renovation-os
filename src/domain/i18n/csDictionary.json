@@ -1821,7 +1821,10 @@
     "✓ Прийняти": "✓ Přijmout",
     "з «Праці» в кошторисі": "z „Práce“ v rozpočtu",
     "за нормами робіт": "podle norem prací",
-    "Програма ставить вільних людей туди, де строк ближчий, і перевіряє, чи всі об’єкти встигають. Роботу рахує в людино-днях (1 людина × 8 год): з «Праці» у кошторисі, а якщо її немає, — за обсягом і нормами робіт, мінус уже відпрацьовані дні.": "Program posílá volné lidi tam, kde je termín blíž, a kontroluje, zda všechny stavby stihnou. Práci počítá v člověkodnech (1 člověk × 8 h): z „Práce“ v rozpočtu, a pokud chybí, podle objemu a norem prací, minus už odpracované dny."
+    "Програма ставить вільних людей туди, де строк ближчий, і перевіряє, чи всі об’єкти встигають. Роботу рахує в людино-днях (1 людина × 8 год): з «Праці» у кошторисі, а якщо її немає, — за обсягом і нормами робіт, мінус уже відпрацьовані дні.": "Program posílá volné lidi tam, kde je termín blíž, a kontroluje, zda všechny stavby stihnou. Práci počítá v člověkodnech (1 člověk × 8 h): z „Práce“ v rozpočtu, a pokud chybí, podle objemu a norem prací, minus už odpracované dny.",
+    "поки роботу не заплановано": "zatím nemáte naplánovanou práci",
+    "вихідний": "volno",
+    "поки нічого": "zatím nic"
   },
   "phrases": {
     "(майстер)": "(mistr)",

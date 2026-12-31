@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { createClient } from '@supabase/supabase-js'
 import { KINDS } from '../../domain/feedback'
+import { FEEDBACK_CHANGED } from './useFeedbackCount'
 import '../feedback/feedback.css'
 
 type Client = ReturnType<typeof createClient>
@@ -20,9 +21,10 @@ export function FeedbackAdmin({ client, language }: { client: Client; language: 
   async function toggle(i: Item) {
     const { error } = await client.from('app_feedback').update({ status: i.status === 'new' ? 'done' : 'new' } as never).eq('id', i.id)
     if (!error) setItems(list => list && list.map(x => x.id === i.id ? { ...x, status: x.status === 'new' ? 'done' : 'new' } : x))
+    if (!error) window.dispatchEvent(new Event(FEEDBACK_CHANGED))
   }
   const shown = (items ?? []).filter(i => all || i.status === 'new')
-  return <section className="fb-admin">
+  return <section className="fb-admin" id="feedback-admin">
     <div className="fb-admin-head"><h2>{L('Відгуки користувачів', 'Zpětná vazba')} <small>{(items ?? []).filter(i => i.status === 'new').length} {L('нових', 'nových')}</small></h2>
       <label><input type="checkbox" checked={all} onChange={e => setAll(e.target.checked)} /> {L('показати опрацьовані', 'zobrazit vyřízené')}</label></div>
     {failed && <p role="alert">{L('Не вдалося завантажити відгуки.', 'Zpětnou vazbu se nepodařilo načíst.')}</p>}
