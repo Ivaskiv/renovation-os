@@ -161,7 +161,7 @@ export function createWebhookHandler(settings: Settings, call: TelegramCall, sto
         return
       }
       /* BOT-WELCOME buttons: w:today (owner's digest), w:owner / w:worker (a stranger tells who they are). */
-      if (cq && typeof cq.data === 'string' && cq.data.startsWith('w:') && typeof cq.message?.chat?.id === 'number' && Number.isSafeInteger(cq.message.chat.id) && cq.message.chat.type === 'private') {
+      if (cq && typeof cq.data === 'string' && ['w:today', 'w:owner', 'w:worker'].includes(cq.data) && typeof cq.message?.chat?.id === 'number' && Number.isSafeInteger(cq.message.chat.id) && cq.message.chat.type === 'private') {
         const chatId = cq.message.chat.id, lang = langOf(cq.from?.language_code), app = appUrl(settings.miniAppUrl)
         await call('answerCallbackQuery', { callback_query_id: cq.id })
         if (cq.data === 'w:today') await call('sendMessage', { chat_id: chatId, text: store ? formatDigest(await store.digest(chatId)) + formatTasks(store.tasks ? await store.tasks(chatId).catch(() => null) : null) : NOT_LINKED })
