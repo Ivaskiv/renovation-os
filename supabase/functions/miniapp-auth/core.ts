@@ -4,7 +4,7 @@
    Owner → a one-time magic-link token hash the app exchanges for a session; worker → a portal session; else 'none'.
    Secrets never leave the function; errors say nothing about why. */
 export type Identity = { kind: 'owner'; user_id: string } | { kind: 'worker'; session: string } | { kind: 'pending' | 'rejected'; company: string } | { kind: 'none' }
-/* TG-SIGNUP: optional actions — 'register' (new company from Telegram, waits for approval) and 'link' (an owner who
+/* TG-SIGNUP: optional actions — 'register' (new company from Telegram, active at once — SIGNUP-02) and 'link' (an owner who
    just signed in with a password links this Telegram). Without them the function only answers «who is this». */
 export type SignupDeps = {
   account: (tgUser: number) => Promise<string | null>
@@ -64,6 +64,8 @@ export function createMiniAppAuth(deps: Deps) {
         if (now.kind !== 'none') return json(200, now.kind === 'owner' ? { kind: 'none', status: 'member' } : now.kind === 'worker' ? { kind: 'none', status: 'worker' } : now)
         const userId = (await deps.signup.account(user)) ?? await deps.signup.createUser(user, first)
         const r = await deps.signup.register(user, userId, company, first, lang)
+        /* SIGNUP-02: the company is active at once — sign the owner straight in. */
+        if (r.status === 'approved') { const who = await deps.identity(user); const token = who.kind === 'owner' ? await deps.ownerToken(who.user_id) : null; if (token) return json(200, { kind: 'owner', token_hash: token }) }
         return json(200, r.status === 'pending' || r.status === 'rejected' ? { kind: r.status, company: r.company ?? company } : { kind: 'none', status: r.status })
       }
       if (body?.action === 'link' && deps.signup) {

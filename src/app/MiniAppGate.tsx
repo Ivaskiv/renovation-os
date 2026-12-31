@@ -26,6 +26,7 @@ export function MiniAppGate({ initData, ua, state: initial, company: initialComp
     setBusy(true); setNotice('')
     try {
       const r = await post({ initData, action: 'register', company: name.trim() })
+      if (r.kind === 'owner') { onSignedIn(); return }
       if (r.kind === 'pending' || r.kind === 'rejected') { setState(r.kind); setCompany(r.company) }
       else setNotice(gateNotice(r.kind === 'none' ? r.status : undefined, ua) ?? L('Не вдалося. Спробуйте ще раз.', 'Nepovedlo se. Zkuste to znovu.'))
     } catch { setNotice(L('Немає зв’язку. Спробуйте ще раз.', 'Bez připojení. Zkuste to znovu.')) } finally { setBusy(false) }
@@ -48,7 +49,7 @@ export function MiniAppGate({ initData, ua, state: initial, company: initialComp
     <img src={assistant} alt="" />
     {state === 'pending' ? <>
       <h1>{L('Заявку надіслано ⏳', 'Žádost odeslána ⏳')}</h1>
-      <p>{L(`Фірма «${company}» чекає на активацію. Я напишу сюди, щойно все буде готово — зазвичай протягом дня.`, `Firma „${company}“ čeká na aktivaci. Napíšu sem, jakmile bude vše připravené — obvykle do jednoho dne.`)}</p>
+      <p>{L(`Фірма «${company}» чекає на активацію: сьогодні дуже багато нових фірм, тож цю перевіряємо вручну. Я напишу сюди, щойно буде готово.`, `Firma „${company}“ čeká na aktivaci: dnes je hodně nových firem, tuto kontrolujeme ručně. Napíšu sem, jakmile bude hotovo.`)}</p>
       <button type="button" className="mg-primary" onClick={onSignedIn}>{L('Перевірити ще раз', 'Zkontrolovat znovu')}</button>
     </> : state === 'rejected' ? <>
       <h1>{L('Заявку не схвалено', 'Žádost nebyla schválena')}</h1>

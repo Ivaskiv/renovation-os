@@ -88,3 +88,13 @@ test('the gate offers both ways in and the migration keeps the approval step', (
   assert.match(sql, /'PENDING'/); assert.match(sql, /review_company_activation_request/); assert.match(sql, /v_today >= 30/)
   assert.match(sql, /grant execute on function[\s\S]*to service_role;/); assert.doesNotMatch(sql, /to authenticated/)
 })
+
+test('SIGNUP-02: a new company is active at once (database trigger), the mini app signs the owner straight in', () => {
+  const sql = readFileSync('supabase/migrations/20261231100000_instant_activation.sql', 'utf8')
+  assert.match(sql, /after insert on public\.company_activation_requests/)
+  assert.match(sql, /perform public\.provision_tenant_owner\(new\.requester_user_id, new\.company_name, new\.id\)/)
+  assert.match(sql, /v_recent < 50/)
+  assert.match(readFileSync('supabase/functions/miniapp-auth/core.ts', 'utf8'), /r\.status === 'approved'/)
+  assert.match(readFileSync('src/app/MiniAppGate.tsx', 'utf8'), /r\.kind === 'owner'\) \{ onSignedIn\(\); return \}/)
+  assert.match(readFileSync('src/features/company/CompanyActivationForm.tsx', 'utf8'), /saved\.status === 'APPROVED'/)
+})

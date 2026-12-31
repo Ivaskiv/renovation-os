@@ -57,6 +57,8 @@ export function CompanyActivationForm({ language, client }: { language: Language
     locked.current = true; setState('pending')
     try {
       const saved = await submitActivationRequest(client, name)
+      /* SIGNUP-02: the company is active at once — open the app. */
+      if (saved.status === 'APPROVED') { window.location.reload(); return }
       if (alive.current) { setRequest(saved); setState('ready') }
     } catch {
       try {
