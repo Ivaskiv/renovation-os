@@ -20,7 +20,7 @@ export const isShiftText = (t: string): 'start' | 'end' | null =>
 
 const hm = (iso?: string) => iso ? new Intl.DateTimeFormat('cs-CZ', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Prague' }).format(new Date(iso)) : ''
 const dm = (iso: string) => Number(iso.slice(8, 10)) + '. ' + Number(iso.slice(5, 7)) + '.'
-const h = (n?: number) => (n ?? 0).toLocaleString('cs-CZ', { maximumFractionDigits: 2 }).replace(/\s/g, ' ')
+const h = (n?: number) => (n ?? 0).toLocaleString('cs-CZ', { maximumFractionDigits: 2 }).replace(/\s/g, '\u00a0')
 
 function saved(lang: Lang, result: string | undefined, hours: number | undefined): string {
   const ua = lang === 'ua'
