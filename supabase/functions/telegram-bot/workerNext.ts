@@ -6,6 +6,9 @@ export type NextDeps = {
   assign: (chatId: number, member: string, project: string, span: Span) => Promise<{ status: string; member?: string; project?: string; added?: string[]; busy?: number; linked?: boolean }>
   invite: (chatId: number, member: string) => Promise<{ status: string; name?: string; code?: string }>
   botLink: (start: string) => Promise<string | null>
+  /* SHIFT-02: the owner ends a worker's shift */
+  openShifts?: (chatId: number) => Promise<{ status: string; shifts?: { member: string; name: string; project: string; started: string }[] }>
+  endShift?: (chatId: number, member: string, end: string) => Promise<{ status: string; name?: string; hours?: number; result?: string }>
 }
 export type Span = 'today' | 'tomorrow' | 'week' | 'two'
 type Reply = { text: string; extra?: Record<string, unknown> }
@@ -34,6 +37,33 @@ export function nextKeyboard(memberId: string, app: string | null) {
   ] }
 }
 
+/* «Заверши зміну Роману о 13:00» / «закрий зміну» → { who, end: 'now' | 'HH:MM' } */
+export function parseEndShift(text: string): { who: string; end: string } | null {
+  const m = /^(?:заверши|завершити|закрий|закрити|зупини)\s+змін[уиа](?:\s+(?!(?:о|в|на)\s+\d)(.*?))?(?:\s+(?:о|в|на)\s+(\d{1,2})(?:[:.](\d{2}))?)?[.!]?$/i.exec(text.trim())
+  if (!m) return null
+  const h = m[2] ? Number(m[2]) : null, min = m[3] ? Number(m[3]) : 0
+  if (h !== null && (h > 23 || min > 59)) return null
+  return { who: (m[1] ?? '').trim(), end: h === null ? 'now' : `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}` }
+}
+const stem = (w: string) => w.toLocaleLowerCase('uk').replace(/[^\p{L}]/gu, '').slice(0, 4)
+export function matchShifts<T extends { name: string }>(who: string, shifts: T[]): T[] {
+  const words = who.split(/\s+/).map(stem).filter(w => w.length >= 3)
+  if (!words.length) return shifts
+  return shifts.filter(s => s.name.split(/\s+/).map(stem).some(n => words.includes(n)))
+}
+const hmLocal = (iso: string) => new Intl.DateTimeFormat('cs-CZ', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Prague' }).format(new Date(iso))
+export async function askEndShift(deps: NextDeps, chatId: number, cmd: { who: string; end: string }): Promise<Reply[]> {
+  if (!deps.openShifts) return [{ text: 'Не вдалося. Завершіть зміну в застосунку: «Бригада».' }]
+  const r = await deps.openShifts(chatId)
+  if (r.status !== 'ok') return [{ text: 'Цей чат не підключено як чат власника.' }]
+  const found = matchShifts(cmd.who, r.shifts ?? [])
+  if (!r.shifts?.length) return [{ text: 'Зараз ніхто не на зміні.' }]
+  if (!found.length) return [{ text: `Не знайшла «${cmd.who}» серед тих, хто на зміні: ${r.shifts.map(x => x.name).join(', ')}.` }]
+  const at = cmd.end === 'now' ? 'зараз' : 'о ' + cmd.end, code = cmd.end === 'now' ? 'now' : cmd.end.replace(':', '')
+  return [{ text: `⏹ Завершити зміну ${at}?\n` + found.map(x => `${x.name} · «${x.project}» · почав ${hmLocal(x.started)}`).join('\n'),
+    extra: { reply_markup: { inline_keyboard: [...found.slice(0, 6).map(x => [{ text: found.length > 1 ? `✅ ${x.name}`.slice(0, 60) : '✅ Так, завершити', callback_data: `w:e:${packId(x.member)}:${code}` }]),
+      [{ text: '✖ Скасувати', callback_data: 'w:e:x' }]] } } }]
+}
 export async function handleNext(deps: NextDeps, chatId: number, data: string): Promise<Reply[] | null> {
   const [, kind, a, b, c] = data.split(':')
   if (kind === 'p') {
@@ -78,6 +108,17 @@ export async function handleNext(deps: NextDeps, chatId: number, data: string): 
         extra: { reply_markup: { inline_keyboard: [[{ text: '↗️ Переслати в Telegram', url: 'https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent('Привіт! Це бот нашої фірми: графік і зміни. Відкрий і натисни «Поділитися номером».') }]] } } },
       { text: msg, extra: { link_preview_options: { is_disabled: true } } },
     ]
+  }
+  if (kind === 'e') {
+    if (a === 'x') return [{ text: 'Скасовано.' }]
+    const member = unpackId(a ?? ''), end = b === 'now' ? 'now' : /^\d{4}$/.test(b ?? '') ? `${b!.slice(0, 2)}:${b!.slice(2)}` : null
+    if (!member || !end || !deps.endShift) return [{ text: 'Кнопка застаріла.' }]
+    const r = await deps.endShift(chatId, member, end)
+    if (r.status === 'no_open') return [{ text: 'Зміна вже завершена.' }]
+    if (r.status === 'bad_time') return [{ text: 'Цей час не підходить: раніше за початок зміни або ще не настав.' }]
+    if (r.status !== 'ended') return [{ text: 'Не вдалося завершити зміну.' }]
+    const note = r.result === 'owner_set' ? ' Години за цей день ви вже вписали самі — табель не змінено.' : r.result === 'locked' ? ' Місяць закрито — години не записано.' : ''
+    return [{ text: `✅ Зміну ${r.name} завершено: ${String(r.hours ?? 0).replace('.', ',')} год у табель. Йому надіслано.${note}` }]
   }
   return null
 }
