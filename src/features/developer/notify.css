@@ -1,0 +1,4 @@
+/* FEEDBACK-NOTIFY: unread feedback badge on the profile button and its menu item */
+.profile-menu summary{position:relative}
+.notify-badge{position:absolute;top:var(--space-1);right:0;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--danger);color:var(--on-brand);font-size:var(--fs-xs, 11px);font-weight:var(--weight-strong);line-height:18px;text-align:center;box-shadow:0 0 0 2px var(--surface)}
+.dashboard-signout.notify-item{font-weight:var(--weight-strong);color:var(--danger)}

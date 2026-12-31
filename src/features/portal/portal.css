@@ -48,3 +48,5 @@
 .pt-intro img{width:72px;height:72px;object-fit:contain}
 .pt-intro-bubble{position:relative;display:grid;gap:8px;padding:12px 14px;border:2px solid #17392b;border-radius:16px;background:#fffdf5;box-shadow:4px 4px 0 #17392b}
 .pt-intro-bubble p{margin:0;font-size:14px;line-height:1.5}.pt-intro-bubble small{font-size:11px;font-weight:800;color:#6c963d}
+/* WORKER-14: free days are visible but quiet */
+.pt-days li.pt-free{border-style:dashed;background:transparent}.pt-days .pt-work{display:grid;gap:2px}

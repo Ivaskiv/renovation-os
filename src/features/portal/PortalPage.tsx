@@ -5,7 +5,7 @@ import { PortalHandovers } from './PortalHandovers'
 import { FeedbackDialog } from '../feedback/FeedbackDialog'
 import { WorkerIntro } from './WorkerIntro'
 import { useEffect, useState } from 'react'
-import { customerStep, groupWorks, invoiceState, sessionKey, type CustomerView, type PortalView, type WorkerView } from '../../domain/portal'
+import { customerStep, groupWorks, invoiceState, sessionKey, workerFortnight, type CustomerView, type PortalView, type WorkerView } from '../../domain/portal'
 import { portalCall, type Call } from './portalApi'
 import './portal.css'
 
@@ -68,7 +68,7 @@ export function PortalPage({ token, call = portalCall, today: fixedToday, sessio
 
   if (!view) return <main className="pt">{head}<p className="pt-card" role={state === 'error' ? 'alert' : 'status'}>{state === 'error' ? L('Nepodařilo se načíst. Obnovte stránku.', 'Не вдалося завантажити. Оновіть сторінку.') : L('Načítám…', 'Завантаження…')}</p></main>
   if (view.status !== 'ok') return null
-  return <main className="pt">{head}{view.kind === 'customer' ? <Customer v={view} lang={lang} today={today} session={session} call={call} reload={() => setVersion(x => x + 1)} /> : <Worker v={view} lang={lang} />}
+  return <main className="pt">{head}{view.kind === 'customer' ? <Customer v={view} lang={lang} today={today} session={session} call={call} reload={() => setVersion(x => x + 1)} /> : <Worker v={view} lang={lang} today={today} />}
     <button type="button" className="pt-feedback" onClick={() => setFeedback(true)}>💬 {L('Napište nám — nápad, chyba nebo pochvala', 'Відгук — ідея, помилка чи похвала')}</button>
     {feedback && <FeedbackDialog lang={lang} onClose={() => setFeedback(false)} send={async f => {
       const r = await call({ action: 'feedback', session, kind: f.kind, rating: f.rating, body: f.body, page: view.kind }).catch(() => ({ status: 'error' }) as Record<string, unknown>)
@@ -120,9 +120,11 @@ function Customer({ v, lang, today, session, call, reload }: { v: CustomerView; 
   </>
 }
 
-function Worker({ v, lang }: { v: WorkerView; lang: Lang }) {
+function Worker({ v, lang, today }: { v: WorkerView; lang: Lang; today: string }) {
   const L = (cz: string, ua: string) => lang === 'ua' ? ua : cz
-  return <><WorkerIntro lang={lang} /><section className="pt-card"><h1>{L('Ahoj', 'Привіт')}, {v.name}</h1><p className="pt-muted">{L('Váš rozvrh na 14 dní', 'Ваш графік на 14 днів')}</p>
-    {v.days.length === 0 ? <p>{L('Zatím nemáte naplánovanou práci.', 'Поки що роботу не заплановано.')}</p> :
-      <ul className="pt-days">{v.days.map(d => <li key={d.date + d.project}><b>{weekday(d.date, lang)}</b><span>{d.project}{d.address && <a href={'https://maps.google.com/?q=' + encodeURIComponent(d.address)} target="_blank" rel="noreferrer">{d.address}</a>}{d.note && <small>{d.note}</small>}</span></li>)}</ul>}</section></>
+  const planned = v.days.filter(d => d.date >= today).length
+  return <><WorkerIntro lang={lang} /><section className="pt-card"><h1>{L('Ahoj', 'Привіт')}, {v.name}</h1><p className="pt-muted">{L('Váš rozvrh na 14 dní', 'Ваш графік на 14 днів')}{planned === 0 ? ' · ' + L('zatím nemáte naplánovanou práci', 'поки роботу не заплановано') : ''}</p>
+    <ul className="pt-days">{workerFortnight(v.days, today).map(d => <li key={d.date} className={d.work.length ? '' : 'pt-free'}><b>{weekday(d.date, lang)}</b>
+      {d.work.length ? <span>{d.work.map(w => <span key={w.project} className="pt-work">{w.project}{w.address && <a href={'https://maps.google.com/?q=' + encodeURIComponent(w.address)} target="_blank" rel="noreferrer">{w.address}</a>}{w.note && <small>{w.note}</small>}</span>)}</span>
+        : <span className="pt-muted">{d.weekend ? L('volno', 'вихідний') : L('zatím nic', 'поки нічого')}</span>}</li>)}</ul></section></>
 }
