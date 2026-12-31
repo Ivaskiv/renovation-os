@@ -34,3 +34,10 @@ test('the worker greeting has the shift buttons; the bot routes them; the databa
   assert.match(sql, /round\(v_minutes \/ 15\) \* 0\.25/)
   assert.match(sql, /grant execute on function public\.telegram_shift\(bigint, text, uuid\) to service_role/)
 })
+
+test('SHIFT-TEXT: emoji with or without U+FE0F and extra spaces still count', async () => {
+  const { isShiftText } = await import('../supabase/functions/telegram-bot/shifts.ts')
+  assert.equal(isShiftText('⏹️ Завершити зміну'), 'end'); assert.equal(isShiftText('⏹ Завершити  зміну '), 'end')
+  assert.equal(isShiftText('▶ Почати зміну'), 'start'); assert.equal(isShiftText('▶️ Začít směnu'), 'start')
+  assert.equal(isShiftText('привіт'), null)
+})

@@ -15,8 +15,11 @@ export type ShiftReply = { text: string; extra?: Record<string, unknown> }
 export const SHIFT_TEXT = { ua: { start: '▶️ Почати зміну', end: '⏹ Завершити зміну' }, cz: { start: '▶️ Začít směnu', end: '⏹ Ukončit směnu' } } as const
 /* Stays under the message field, so the worker taps it every day without scrolling. */
 export const shiftKeyboard = (lang: Lang) => ({ keyboard: [[{ text: SHIFT_TEXT[lang].start }, { text: SHIFT_TEXT[lang].end }]], resize_keyboard: true, is_persistent: true })
-export const isShiftText = (t: string): 'start' | 'end' | null =>
-  /^(▶️\s*)?(почати зміну|začít směnu|\/shift_start)$/i.test(t) ? 'start' : /^(⏹\s*)?(завершити зміну|ukončit směnu|\/shift_end)$/i.test(t) ? 'end' : null
+/* Telegram apps differ in emoji form (with or without U+FE0F) and may add spaces: compare the plain words. */
+export const isShiftText = (raw: string): 'start' | 'end' | null => {
+  const t = raw.replace(/\uFE0F/g, '').replace(/\s+/g, ' ').trim()
+  return /^(▶\s*)?(почати зміну|začít směnu|\/shift_start)$/i.test(t) ? 'start' : /^(⏹\s*)?(завершити зміну|ukončit směnu|\/shift_end)$/i.test(t) ? 'end' : null
+}
 
 const hm = (iso?: string) => iso ? new Intl.DateTimeFormat('cs-CZ', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Prague' }).format(new Date(iso)) : ''
 const dm = (iso: string) => Number(iso.slice(8, 10)) + '. ' + Number(iso.slice(5, 7)) + '.'
