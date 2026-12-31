@@ -334,7 +334,8 @@ export function Dashboard({ onSignOut, onRegister, identity, client }: { onSignO
       </aside>
       <Dictation client={client} tenantId={identity.tenantId} language={language === 'cz' ? 'cz' : 'ua'} />
       {/* Outside the sidebar: on phones and in Telegram the sidebar is a hidden drawer, and these must still show. */}
-      {tourStep !== null && <PlatformTour language={language} step={tourStep} demoId={demoId}
+      {/* TOUR-PREVIEW: «Подивитися очима…» opened from the tour covers the screen, so the tour waits behind it and comes back on close. */}
+      {tourStep !== null && !preview && <PlatformTour language={language} step={tourStep} demoId={demoId}
         setStep={n => { setTourStep(n); try { localStorage.setItem(tourKey(identity.tenantId), JSON.stringify({ step: n, done: false })) } catch { /* private mode */ } }}
         onClose={done => { try { localStorage.setItem(tourKey(identity.tenantId), JSON.stringify({ step: done ? 0 : tourStep, done })) } catch { /* private mode */ } setTourStep(null); switchDemo(false) }}
         ensureDemo={async () => { const id = await ensureDemo(client, identity.tenantId, todayIso); setProjectRevision(value => value + 1); return id }}
