@@ -65,7 +65,7 @@ export function CustomerBilling({ client, tenantId, language, today }: Props) {
   const [message, setMessage] = useState<{ text: string; error?: boolean; invoice?: Invoice } | null>(null)
   const [needCompany, setNeedCompany] = useState<null | (() => void)>(null)
   const [version, setVersion] = useState(0)
-  const rpc = useCallback<Rpc>((fn, args) => (client.rpc as unknown as (this: unknown, f: string, a: Record<string, unknown>) => ReturnType<Rpc>).call(client, fn, args), [client])
+  const rpc = useCallback<Rpc>((fn, args) => (client.rpc.bind(client) as unknown as (this: unknown, f: string, a: Record<string, unknown>) => ReturnType<Rpc>).call(client, fn, args), [client])
 
   useEffect(() => {
     let live = true

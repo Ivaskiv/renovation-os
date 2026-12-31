@@ -15,7 +15,7 @@ export function TelegramLink({ client, tenantId }: { client: Client; tenantId: s
   const [code, setCode] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
-  const rpc: Rpc = useCallback((fn, args) => (client.rpc as unknown as (this: Client, f: string, a: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }>).call(client, fn, args), [client])
+  const rpc: Rpc = useCallback((fn, args) => (client.rpc.bind(client) as unknown as (this: Client, f: string, a: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }>).call(client, fn, args), [client])
   const refresh = useCallback(async () => {
     const { data, error: e } = await client.from('telegram_links').select('chat_id').eq('tenant_id', tenantId).limit(1)
     if (e) throw e

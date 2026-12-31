@@ -9,7 +9,7 @@ export type BillingError = 'over_limit' | 'developer_only' | 'price_not_configur
 const isPlan = (v: unknown): v is PlanId => v === 'START' || v === 'PRO' || v === 'BUSINESS'
 
 export async function readEffectivePlan(client: Client, tenantId: string): Promise<EffectivePlan> {
-  const rpc = client.rpc as unknown as (name: string, params: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>
+  const rpc = client.rpc.bind(client) as unknown as (name: string, params: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>
   const { data, error } = await rpc.call(client, 'tenant_effective_plan', { p_tenant_id: tenantId })
   if (error || !Array.isArray(data) || data.length !== 1) throw new Error('plan_unavailable')
   const r = data[0] as Record<string, unknown>

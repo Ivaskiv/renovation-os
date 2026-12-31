@@ -50,7 +50,7 @@ export function VoiceWorkerCard({ client, tenantId, onSaved, onClose }: Props) {
     const fields = voiceFormToFields(form)
     if (!fields) { setMsg('Вкажіть ім’я.'); return }
     setState('saving'); setMsg('')
-    const { error } = await (client.rpc as unknown as (f: string, a: Record<string, unknown>) => Promise<{ error: unknown }>)('crew_add_member', { p_tenant_id: tenantId, p_fields: fields })
+    const { error } = await (client.rpc.bind(client) as unknown as (f: string, a: Record<string, unknown>) => Promise<{ error: unknown }>)('crew_add_member', { p_tenant_id: tenantId, p_fields: fields })
     setState('idle')
     if (error) { setMsg('Не вдалося зберегти. Перевірте ставку (до 10 000 Kč) і спробуйте ще раз.'); return }
     onSaved(String(fields.name))

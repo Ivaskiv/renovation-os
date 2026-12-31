@@ -33,7 +33,7 @@ async function readWorkingEstimateOnce(client: ReturnType<typeof createClient>, 
   return { document: initialEstimate(source.data.source_payload, source.data.sheet_name), revision: 0, estimateVersion }
 }
 export async function saveWorkingEstimate(client: ReturnType<typeof createClient>, tenantId: string, projectId: string, revision: number, document: WorkingEstimate, estimateVersion: number): Promise<number> {
-  const rpc = client.rpc as unknown as (name: string, params: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>
+  const rpc = client.rpc.bind(client) as unknown as (name: string, params: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>
   const result = await rpc.call(client, 'save_project_working_estimate', { p_tenant_id: tenantId, p_project_id: projectId, p_expected_revision: revision, p_document: normalizeWorkingEstimate(document), p_expected_version: estimateVersion })
   if (result.error) throw result.error
   const row: unknown = Array.isArray(result.data) && result.data.length === 1 ? result.data[0] : null
@@ -44,7 +44,7 @@ export async function saveWorkingEstimate(client: ReturnType<typeof createClient
 
 /* After sending or approval: saves only the owner's costs; the server refuses any change to the customer part. */
 export async function saveWorkingCosts(client: ReturnType<typeof createClient>, tenantId: string, projectId: string, revision: number, document: WorkingEstimate, estimateVersion: number): Promise<number> {
-  const rpc = client.rpc as unknown as (name: string, params: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>
+  const rpc = client.rpc.bind(client) as unknown as (name: string, params: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>
   const result = await rpc.call(client, 'save_project_costs', { p_tenant_id: tenantId, p_project_id: projectId, p_expected_revision: revision, p_document: normalizeWorkingEstimate(document), p_expected_version: estimateVersion })
   if (result.error) throw result.error
   const row: unknown = Array.isArray(result.data) && result.data.length === 1 ? result.data[0] : null

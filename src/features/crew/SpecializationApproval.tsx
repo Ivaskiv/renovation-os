@@ -65,7 +65,7 @@ export function SpecializationApproval({ client, tenantId, language }: { client:
     if (inFlight.current) return
     inFlight.current = true; setPending(null); dialog.current?.close(); setState('busy'); setMessage(null)
     try {
-      const rpc = client.rpc as unknown as (name: string, params: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>
+      const rpc = client.rpc.bind(client) as unknown as (name: string, params: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>
       const { data, error } = await rpc.call(client, 'approve_tenant_specializations', { p_tenant_id: tenantId, p_codes: codes })
       if (error || typeof data !== 'number' || !Number.isInteger(data) || data < 0 || data > codes.length) throw error || new Error('Invalid response')
       setSelected(new Set()); setMessage(data); setRevision(value => value + 1)

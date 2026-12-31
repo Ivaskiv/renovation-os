@@ -18,7 +18,7 @@ export function CrewContact({ client, member, company, plan, tomorrow, busy }: {
   async function createInvite() {
     setState('busy')
     try {
-      const { data, error } = await (client.rpc as unknown as (this: Client, f: string, a: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }>).call(client, 'create_crew_invite', { p_member_id: member.id })
+      const { data, error } = await (client.rpc.bind(client) as unknown as (this: Client, f: string, a: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }>).call(client, 'create_crew_invite', { p_member_id: member.id })
       if (error || typeof data !== 'string') throw error
       setInvite(data); setState('idle')
     } catch { setState('error') }

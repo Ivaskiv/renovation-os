@@ -11,7 +11,7 @@ type Client = ReturnType<typeof createClient>
 type Row = Record<string, unknown>
 type Member = { id: string; name: string; phone: string | null; telegram: boolean; created_at: string }
 const BOT = ((import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_TELEGRAM_BOT_USERNAME ?? '').replace(/^@/, '')
-const rpc = (client: Client) => client.rpc as unknown as (f: string, a: Row) => Promise<{ data: unknown; error: unknown }>
+const rpc = (client: Client) => client.rpc.bind(client) as unknown as (f: string, a: Row) => Promise<{ data: unknown; error: unknown }>
 const pragueToday = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Prague' })
 const hm = (iso: string) => new Intl.DateTimeFormat('cs-CZ', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Prague' }).format(new Date(iso))
 

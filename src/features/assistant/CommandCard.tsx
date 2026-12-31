@@ -26,7 +26,7 @@ export function CommandCard({ client, tenantId, ua, command, onDone, onCancel }:
       } else {
         const fields = workerFields(c)
         if (!fields) { setMsg(L('Перевірте ім’я та ставку (до 10 000 Kč/год).', 'Zkontrolujte jméno a sazbu (do 10 000 Kč/h).')); return }
-        const { error } = await (client.rpc as unknown as (f: string, a: Record<string, unknown>) => Promise<{ error: unknown }>)('crew_add_member', { p_tenant_id: tenantId, p_fields: fields })
+        const { error } = await (client.rpc.bind(client) as unknown as (f: string, a: Record<string, unknown>) => Promise<{ error: unknown }>)('crew_add_member', { p_tenant_id: tenantId, p_fields: fields })
         if (error) { setMsg(L('Не вдалося зберегти. Спробуйте ще раз.', 'Uložení se nezdařilo. Zkuste to znovu.')); return }
         onDone(L(`Готово ✅ ${c.name.trim()} у бригаді. Форму роботи (OSVČ, DPP…) виберіть у «Бригада → Зарплати».`, `Hotovo ✅ ${c.name.trim()} je v partě. Formu spolupráce vyberte v «Parta → Výplaty».`))
       }

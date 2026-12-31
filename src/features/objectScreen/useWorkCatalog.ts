@@ -27,7 +27,7 @@ export function useWorkCatalog(client: Client, tenantId: string) {
     let key = ''
     try { key = localStorage.getItem(storageKey) ?? '' } catch { key = '' }
     if (!key) { key = crypto.randomUUID(); try { localStorage.setItem(storageKey, key) } catch { /* storage unavailable: a retry gets a new key */ } }
-    const rpc = client.rpc as unknown as Rpc
+    const rpc = client.rpc.bind(client) as unknown as Rpc
     const { data, error } = await rpc.call(client, 'create_tenant_estimate_work_item', { p_tenant_id: tenantId, p_name: clean, p_creation_key: key })
     if (error) throw error
     const row = Array.isArray(data) && data.length === 1 ? data[0] as { id?: unknown; tenant_id?: unknown; name?: unknown } : null

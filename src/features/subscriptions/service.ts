@@ -22,7 +22,7 @@ export async function readDeveloperAuthorization(client: ReturnType<typeof creat
 }
 export async function activateDeveloperPlan(client: ReturnType<typeof createClient>, tenantId: string, plan: PlanId, userId: string): Promise<DeveloperSubscription> {
   if (await verifiedUserId(client) !== userId || !await readDeveloperAuthorization(client, tenantId, userId)) throw new Error('Unauthorized')
-  const rpc = client.rpc as unknown as (name: string, params: { p_tenant_id: string; p_plan_code: PlanId }) => PromiseLike<{ data: unknown; error: unknown }>
+  const rpc = client.rpc.bind(client) as unknown as (name: string, params: { p_tenant_id: string; p_plan_code: PlanId }) => PromiseLike<{ data: unknown; error: unknown }>
   const result = await rpc.call(client, 'activate_developer_plan', { p_tenant_id: tenantId, p_plan_code: plan })
   const rows = result.data
   if (result.error || !Array.isArray(rows) || rows.length !== 1) throw new Error('Activation failed')
