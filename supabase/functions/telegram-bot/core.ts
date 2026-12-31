@@ -54,6 +54,14 @@ export const MENU_BUTTON = (url: string) => ({ type: 'web_app', text: '📱 За
 const INTRO = 'Я Рулетка — помічниця будівельної фірми. Напишіть мені в особисті повідомлення.'
 const LINKED = (company: string) => `Підключено: ${company}.\nСюди приходитимуть погодження кошторисів, рахунки, оплати й прострочки, а щодня о 7:00 — зведення дня.\nСьогодні — зведення зараз · /stop — відключити.`
 const NOT_LINKED = 'Я вас ще не знаю 🙂 Власнику: застосунок → «Кабінет власника» → «Підключити Telegram». Працівнику: попросіть у власника запрошення.'
+export function startFromPaste(text: string): string {
+  const m = /^(?:https?:\/\/)?t\.me\/[A-Za-z0-9_]+\?start=((?:inv|link)_[A-Za-z0-9]{16,64})\s*$/i.exec(text) ?? /^((?:inv|link)_[A-Za-z0-9]{16,64})$/.exec(text)
+  return m ? '/start ' + m[1] : text
+}
+export const WORKER_HINT = {
+  ua: 'Я вас знаю 👷 Тут: «▶️ Почати зміну» і «⏹ Завершити зміну» внизу, графік — кнопкою «📱 Застосунок». З іншими питаннями пишіть власнику.',
+  cz: 'Znám vás 👷 Tady: „▶️ Začít směnu“ a „⏹ Ukončit směnu“ dole, rozvrh — tlačítkem „📱 Aplikace“. S jinými dotazy pište majiteli.',
+} as const
 const FALLBACK = 'Команди: «Сьогодні» — зведення дня, /app — відкрити застосунок, /stop — відключити сповіщення.\n' + VOICE_HINT
 
 export const kc = (cents: unknown) => typeof cents === 'number' && Number.isFinite(cents) ? Math.round(cents / 100).toLocaleString('cs-CZ').replace(/\u00a0/g, ' ') + ' Kč' : '—'
@@ -211,7 +219,9 @@ export function createWebhookHandler(settings: Settings, call: TelegramCall, sto
         return
       }
       if (!message || typeof message.text !== 'string' || typeof message.chat?.id !== 'number' || !Number.isSafeInteger(message.chat.id)) return
-      const chatId = message.chat.id, text = message.text.trim(), privateChat = message.chat.type === 'private'
+      const chatId = message.chat.id, privateChat = message.chat.type === 'private'
+      /* BOT-PASTE: a pasted invite link («https://t.me/…?start=inv_…») or a bare «inv_…» works like tapping the link. */
+      const text = startFromPaste(message.text.trim())
       const send = (body: string, extra: Record<string, unknown> = {}) => call('sendMessage', { chat_id: chatId, text: body, ...extra })
       const start = /^\/start(?:@[A-Za-z0-9_]+)?(?:\s+(\S+))?$/.exec(text)
       if (start) {
@@ -255,7 +265,18 @@ export function createWebhookHandler(settings: Settings, call: TelegramCall, sto
       } else {
         const replies = voice && privateChat ? await handleOwnerInput(voice, chatId, { text }) : null
         if (replies) for (const r of replies) await send(r.text, r.extra ?? {})
-        else await send(FALLBACK)
+        else {
+          /* BOT-FALLBACK: the hint fits who is writing — owner commands only to an owner. */
+          const who = privateChat && store?.whoami ? await store.whoami(chatId).catch(() => null) : null
+          const lang = langOf(message.from?.language_code)
+          if (!privateChat || who?.role === 'owner') await send(FALLBACK)
+          else if (who?.role === 'worker') await send(WORKER_HINT[lang], store?.shift ? { reply_markup: shiftKeyboard(lang) } : {})
+          else {
+            const first = typeof message.from?.first_name === 'string' ? message.from.first_name.slice(0, 40) : ''
+            const w = welcome(lang, null, first, new Date())
+            await send(w.text, { reply_markup: keyboard(w, appUrl(settings.miniAppUrl)) })
+          }
+        }
       }
     })()
     seen.set(id, processing)
