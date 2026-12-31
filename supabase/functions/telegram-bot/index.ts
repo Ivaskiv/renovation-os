@@ -69,6 +69,8 @@ const voice: VoiceDeps = {
     assign: (chatId, member, project, span) => rpc('telegram_owner_assign', { p_chat_id: chatId, p_member: member, p_project: project, p_span: span }),
     invite: (chatId, member) => rpc('telegram_owner_invite', { p_chat_id: chatId, p_member: member }),
     botLink: async start => { const name = await botName(); return name ? `https://t.me/${name}?start=${start}` : null },
+    openShifts: chatId => rpc('telegram_owner_open_shifts', { p_chat_id: chatId }),
+    endShift: (chatId, member, end) => rpc('telegram_owner_end_shift', { p_chat_id: chatId, p_member: member, p_end: end }),
   },
   app: appUrl(Deno.env.get('MINIAPP_URL') ?? ''),
   async audio(fileId) {

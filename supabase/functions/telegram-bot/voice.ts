@@ -1,7 +1,7 @@
 /* VOICE-01 in the owner bot: "Додай працівника …" by voice or text → questions for what is missing → card → Save.
    Nothing is written until the owner presses "Зберегти"; the database validates the draft again (telegram_add_member). */
 import type { Ai } from '../_shared/ai.ts'
-import { handleNext, nextKeyboard, type NextDeps } from './workerNext.ts'
+import { askEndShift, handleNext, nextKeyboard, parseEndShift, type NextDeps } from './workerNext.ts'
 import { answer, CANCEL, merge, nextField, QUESTION, SKIP_HINT, skip, summary, type Field, type WorkerDraft } from '../_shared/workerDraft.ts'
 
 export type Owner = { tenant_id: string; user_id: string; company: string }
@@ -46,6 +46,9 @@ export async function handleOwnerInput(deps: VoiceDeps, chatId: number, input: I
     heard = [`Почула: «${text}»`]
   }
   if (!text) return null
+  /* SHIFT-02: «Заверши зміну Роману о 13:00» */
+  const endCmd = deps.next ? parseEndShift(text) : null
+  if (endCmd && deps.next) return [...heard.map(h => ({ text: h })), ...await askEndShift(deps.next, chatId, endCmd)]
   const draft = await deps.getDraft(chatId)
   if (CANCEL.test(text)) { if (draft) await deps.clearDraft(chatId); return [{ text: draft ? 'Скасовано. Нічого не збережено.' : 'Немає що скасовувати.' }] }
 
@@ -67,7 +70,7 @@ export async function handleOwnerInput(deps: VoiceDeps, chatId: number, input: I
 
 export async function handleCallback(deps: VoiceDeps, chatId: number, data: string): Promise<Reply[]> {
   /* BOT-WORKER-NEXT: buttons after «✅ Додано» (schedule, invite) do not need the draft. */
-  if (deps.next && /^w:[poai]:/.test(data)) { const r = await handleNext(deps.next, chatId, data); if (r) return r }
+  if (deps.next && /^w:[poaie]:/.test(data)) { const r = await handleNext(deps.next, chatId, data); if (r) return r }
   const owner = await deps.owner(chatId)
   if (!owner) return [{ text: 'Цей чат не підключено як чат власника.' }]
   const draft = await deps.getDraft(chatId)
