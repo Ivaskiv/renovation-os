@@ -83,7 +83,7 @@ export function useLifecycle(client: ReturnType<typeof createClient>, tenantId: 
     return () => { live = false }
   }, [reload])
 
-  const rpc = useCallback<RpcFn>((fn, args) => (client.rpc as unknown as (this: unknown, f: string, a: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string; code?: string } | null }>).call(client, fn, args), [client])
+  const rpc = useCallback<RpcFn>((fn, args) => (client.rpc.bind(client) as unknown as (this: unknown, f: string, a: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string; code?: string } | null }>).call(client, fn, args), [client])
 
   const run = useCallback(async <T,>(fn: () => Promise<T>): Promise<T> => {
     setBusy(true)

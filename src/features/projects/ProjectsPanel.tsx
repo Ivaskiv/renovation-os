@@ -66,7 +66,7 @@ async function importLocalXlsx(client: ReturnType<typeof createClient>, tenantId
   if (await verifiedUserId(client) !== userId) throw new Error('Session changed')
   const sourceSheets = input.preview.kind === 'canonical' ? input.sheets.filter(sheet => sheet.sheet === 'Project' || sheet.sheet === 'Items') : input.sheets.filter(sheet => sheet.sheet === input.sheetName)
   if (!sourceSheets.length || input.preview.kind === 'unsupported') throw new Error('Invalid source sheet')
-  const rpc = client.rpc as unknown as (name: string, params: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>
+  const rpc = client.rpc.bind(client) as unknown as (name: string, params: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>
   const result = await rpc.call(client, 'import_local_xlsx_stavba', { p_tenant_id: tenantId, p_file_sha256: hash, p_sheet_name: input.sheetName, p_project_name: input.name.trim(), p_customer_name: input.customer.trim() || null, p_source_payload: { file_name: input.file.name, sheet_name: input.sheetName, rows: sourceSheets.flatMap(sheet => sheet.data.map((values, index) => ({ sheet: sheet.sheet, row_number: index + 1, values }))), sheets: sourceSheets.map(sheet => ({ sheet: sheet.sheet, rows: sheet.data.map((values, index) => ({ row_number: index + 1, values })) })), estimate: input.preview.estimate || null, preview: input.preview } })
   if (result.error || !Array.isArray(result.data) || result.data.length !== 1) throw new Error('Import unconfirmed')
   const row: unknown = result.data[0]
@@ -194,7 +194,7 @@ export async function listProjects(client: ReturnType<typeof createClient>, tena
 }
 async function changeProjectLifecycle(client: ReturnType<typeof createClient>, project: Project, action: 'archive' | 'restore') {
   if (project.archive_revision === undefined || project.archived_at === undefined) throw new Error('Archive unavailable')
-  const rpc = client.rpc as unknown as (name: string, params: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>
+  const rpc = client.rpc.bind(client) as unknown as (name: string, params: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>
   const result = await rpc.call(client, 'change_project_lifecycle', { p_project_id: project.id, p_action: action, p_expected_revision: project.archive_revision })
   if (result.error) throw result.error
   const row = Array.isArray(result.data) && result.data.length === 1 ? result.data[0] : null
@@ -368,7 +368,7 @@ export async function saveProjectBriefPatch(client: ReturnType<typeof createClie
   const form = { ...briefForm(row), ...patch } as BriefForm
   let snapshot: Record<string, unknown>
   try { snapshot = briefSnapshot(form) } catch { throw new Error('invalid') }
-  const rpc = client.rpc as unknown as (name: string, params: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { code?: string } | null }>
+  const rpc = client.rpc.bind(client) as unknown as (name: string, params: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { code?: string } | null }>
   const { data, error } = await rpc.call(client, 'save_project_brief', { p_tenant_id: project.tenant_id, p_project_id: project.id, p_expected_revision: revision, p_brief: snapshot })
   if (error) throw new Error(error.code === '40001' ? 'conflict' : error.code === '22023' ? 'invalid' : 'error')
   if (!validBriefRow(data, project) || data.brief_revision !== revision + 1) throw new Error('error')
@@ -376,7 +376,7 @@ export async function saveProjectBriefPatch(client: ReturnType<typeof createClie
 }
 /* Name and customer through save_project_identity (owner only, tenant-scoped). Throws Error('invalid' | 'error'). */
 export async function saveProjectIdentity(client: ReturnType<typeof createClient>, project: Project, name: string, customer: string): Promise<{ name: string; customer_name: string | null }> {
-  const rpc = client.rpc as unknown as (fn: string, params: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { code?: string } | null }>
+  const rpc = client.rpc.bind(client) as unknown as (fn: string, params: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { code?: string } | null }>
   const { data, error } = await rpc.call(client, 'save_project_identity', { p_tenant_id: project.tenant_id, p_project_id: project.id, p_name: name, p_customer_name: customer })
   if (error) throw new Error(error.code === '22023' ? 'invalid' : 'error')
   const row = data as { id?: unknown; tenant_id?: unknown; name?: unknown; customer_name?: unknown } | null
@@ -414,7 +414,7 @@ export function OrderDetails({ project, language, client, onBudget }: { project:
     try { snapshot = briefSnapshot(form) } catch { setStatus('invalid'); return }
     lock.current = true; setStatus('saving')
     try {
-      const rpc = client.rpc as unknown as (name: string, params: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { code?: string } | null }>
+      const rpc = client.rpc.bind(client) as unknown as (name: string, params: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { code?: string } | null }>
       const { data, error } = await rpc.call(client, 'save_project_brief', { p_tenant_id: project.tenant_id, p_project_id: project.id, p_expected_revision: revision, p_brief: snapshot })
       if (error) { setStatus(error.code === '40001' ? 'conflict' : 'error'); return }
       if (!validBriefRow(data, project) || data.brief_revision !== revision + 1) { setStatus('error'); return }

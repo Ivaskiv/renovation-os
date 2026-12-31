@@ -44,7 +44,7 @@ export function RolePreview({ client, tenantId, ua, demoMode, today, onClose, st
     const id = target || list?.[0]?.id
     if (!id) return
     setBusy(true); setError('')
-    const rpc = client.rpc as unknown as (f: string, a: Row) => Promise<{ data: unknown; error: unknown }>
+    const rpc = client.rpc.bind(client) as unknown as (f: string, a: Row) => Promise<{ data: unknown; error: unknown }>
     const r = await rpc('owner_portal_preview', { p_kind: role, p_target: id })
     setBusy(false)
     if (r.error || typeof r.data !== 'string') { setError(L('Не вдалося відкрити перегляд. Спробуйте ще раз.', 'Náhled se nepodařilo otevřít. Zkuste to znovu.')); return }

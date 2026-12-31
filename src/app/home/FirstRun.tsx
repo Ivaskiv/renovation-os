@@ -31,7 +31,7 @@ export function FirstRun({ client, tenantId, ua, onDone, onDemo }: Props) {
     setBusy(true); setMsg('')
     let ok = 0
     for (const f of fields) {
-      const { error } = await (client.rpc as unknown as (fn: string, a: Record<string, unknown>) => Promise<{ error: unknown }>)('crew_add_member', { p_tenant_id: tenantId, p_fields: { ...f, speed: 1 } })
+      const { error } = await (client.rpc.bind(client) as unknown as (fn: string, a: Record<string, unknown>) => Promise<{ error: unknown }>)('crew_add_member', { p_tenant_id: tenantId, p_fields: { ...f, speed: 1 } })
       if (!error) ok++
     }
     setBusy(false); setAdded(ok)

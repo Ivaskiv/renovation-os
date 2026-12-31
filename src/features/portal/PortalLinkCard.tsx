@@ -29,7 +29,7 @@ export function PortalLinkCard({ client, kind, targetId, name, phone, t = s => s
 
   async function create() {
     setBusy(true); setMsg('')
-    const { data, error } = await (client.rpc as unknown as (f: string, a: Record<string, unknown>) => Promise<{ data: unknown; error: { message?: string } | null }>)('create_portal_link', { p_kind: kind, p_target: targetId })
+    const { data, error } = await (client.rpc.bind(client) as unknown as (f: string, a: Record<string, unknown>) => Promise<{ data: unknown; error: { message?: string } | null }>)('create_portal_link', { p_kind: kind, p_target: targetId })
     setBusy(false)
     if (error || typeof data !== 'string') {
       setMsg(String(error?.message ?? '').includes('no_phone') ? (kind === 'customer' ? t('Спершу додайте телефон замовника в «Бриф» — за ним він увійде.') : t('Спершу додайте телефон у профілі працівника — за ним він увійде.')) : t('Не вдалося створити посилання. Спробуйте ще раз.'))
@@ -40,7 +40,7 @@ export function PortalLinkCard({ client, kind, targetId, name, phone, t = s => s
   async function revoke() {
     if (!active) return
     setBusy(true)
-    await (client.rpc as unknown as (f: string, a: Record<string, unknown>) => Promise<unknown>)('revoke_portal_link', { p_link_id: active.id })
+    await (client.rpc.bind(client) as unknown as (f: string, a: Record<string, unknown>) => Promise<unknown>)('revoke_portal_link', { p_link_id: active.id })
     setBusy(false); setUrl(null); setMsg(t('Посилання вимкнено. Сторінка більше не відкривається.')); setVersion(v => v + 1)
   }
   async function copy() {
