@@ -40,6 +40,13 @@ const store: Store & NotifyStore = {
 const token = Deno.env.get('TELEGRAM_BOT_TOKEN') ?? ''
 const call = createTelegramCall(token)
 
+let cachedBotName: string | null = null
+async function botName(): Promise<string | null> {
+  if (cachedBotName) return cachedBotName
+  const r = await fetch(`https://api.telegram.org/bot${token}/getMe`).then(x => x.json()).catch(() => null) as { ok?: boolean; result?: { username?: string } } | null
+  cachedBotName = r?.ok && r.result?.username ? r.result.username : null
+  return cachedBotName
+}
 /* VOICE-01: owner commands by voice/text. Drafts live in telegram_drafts (service role only). */
 const voice: VoiceDeps = {
   owner: chatId => rpc<Owner | null>('telegram_owner_of_chat', { p_chat_id: chatId }),
@@ -55,7 +62,15 @@ const voice: VoiceDeps = {
     if (error) throw new Error('telegram_drafts failed')
   },
   async clearDraft(chatId) { const { error } = await db.from('telegram_drafts').delete().eq('chat_id', chatId); if (error) throw new Error('telegram_drafts failed') },
-  addMember: chatId => rpc<{ status: string; name?: string; reason?: string }>('telegram_add_member', { p_chat_id: chatId }),
+  addMember: chatId => rpc<{ status: string; id?: string; name?: string; reason?: string }>('telegram_add_member', { p_chat_id: chatId }),
+  /* BOT-WORKER-NEXT */
+  next: {
+    objects: chatId => rpc('telegram_owner_objects', { p_chat_id: chatId }),
+    assign: (chatId, member, project, span) => rpc('telegram_owner_assign', { p_chat_id: chatId, p_member: member, p_project: project, p_span: span }),
+    invite: (chatId, member) => rpc('telegram_owner_invite', { p_chat_id: chatId, p_member: member }),
+    botLink: async start => { const name = await botName(); return name ? `https://t.me/${name}?start=${start}` : null },
+  },
+  app: appUrl(Deno.env.get('MINIAPP_URL') ?? ''),
   async audio(fileId) {
     const meta = await fetch(`https://api.telegram.org/bot${token}/getFile?file_id=${encodeURIComponent(fileId)}`)
     const info = await meta.json() as { ok?: boolean; result?: { file_path?: string; file_size?: number } }

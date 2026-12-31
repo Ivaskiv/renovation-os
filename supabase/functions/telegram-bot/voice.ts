@@ -1,6 +1,7 @@
 /* VOICE-01 in the owner bot: "Додай працівника …" by voice or text → questions for what is missing → card → Save.
    Nothing is written until the owner presses "Зберегти"; the database validates the draft again (telegram_add_member). */
 import type { Ai } from '../_shared/ai.ts'
+import { handleNext, nextKeyboard, type NextDeps } from './workerNext.ts'
 import { answer, CANCEL, merge, nextField, QUESTION, SKIP_HINT, skip, summary, type Field, type WorkerDraft } from '../_shared/workerDraft.ts'
 
 export type Owner = { tenant_id: string; user_id: string; company: string }
@@ -10,9 +11,11 @@ export type VoiceDeps = {
   getDraft: (chatId: number) => Promise<Draft | null>
   saveDraft: (chatId: number, owner: Owner, fields: WorkerDraft, asking: string | null) => Promise<void>
   clearDraft: (chatId: number) => Promise<void>
-  addMember: (chatId: number) => Promise<{ status: string; name?: string; reason?: string }>
+  addMember: (chatId: number) => Promise<{ status: string; id?: string; name?: string; reason?: string }>
   audio: (fileId: string) => Promise<Blob>
   ai: Ai
+  next?: NextDeps
+  app?: string | null
 }
 export type Reply = { text: string; extra?: Record<string, unknown> }
 export type Input = { text?: string; voice?: { fileId: string; duration: number } }
@@ -63,6 +66,8 @@ export async function handleOwnerInput(deps: VoiceDeps, chatId: number, input: I
 }
 
 export async function handleCallback(deps: VoiceDeps, chatId: number, data: string): Promise<Reply[]> {
+  /* BOT-WORKER-NEXT: buttons after «✅ Додано» (schedule, invite) do not need the draft. */
+  if (deps.next && /^w:[poai]:/.test(data)) { const r = await handleNext(deps.next, chatId, data); if (r) return r }
   const owner = await deps.owner(chatId)
   if (!owner) return [{ text: 'Цей чат не підключено як чат власника.' }]
   const draft = await deps.getDraft(chatId)
@@ -72,7 +77,8 @@ export async function handleCallback(deps: VoiceDeps, chatId: number, data: stri
   if (data === 'w:save') {
     if (nextField(draft.fields)) return ask(deps, chatId, owner, draft.fields, [])
     const r = await deps.addMember(chatId)
-    if (r.status === 'ok') return [{ text: `✅ Додано: ${r.name}. Профіль — у застосунку: «Бригада і графік».` }]
+    if (r.status === 'ok') return [{ text: `✅ Додано: ${r.name}. Він уже є в застосунку («Бригада»).\nЩо далі: поставити в графік і надіслати запрошення в бота.`,
+      ...(r.id && deps.next ? { extra: { reply_markup: nextKeyboard(r.id, deps.app ?? null) } } : {}) }]
     if (r.status === 'invalid') return [{ text: 'Не вдалося зберегти: перевірте дані (ім’я до 80 знаків, ставка до 10 000 Kč). Натисніть «Виправити».', extra: { reply_markup: CONFIRM_KEYBOARD } }]
     return [{ text: 'Картка застаріла (минуло 30 хвилин). Почніть знову.' }]
   }
