@@ -3,6 +3,7 @@
    Work is measured in person-days at normal speed (speed 1 = norm, 8 h). Pure: no dates from the clock, no I/O. */
 import type { WorkingEstimate } from '../features/estimates/types'
 import { hundredths, sectionSum } from '../features/estimates/utils/estimate'
+import { normKey, suggestedNorm } from './workProfit'
 
 export type PlanProject = { id: string; name: string; start: string | null; deadline: string | null; needDays: number }
 export type PlanMember = { id: string; name: string; speed: number; active: boolean }
@@ -133,4 +134,41 @@ export function adviceText(a: Advice, ua: boolean, short: (iso: string) => strin
 export function cellsToApply(plan: Plan, from: string, days: number, taken: readonly { member_id: string; work_date: string }[]): PlanCell[] {
   const until = addDays(from, days - 1), busy = new Set(taken.map(t => t.member_id + '|' + t.work_date))
   return plan.cells.filter(c => c.work_date >= from && c.work_date <= until && !busy.has(c.member_id + '|' + c.work_date))
+}
+
+/* MANDAYS-01: the owner should not have to count person-days. When the estimate has labour money and the crew has rates,
+   days = labour ÷ (rate × 8 h); otherwise days = Σ quantity ÷ day norm of each work (the company's saved norm, else a typical
+   one). Lump-sum works count their norm as days for the whole job. Days already worked are subtracted. */
+export type DaysSource = 'labor' | 'norms'
+export type DaysSuggestion = { days: number; source: DaysSource }
+const numOf = (v: unknown) => { const x = Number(String(v ?? '').replace(/\s|\u00a0/g, '').replace(',', '.')); return Number.isFinite(x) ? x : 0 }
+export function normDays(doc: WorkingEstimate | null | undefined, norms: Readonly<Record<string, number>>): number {
+  if (!doc) return 0
+  let days = 0
+  for (const row of doc.rows.work ?? []) {
+    if (row.kind && row.kind !== 'item') continue
+    const name = String(row.description ?? '').trim()
+    if (!name) continue
+    const unit = String(row.unit ?? ''), qty = numOf(row.quantity), lump = unit === 'паушально' || String(row.quantity ?? '').trim() === ''
+    const norm = norms[normKey(name, unit, lump)] ?? suggestedNorm(name, unit, lump)
+    if (!(norm > 0)) continue
+    days += lump ? norm : qty / norm
+  }
+  return days
+}
+export function suggestDays(doc: WorkingEstimate | null | undefined, avgRateCents: number | null, doneDays: number, norms: Readonly<Record<string, number>>): DaysSuggestion | null {
+  const byLabor = remainingDays(laborCents(doc), avgRateCents, doneDays)
+  if (byLabor !== null) return { days: byLabor, source: 'labor' }
+  const total = normDays(doc, norms)
+  if (!(total > 0)) return null
+  return { days: Math.max(0, Math.round((total - doneDays) * 10) / 10), source: 'norms' }
+}
+
+/* What the cell shows: the owner's own number and an accepted suggestion are plain; a suggestion not yet confirmed is yellow;
+   nothing at all asks the owner to type (orange). */
+export type NeedState = { days: number | null; kind: 'typed' | 'accepted' | 'suggested' | 'missing'; source: DaysSource | null }
+export function needState(typed: number | null, accepted: boolean, suggestion: DaysSuggestion | null): NeedState {
+  if (typed !== null) return { days: typed, kind: 'typed', source: null }
+  if (!suggestion) return { days: null, kind: 'missing', source: null }
+  return { days: suggestion.days, kind: accepted ? 'accepted' : 'suggested', source: suggestion.source }
 }
