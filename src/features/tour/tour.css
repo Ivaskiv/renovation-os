@@ -37,3 +37,9 @@
 /* One assistant at a time: the AI launcher (home and object screen) hides while the tour runs. */
 .tour-on .ai-launcher,.tour-on .ai-panel,.tour-on .launcher{display:none!important}
 .tr-preview{display:block;margin:var(--space-2) 0 0;min-height:40px;padding:0 var(--space-3);border:1px solid var(--brand);border-radius:var(--radius-card);background:var(--accent-soft);color:var(--brand-dark);font-weight:var(--weight-strong);font-size:var(--fs-sm);cursor:pointer}
+/* GUIDE-NEW: checklist of the real-object wizard */
+.guide-steps{list-style:none;margin:0 0 var(--space-2);padding:0;display:flex;flex-direction:column;gap:var(--space-2)}
+.guide-steps li{display:flex;gap:var(--space-2);align-items:flex-start;flex-wrap:wrap;color:var(--text-muted)}
+.guide-steps li.now{color:var(--text)}
+.guide-steps li.ok{color:var(--text)}
+.guide-steps li .tr-next{margin-left:auto}
