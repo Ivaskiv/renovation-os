@@ -13,7 +13,8 @@ export type PortalHandover = {
   works: { name: string; qty: string; unit: string }[]; defects: { text: string; due_on: string | null; fixed_on: string | null }[]
   signed_on: string | null; signed_by: string | null; signed_via: 'paper' | 'portal' | null
 }
-export type WorkerView = { status: 'ok'; kind: 'worker'; company: string; name: string; days: { date: string; project: string; address: string | null; note: string | null }[] }
+export type WorkerMilestone = { title: string; project: string; address: string | null; due: string | null; price_cents: number; status: 'planned' | 'submitted' | 'accepted' | 'rejected' }
+export type WorkerView = { status: 'ok'; kind: 'worker'; company: string; name: string; days: { date: string; project: string; address: string | null; note: string | null }[]; milestones?: WorkerMilestone[] }
 export type PortalView = CustomerView | WorkerView | { status: 'expired' }
 
 export const PORTAL_HASH = '#portal='
@@ -73,12 +74,12 @@ export function shareText(kind: 'customer' | 'worker', name: string, url: string
 
 /* WORKER-14: the worker sees all 14 days, not only the planned ones: free weekdays and weekends are shown too,
    so «графік на 14 днів» is really 14 days. Several sites on one day stay one row with all of them. */
-export type FortnightDay = { date: string; weekend: boolean; work: WorkerView['days'] }
-export function workerFortnight(days: WorkerView['days'], today: string, length = 14): FortnightDay[] {
+export type FortnightDay = { date: string; weekend: boolean; work: WorkerView['days']; due?: WorkerMilestone[] }
+export function workerFortnight(days: WorkerView['days'], today: string, length = 14, milestones: WorkerMilestone[] = []): FortnightDay[] {
   const start = new Date(today + 'T12:00:00Z')
   return Array.from({ length }, (_, i) => {
     const d = new Date(start); d.setUTCDate(start.getUTCDate() + i)
     const date = d.toISOString().slice(0, 10), w = d.getUTCDay()
-    return { date, weekend: w === 0 || w === 6, work: days.filter(x => x.date === date) }
+    return { date, weekend: w === 0 || w === 6, work: days.filter(x => x.date === date), due: milestones.filter(m => m.due === date && m.status !== 'accepted') }
   })
 }

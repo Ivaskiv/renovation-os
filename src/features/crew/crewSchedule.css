@@ -130,3 +130,12 @@
 /* SUBCONTRACT-02: a long option (e.g. WhatsApp …) must not push the select over the next column */
 .crew-dialog-grid>label{min-width:0}
 .crew-dialog-grid select{width:100%;min-width:0}
+/* SCHEDULE-SC: subcontractors' milestones on «Графік» */
+.sc-deadlines h2{margin:0 0 var(--space-2);font-size:var(--fs-lg)}
+.sc-deadlines ul{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-1)}
+.sc-deadlines li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:var(--space-3);align-items:center;padding:var(--space-2);border:1px solid var(--border);border-radius:var(--space-2)}
+.sc-deadlines li span{display:grid}
+.sc-deadlines li small{color:var(--text-muted)}
+.sc-deadlines li.late{border-color:var(--danger)}
+.sc-deadlines li.late small,.sc-deadlines li.late b{color:var(--danger)}
+.sc-deadlines li.wait{background:var(--warning-soft)}

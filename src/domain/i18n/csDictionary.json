@@ -1866,7 +1866,10 @@
     "Двері (4 шт)": "Dveře (4 ks)",
     "Ревізія": "Revize",
     "Ванна і туалет": "Koupelna a WC",
-    "Кухня і двері": "Kuchyně a dveře"
+    "Кухня і двері": "Kuchyně a dveře",
+    "на перевірці": "ke kontrole",
+    "на доробку": "k dopracování",
+    "Підряд: етапи й дедлайни. Зміни не потрібні — у боті натисніть «Етап готовий».": "Subdodávka: etapy a termíny. Směny nejsou potřeba — v botu klepněte «Etapa hotová»."
   },
   "phrases": {
     "(майстер)": "(mistr)",
