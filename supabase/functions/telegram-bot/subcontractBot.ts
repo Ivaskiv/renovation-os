@@ -41,9 +41,17 @@ export function parseExtra(text: string): { title: string; cents: number } | nul
 }
 
 const kb = (lang: Lang) => ({ reply_markup: scKeyboard(lang) })
+/* milestones are stored in Czech (they go into the contract); a Ukrainian chat shows the Ukrainian name */
+const UA_TITLE: Record<string, string> = {
+  'Demontáž staré elektroinstalace, drážky a krabice': 'Демонтаж старої проводки, штроби й коробки',
+  'Nové rozvody (kabely) ve všech místnostech': 'Нові кабелі в усіх кімнатах',
+  'Nový rozvaděč, jističe a proudové chrániče': 'Новий щиток, автомати й ПЗВ',
+  'Kompletace: zásuvky, vypínače, svítidla': 'Встановлення розеток, вимикачів, світильників',
+}
+export const msName = (title: string, lang: Lang) => lang === 'ua' ? (UA_TITLE[title] ?? title.replace(/^Vícepráce (D\d+):/, 'Додаткова робота $1:')) : title
 function list(me: NonNullable<ScMe>, lang: Lang): string {
   const ua = lang === 'ua'
-  return me.subs.map(s => [`📐 «${s.project}» · ${s.title}`, ...s.milestones.map((m, i) => `${i + 1}. ${m.title} — ${ua ? 'до' : 'do'} ${day(m.due)} · ${kc(m.price)} · ${(ua ? MS_UA : MS_CZ)[m.status]}`),
+  return me.subs.map(s => [`📐 «${s.project}» · ${s.title}`, ...s.milestones.map((m, i) => `${i + 1}. ${msName(m.title, lang)} — ${ua ? 'до' : 'do'} ${day(m.due)} · ${kc(m.price)} · ${(ua ? MS_UA : MS_CZ)[m.status]}`),
     ua ? `Разом ${kc(s.price)} · отримано ${kc(s.paid)} · лишилось ${kc(s.price - s.paid)}` : `Celkem ${kc(s.price)} · přijato ${kc(s.paid)} · zbývá ${kc(s.price - s.paid)}`].join('\n')).join('\n\n')
 }
 
@@ -72,13 +80,13 @@ export async function handleScText(d: ScDeps, chatId: number, text: string, lang
   if (btn === 'done') {
     const open = me.subs.filter(s => s.status === 'in_progress').flatMap(s => s.milestones.filter(m => m.status === 'planned' || m.status === 'rejected'))
     if (!open.length) return [{ text: ua ? 'Немає етапів, які можна здати зараз.' : 'Žádná etapa k předání.', extra: kb(lang) }]
-    return [{ text: ua ? 'Який етап готовий?' : 'Která etapa je hotová?', extra: { reply_markup: { inline_keyboard: open.slice(0, 8).map(m => [{ text: m.title.slice(0, 60), callback_data: 'c:s:' + packId(m.id) }]) } } }]
+    return [{ text: ua ? 'Який етап готовий?' : 'Která etapa je hotová?', extra: { reply_markup: { inline_keyboard: open.slice(0, 8).map(m => [{ text: msName(m.title, lang).slice(0, 60), callback_data: 'c:s:' + packId(m.id) }]) } } }]
   }
   if (btn === 'inv') {
     const rows: { text: string; callback_data: string }[][] = []
     for (const s of running.concat(me.subs.filter(x => x.status === 'done'))) {
       if (s.advance > 0 && !s.advance_billed) rows.push([{ text: (ua ? 'Аванс · ' : 'Záloha · ') + kc(s.advance), callback_data: `c:i:${packId(s.id)}:a` }])
-      for (const m of s.milestones.filter(x => x.status === 'accepted' && !x.billed)) rows.push([{ text: `${m.title.slice(0, 40)} · ${kc(m.price)}`, callback_data: `c:i:${packId(s.id)}:${packId(m.id)}` }])
+      for (const m of s.milestones.filter(x => x.status === 'accepted' && !x.billed)) rows.push([{ text: `${msName(m.title, lang).slice(0, 40)} · ${kc(m.price)}`, callback_data: `c:i:${packId(s.id)}:${packId(m.id)}` }])
     }
     if (!rows.length) return [{ text: ua ? 'Зараз нема за що виставляти фактуру: спершу власник має прийняти етап.' : 'Teď není co fakturovat: majitel musí nejdřív převzít etapu.', extra: kb(lang) }]
     return [{ text: ua ? 'За що фактура? Суму візьму з договору.' : 'Za co je faktura? Částku vezmu ze smlouvy.', extra: { reply_markup: { inline_keyboard: rows.slice(0, 8) } } }]
@@ -97,7 +105,7 @@ export async function handleScCallback(d: ScDeps, chatId: number, data: string, 
   if (p[0] === 'c' && p[1] === 's') {
     const ms = unpackId(p[2] ?? ''); if (!ms) return [{ text: ua ? 'Кнопка застаріла.' : 'Tlačítko je staré.' }]
     const r = await d.submit(chatId, ms)
-    if (r.status === 'ok') return [{ text: ua ? `🔎 «${r.title}» — передано власнику на перевірку. Надішліть кілька фото роботи — вони підуть у файли об’єкта.` : `🔎 „${r.title}“ — předáno majiteli ke kontrole. Pošlete pár fotek práce.`, extra: kb(lang) }]
+    if (r.status === 'ok') return [{ text: ua ? `🔎 «${msName(r.title ?? '', lang)}» — передано власнику на перевірку. Надішліть кілька фото роботи — вони підуть у файли об’єкта.` : `🔎 „${r.title}“ — předáno majiteli ke kontrole. Pošlete pár fotek práce.`, extra: kb(lang) }]
     return [{ text: r.status === 'already' ? (ua ? 'Цей етап уже на перевірці або прийнятий.' : 'Etapa už je ke kontrole nebo převzata.') : r.status === 'not_started' ? (ua ? 'Роботи за договором ще не почато.' : 'Práce ještě nezačaly.') : (ua ? 'Не вдалося.' : 'Nepodařilo se.'), extra: kb(lang) }]
   }
   if (p[0] === 'c' && p[1] === 'i') {
@@ -119,8 +127,8 @@ export async function handleScCallback(d: ScDeps, chatId: number, data: string, 
   }
   if (p[0] === 'o' && (p[1] === 'ma' || p[1] === 'mr') && uuid) {
     const r = await d.msDecide(chatId, uuid, p[1] === 'ma')
-    if (r.status === 'accepted') return [{ text: `✅ Етап «${r.title}» прийнято. Підрядник може надіслати фактуру — вона прийде сюди.` }]
-    if (r.status === 'rejected') return [{ text: `↩️ Етап «${r.title}» повернуто на доробку. Напишіть підряднику, що виправити.` }]
+    if (r.status === 'accepted') return [{ text: `✅ Етап «${msName(r.title ?? '', 'ua')}» прийнято. Підрядник може надіслати фактуру — вона прийде сюди.` }]
+    if (r.status === 'rejected') return [{ text: `↩️ Етап «${msName(r.title ?? '', 'ua')}» повернуто на доробку. Напишіть підряднику, що виправити.` }]
     return [{ text: r.status === 'already' ? 'Цей етап уже вирішено.' : 'Не вдалося.' }]
   }
   if (p[0] === 'o' && p[1] === 'ia' && uuid) {
