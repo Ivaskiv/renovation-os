@@ -94,3 +94,8 @@ test('SUB-OFFER-02: a decided change carries buttons to both sides', () => {
   const sql = readFileSync(new URL('../supabase/migrations/20270101220000_sub_offer_buttons.sql', import.meta.url), 'utf8')
   assert.match(sql, /'j:a:' \|\| s\.id/); assert.match(sql, /'o:sa:' \|\| s\.id/); assert.match(sql, /Відкрити кошторис/)
 })
+
+test('SUB-OFFER-03: «погоджено обома» says what comes next, with buttons', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/20270101230000_sub_agreed_next.sql', import.meta.url), 'utf8')
+  assert.match(sql, /Відкрити об’єкт/); assert.match(sql, /У кошторис замовника/); assert.match(sql, /'j:w:' \|\| s\.id/)
+})
