@@ -33,3 +33,11 @@ test('subcontract: contract in Czech says work for a result, not employment', ()
 test('subcontract: card on the object after approval', () => {
   assert.match(readFileSync('src/features/objectScreen/ObjectScreen.tsx', 'utf8'), /\(view === 3 \|\| view === 4\) && S\.approved && <SubcontractCard/)
 })
+test('pilot 3kk: full capital renovation with 10 electrical rows and a separate revize', async () => {
+  const { PILOT_WORKS, pilotTotal, PILOT_NAME } = await import('../src/domain/pilot3kk.ts')
+  assert.match(PILOT_NAME, /^ПІЛОТ/)
+  assert.equal(PILOT_WORKS.filter(w => w[0] === 'Електрика').length, 10)
+  assert.ok(PILOT_WORKS.some(w => w[0] === 'Ревізія'))
+  assert.ok(pilotTotal() > 300000)
+  assert.match(readFileSync('src/features/objectScreen/SubcontractCard.tsx', 'utf8'), /!\/ревіз\|reviz\/i\.test/)
+})

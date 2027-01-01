@@ -15,7 +15,7 @@ const kc = (c: number) => (c / 100).toLocaleString('cs-CZ', { maximumFractionDig
 const toC = (v: string) => Math.round(Number(String(v).replace(/\s/g, '').replace(',', '.')) * 100) || 0
 const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Prague' }).format(new Date())
 const rowTotal = (r: WorkRow) => { const q = Number(String(r.quantity ?? '').replace(',', '.')), p = Number(String(r.rate ?? '').replace(',', '.')) || 0; return Math.round((r.quantity ? q * p : p) * 100) }
-const isElectric = (r: WorkRow) => /електр|elektr|розетк|кабел|щит|rozvad|zásuv|vypína|svítid/i.test(`${r.category ?? ''} ${r.description ?? ''}`)
+const isElectric = (r: WorkRow) => !/ревіз|reviz/i.test(`${r.category ?? ''} ${r.description ?? ''}`) && /електр|elektr|розетк|кабел|щит|rozvad|zásuv|vypína|svítid/i.test(`${r.category ?? ''} ${r.description ?? ''}`)
 
 const ST: Record<ScStatus, [string, string]> = { draft: ['чернетка', 'koncept'], sent: ['надіслано підряднику', 'odesláno zhotoviteli'], agreed: ['погоджено, підписано', 'sjednáno, podepsáno'],
   in_progress: ['у роботі', 'probíhá'], done: ['завершено', 'dokončeno'], cancelled: ['скасовано', 'zrušeno'] }
