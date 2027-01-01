@@ -43,3 +43,6 @@
 .guide-steps li.now{color:var(--text)}
 .guide-steps li.ok{color:var(--text)}
 .guide-steps li .tr-next{margin-left:auto}
+/* GUIDE-UX: the wizard chip sits on the left above the bottom menu, clear of the assistant button */
+.guide-new .tr-chip{right:auto;left:12px;bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+.guide-new .tr-card[data-place=bottom]{bottom:calc(96px + env(safe-area-inset-bottom,0px));max-height:60vh;overflow:auto}
