@@ -50,12 +50,12 @@ export function SubcontractOffer({ client, sc, who, language, showToast, reload,
     visit_ok: ['Огляд підтверджено. Після нього — правки.', 'Prohlídka potvrzena. Po ní — změny.'],
     negotiating: ['Узгоджуємо кошторис підряду.', 'Dolaďujeme rozpočet subdodávky.'],
     declined: ['Відмовився. Запропонуйте роботу іншому (скасуйте й створіть підряд з іншим підрядником).', 'Odmítl. Nabídněte práci jinému.'],
-    agreed: ['Погоджено обома.', 'Sjednáno oběma.'],
+    agreed: ['Погоджено обома. Жовті правки ще не в кошторисі замовника — перенесіть їх кнопкою «➕ У кошторис замовника».', 'Sjednáno oběma. Žluté změny ještě nejsou v rozpočtu zákazníka — přeneste je tlačítkem «➕ Do rozpočtu zákazníka».'],
   }
   return <div className="sc-offer" data-component="SubcontractOffer">
     <p className={'msg' + (stage === 'stale' || stage === 'declined' ? ' warn' : '')}>{ua ? STAGE[stage][0] : STAGE[stage][1]}{sc.visit_on ? ' ' + L('Огляд: ', 'Prohlídka: ') + dm(sc.visit_on) + (sc.visit_confirmed ? ' ✓' : '') : ''}</p>
     <ol className="sc-ms">{lines.map(l => <li key={l.id}><span>{l.position}. {l.description}</span><span className="meta">{String(l.quantity).replace('.', ',')} {l.unit} × {kc(l.rate_cents)} = {kc(Math.round(l.quantity * l.rate_cents))}</span></li>)}</ol>
-    {changes.length > 0 && <ul className="sc-inv">{changes.slice(0, 12).map(c => <li key={c.id}>
+    {changes.length > 0 && <ul className="sc-inv">{changes.slice(0, 12).map(c => <li key={c.id} className={c.status === 'accepted' && !c.to_customer && c.kind !== 'remove' ? 'sync' : ''}>
       <span>{c.proposed_by === 'sub' ? who : L('Ви', 'Vy')}: {c.kind === 'add' ? '➕ ' + c.description + ` · ${String(c.quantity).replace('.', ',')} ${c.unit ?? ''} × ${kc(c.rate_cents ?? 0)}` : c.kind === 'remove' ? '➖ ' + lineName(c.line_id)
         : '✏️ ' + lineName(c.line_id) + (c.quantity !== null ? ` → ${String(c.quantity).replace('.', ',')}${c.unit ? ' ' + c.unit : ''}` : '') + (c.rate_cents !== null ? ` × ${kc(c.rate_cents)}` : '')}</span>
       <span className="meta">{c.status === 'pending' ? L('на розгляді', 'čeká') : c.status === 'accepted' ? L('прийнято', 'přijato') : L('відхилено', 'zamítnuto')}{c.to_customer ? ' · ' + L('у кошторисі замовника', 'v rozpočtu zákazníka') : ''}</span>

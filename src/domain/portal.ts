@@ -78,12 +78,24 @@ export function shareText(kind: 'customer' | 'worker', name: string, url: string
 
 /* WORKER-14: the worker sees all 14 days, not only the planned ones: free weekdays and weekends are shown too,
    so «графік на 14 днів» is really 14 days. Several sites on one day stay one row with all of them. */
-export type FortnightDay = { date: string; weekend: boolean; work: WorkerView['days']; due?: WorkerMilestone[] }
+export type FortnightDay = { date: string; weekend: boolean; work: WorkerView['days']; due?: WorkerMilestone[]; stage?: WorkerMilestone }
+/* Milestone titles are stored in Czech (contract language); the Ukrainian screen shows them in Ukrainian.
+   Same map as the bot (supabase/functions/telegram-bot/subcontractBot.ts UA_TITLE) — a test keeps them equal. */
+export const MS_UA: Record<string, string> = {
+  'Demontáž staré elektroinstalace, drážky a krabice': 'Демонтаж старої проводки, штроби й коробки',
+  'Nové rozvody (kabely) ve všech místnostech': 'Нові кабелі в усіх кімнатах',
+  'Nový rozvaděč, jističe a proudové chrániče': 'Новий щиток, автомати й ПЗВ',
+  'Kompletace: zásuvky, vypínače, svítidla': 'Встановлення розеток, вимикачів, світильників',
+}
+export const msTitle = (title: string, lang: 'ua' | 'cz') => lang === 'ua' ? (MS_UA[title] ?? title.replace(/^Vícepráce (D\d+):/, 'Додаткова робота $1:')) : title
 export function workerFortnight(days: WorkerView['days'], today: string, length = 14, milestones: WorkerMilestone[] = []): FortnightDay[] {
   const start = new Date(today + 'T12:00:00Z')
   return Array.from({ length }, (_, i) => {
     const d = new Date(start); d.setUTCDate(start.getUTCDate() + i)
     const date = d.toISOString().slice(0, 10), w = d.getUTCDay()
-    return { date, weekend: w === 0 || w === 6, work: days.filter(x => x.date === date), due: milestones.filter(m => m.due === date && m.status !== 'accepted') }
+    const weekend = w === 0 || w === 6
+    /* a working day before a deadline belongs to the first open milestone still due on or after it */
+    const stage = weekend ? undefined : milestones.filter(m => m.due && m.due >= date && m.status !== 'accepted').sort((a, b) => a.due!.localeCompare(b.due!))[0]
+    return { date, weekend, work: days.filter(x => x.date === date), due: milestones.filter(m => m.due === date && m.status !== 'accepted'), stage }
   })
 }

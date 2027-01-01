@@ -138,7 +138,7 @@ export function SubcontractCard({ client, tenantId, projectId, projectName, addr
         <div className="sc-kpis"><span>{L('Ціна', 'Cena')} <b>{kc($.price)}</b></span><span>{L('Оплачено', 'Zaplaceno')} <b>{kc($.paid)}</b></span><span>{L('До оплати', 'K úhradě')} <b>{kc($.toPay)}</b></span><span>{L('Лишилось', 'Zbývá')} <b>{kc($.left)}</b></span>
           {scopeCustomer > 0 && <span>{L('Маржа', 'Marže')} <b>{kc(scopeCustomer - sc.price_cents)}</b></span>}</div>
         <p className="msg">{T(VAT_TEXT[sc.vat_mode])}{sc.advance_cents > 0 ? ' ' + L(`Аванс за договором: ${kc(sc.advance_cents)}.`, `Záloha dle smlouvy: ${kc(sc.advance_cents)}.`) : ''}</p>
-        {(sc.status === 'draft' || sc.status === 'sent') && <SubcontractOffer client={client} sc={sc as unknown as OfferSc} who={who?.name ?? ''} language={language} showToast={showToast} reload={() => void load()} onToCustomer={onToCustomer} />}
+        {(sc.status === 'draft' || sc.status === 'sent' || sc.status === 'agreed') && <SubcontractOffer client={client} sc={sc as unknown as OfferSc} who={who?.name ?? ''} language={language} showToast={showToast} reload={() => void load()} onToCustomer={onToCustomer} />}
         <ol className="sc-ms">{own.map(m => <li key={m.id} className={overdue(m, d) ? 'late' : m.status}>
           <span>{msTitle(m.title, ua)}</span>
           {editable ? <><input type="date" aria-label={L('Дедлайн', 'Termín')} value={m.due_date ?? ''} onChange={e => void setM(m, { due_date: e.target.value || null }, L('Дату змінено', 'Termín změněn'))} />
