@@ -3,6 +3,7 @@
    database (telegram_sc_*); this file only turns answers into words and buttons, in Ukrainian or Czech. */
 import { packId, unpackId } from './workerNext.ts'
 import type { Lang } from './welcome.ts'
+import { handleOfferCallback, handleOfferText, type OfferDeps } from './offerBot.ts'
 
 type Ms = { id: string; title: string; due: string | null; price: number; status: 'planned' | 'submitted' | 'accepted' | 'rejected'; billed: boolean }
 type Sub = { id: string; title: string; project: string; status: string; price: number; advance: number; paid: number; advance_billed: boolean; milestones: Ms[] }
@@ -18,6 +19,8 @@ export type ScDeps = {
   invApprove: (chatId: number, inv: string) => Promise<{ status: string; number?: string; reason?: string }>
   /* PAY-01: any worker confirms cash he got */
   confirm?: (chatId: number, payout: string) => Promise<{ status: string; amount?: number }>
+  /* SUB-OFFER-01: the job offer before the subcontract is agreed */
+  offer?: OfferDeps
 }
 type Reply = { text: string; extra?: Record<string, unknown> }
 
@@ -57,6 +60,7 @@ function list(me: NonNullable<ScMe>, lang: Lang): string {
 
 /* null = this chat is not a subcontractor (the caller goes on as usual) */
 export async function handleScText(d: ScDeps, chatId: number, text: string, lang: Lang, isShift: boolean): Promise<Reply[] | null> {
+  if (d.offer && !isShift && !scButton(text)) { const r = await handleOfferText(d.offer, chatId, text); if (r) return r }
   const me = await d.me(chatId)
   if (!me || !me.subs.length) return null
   const ua = lang === 'ua', btn = scButton(text)
@@ -101,6 +105,7 @@ export async function handleScText(d: ScDeps, chatId: number, text: string, lang
 }
 
 export async function handleScCallback(d: ScDeps, chatId: number, data: string, lang: Lang): Promise<Reply[] | null> {
+  if (d.offer && /^(j:|o:(ca|cr|sa|vc):)/.test(data)) return handleOfferCallback(d.offer, chatId, data)
   const ua = lang === 'ua', p = data.split(':')
   if (p[0] === 'c' && p[1] === 's') {
     const ms = unpackId(p[2] ?? ''); if (!ms) return [{ text: ua ? 'Кнопка застаріла.' : 'Tlačítko je staré.' }]
