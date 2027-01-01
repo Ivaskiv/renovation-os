@@ -78,3 +78,14 @@ test('SUB-SCOPE: material purchase rows never go to the subcontractor', () => {
   const src = readFileSync(new URL('../src/features/objectScreen/SubcontractCard.tsx', import.meta.url), 'utf8')
   assert.match(src, /матеріал\|materiál\|закупівл\|nákup/)
 })
+
+test('SUB-OFFER: several edits in one message, bullets and «quotes» (the pasted help text)', async () => {
+  const { parseEdits } = await import('../supabase/functions/telegram-bot/offerBot.ts')
+  const pasted = 'додати: «+ Розетки додаткові 20 шт 150»\n• змінити рядок 3: «3: 80 шт 140» або «3 ціна 140»\n• прибрати рядок 5: «- 5»\nНомери рядків — у «📋 Мій кошторис».'
+  const r = parseEdits(pasted)
+  assert.deepEqual(r.edits.map(e => e.kind), ['add', 'change', 'remove'])
+  assert.equal(r.edits[0].rate, 15000); assert.equal(r.edits[1].line, 3); assert.equal(r.edits[1].quantity, 80); assert.equal(r.edits[2].line, 5)
+  assert.equal(r.bad.length, 1)
+  assert.deepEqual(parseEdits('прибрати рядок 7; змінити рядок 2 ціна 90').edits.map(e => [e.kind, e.line]), [['remove', 7], ['change', 2]])
+  assert.equal(parseEdits('+ Розетки 20 шт 150').edits.length, 1)
+})
