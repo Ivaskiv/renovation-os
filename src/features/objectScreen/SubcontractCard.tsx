@@ -6,7 +6,7 @@ import type { createClient } from '@supabase/supabase-js'
 import { readDnaTerms } from '../dna/service'
 import { ownerTermsMap } from '../../domain/i18n/dna'
 import { translateCs } from '../../domain/i18n/translate'
-import { blockers, contractText, msTitle, daysLate, invoiceCanApprove, money, overdue, planMilestones, VAT_TEXT, type Milestone, type ScInvoice, type ScStatus, type Subcontract, type VatMode } from '../../domain/subcontract'
+import { blockers, contractText, msTitle, unpaidVatRisk, daysLate, invoiceCanApprove, money, overdue, planMilestones, VAT_TEXT, type Milestone, type ScInvoice, type ScStatus, type Subcontract, type VatMode } from '../../domain/subcontract'
 
 type Client = ReturnType<typeof createClient>
 type Row = Record<string, unknown>
@@ -137,6 +137,7 @@ export function SubcontractCard({ client, tenantId, projectId, projectName, addr
           <div className="btn-row"><button className="btn primary" type="button" disabled={busy || toC(newInv.amount) <= 0 || (newInv.kind === 'milestone' && !newInv.milestone)} onClick={() => void run(async () => { const r = await db('subcontract_invoices').insert({ tenant_id: tenantId, subcontract_id: sc.id, kind: newInv.kind, milestone_id: newInv.kind === 'milestone' ? newInv.milestone : null, number: newInv.number || null, amount_cents: toC(newInv.amount), issued_on: d, due_on: newInv.due || null }); if (!r.error) setNewInv(null); return r }, L('Фактуру підрядника записано', 'Faktura zhotovitele zapsána'))}>{L('Записати', 'Zapsat')}</button>
             <button className="btn" type="button" onClick={() => setNewInv(null)}>{L('Скасувати', 'Zrušit')}</button></div>
         </div>}
+        {unpaidVatRisk(bills, d).length > 0 && <div className="note warn"><span>⚠</span><span>{L('Неоплачена фактура підрядника: якщо ви платник ПДВ, через 3 місяці після строку оплати треба повернути відрахований ПДВ (§ 74b, з 2027). Оплатіть вчасно.', 'Neuhrazená faktura zhotovitele: jste-li plátce DPH, 3 měsíce po splatnosti musíte vrátit uplatněný odpočet (§ 74b, od 2027). Uhraďte včas.')}</span></div>}
         {block.length > 0 && <div className="note warn"><span>⚠</span><span>{L('Щоб рухатись далі: ', 'Pro další krok: ')}{block.map(b => T(BL[b])).join(', ')}.</span></div>}
         <div className="btn-row">
           {next && <button className="btn primary" type="button" disabled={busy || block.length > 0} onClick={() => void setSc(sc, { status: next }, T(ST[next]))}>
