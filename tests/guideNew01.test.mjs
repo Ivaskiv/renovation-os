@@ -34,3 +34,6 @@ test('guide UX: starts folded on phones, chip clear of the assistant; Пн–С�
   assert.match(s, /days\.filter\(d => d >= today && isWorkday\(d\)/)
   assert.match(s, /addEventListener\('visibilitychange', back\)/)
 })
+test('guide: a deleted object resets the wizard to step 1', () => {
+  assert.match(readFileSync('src/features/tour/NewObjectGuide.tsx', 'utf8'), /if \(!proj\.length\) \{ onState\(\{ \.\.\.state, projectId: null \}\)/)
+})

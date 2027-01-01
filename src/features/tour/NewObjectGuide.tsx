@@ -32,6 +32,8 @@ export function NewObjectGuide({ client, tenantId, language, state, onState, onC
       rows(client.from('crew_assignments').select('member_id').eq('project_id', pid)),
       rows(client.from('crew_shifts').select('id').eq('project_id', pid).limit(1)),
     ])
+    /* the object was deleted → start again from step 1 */
+    if (!proj.length) { onState({ ...state, projectId: null }); setFacts({ ...EMPTY, activeWorkers: members.length }); return }
     const work = ((est[0]?.document as { rows?: { work?: { description?: string }[] } } | undefined)?.rows?.work ?? []).filter(r => String(r.description ?? '').trim())
     const assigned = new Set(asg.map(a => String(a.member_id)))
     setFacts({ projectId: pid, workRows: work.length, approved: proj[0]?.estimate_status === 'approved' || proj[0]?.work_status === 'in_progress',
