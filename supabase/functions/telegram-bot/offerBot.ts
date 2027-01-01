@@ -115,7 +115,7 @@ export async function handleOfferCallback(d: OfferDeps, chatId: number, data: st
     if (kind === 'sa') {
       const r = await d.ownerOk(chatId, id)
       return [{ text: r.status === 'agreed' ? '🤝 Погоджено обома. Надрукуйте договір у застосунку; роботи — після погодження кошторису замовником.'
-        : r.status === 'ok' ? '👍 Ви погодили. Чекаємо слова підрядника.' : r.status === 'pending' ? 'Спершу вирішіть правки, що на розгляді.' : 'Не вдалося.' }]
+        : r.status === 'ok' ? '👍 Ви погодили. Тепер підрядник має теж натиснути «🤝 Погоджую» — йому надіслано.' : r.status === 'pending' ? 'Спершу вирішіть правки, що на розгляді.' : 'Не вдалося.' }]
     }
     if (kind === 'vc') {
       const r = await d.ownerVisit(chatId, id)
@@ -148,7 +148,7 @@ export async function handleOfferCallback(d: OfferDeps, chatId: number, data: st
   if (kind === 'a') {
     const r = await d.ok(chatId, id)
     return [{ text: r.status === 'agreed' ? '🤝 Погоджено обома! Власник підготує договір. Роботи почнуться після погодження кошторису замовником — я напишу.'
-      : r.status === 'ok' ? '👍 Ви погодили цю версію. Чекаємо слова власника.' : r.status === 'pending' ? 'Спершу має бути вирішено правки, що на розгляді.' : 'Пропозиція вже неактуальна.' }]
+      : r.status === 'ok' ? '👍 Ви погодили цю версію. Тепер власник має теж погодити її зі свого боку — як тільки погодить, я напишу.' : r.status === 'pending' ? 'Спершу має бути вирішено правки, що на розгляді.' : 'Пропозиція вже неактуальна.' }]
   }
   return [{ text: 'Невідома дія.' }]
 }
