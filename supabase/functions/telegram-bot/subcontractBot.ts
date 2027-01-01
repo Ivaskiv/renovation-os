@@ -16,6 +16,8 @@ export type ScDeps = {
   take: (chatId: number) => Promise<{ kind: 'invoice' | 'extra'; payload: Record<string, string> } | null>
   msDecide: (chatId: number, ms: string, accept: boolean) => Promise<{ status: string; title?: string }>
   invApprove: (chatId: number, inv: string) => Promise<{ status: string; number?: string; reason?: string }>
+  /* PAY-01: any worker confirms cash he got */
+  confirm?: (chatId: number, payout: string) => Promise<{ status: string; amount?: number }>
 }
 type Reply = { text: string; extra?: Record<string, unknown> }
 
@@ -110,6 +112,11 @@ export async function handleScCallback(d: ScDeps, chatId: number, data: string, 
     return [{ text: ua ? 'Опишіть, що треба зробити додатково, і ціну вашої роботи числом у кінці.' : 'Popište vícepráci a cenu vaší práce číslem na konci.' }]
   }
   const uuid = /^[0-9a-f-]{36}$/.test(p[2] ?? '') ? p[2] : null
+  if (p[0] === 'c' && p[1] === 'r' && uuid && d.confirm) {
+    const r = await d.confirm(chatId, uuid)
+    if (r.status === 'ok') return [{ text: ua ? `✅ Дякую, записано: ви отримали ${kc(r.amount ?? 0)}. Власник бачить підтвердження.` : `✅ Děkuji, zapsáno: převzali jste ${kc(r.amount ?? 0)}.` }]
+    return [{ text: r.status === 'already' ? (ua ? 'Уже підтверджено.' : 'Už potvrzeno.') : (ua ? 'Не вдалося.' : 'Nepodařilo se.') }]
+  }
   if (p[0] === 'o' && (p[1] === 'ma' || p[1] === 'mr') && uuid) {
     const r = await d.msDecide(chatId, uuid, p[1] === 'ma')
     if (r.status === 'accepted') return [{ text: `✅ Етап «${r.title}» прийнято. Підрядник може надіслати фактуру — вона прийде сюди.` }]

@@ -179,7 +179,7 @@ export function createWebhookHandler(settings: Settings, call: TelegramCall, sto
         return
       }
       /* BOT-SUBCONTRACT: c:* from the subcontractor, o:ma / o:mr / o:ia from the owner */
-      if (cq && sc && typeof cq.data === 'string' && /^(c:[six]:|o:(ma|mr|ia):)/.test(cq.data) && typeof cq.message?.chat?.id === 'number' && Number.isSafeInteger(cq.message.chat.id) && cq.message.chat.type === 'private') {
+      if (cq && sc && typeof cq.data === 'string' && /^(c:[sixr]:|o:(ma|mr|ia):)/.test(cq.data) && typeof cq.message?.chat?.id === 'number' && Number.isSafeInteger(cq.message.chat.id) && cq.message.chat.type === 'private') {
         const chatId = cq.message.chat.id
         await call('answerCallbackQuery', { callback_query_id: cq.id })
         if (typeof cq.message.message_id === 'number') await call('editMessageReplyMarkup', { chat_id: chatId, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [] } })

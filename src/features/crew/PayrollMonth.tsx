@@ -13,6 +13,7 @@ import { QuickMember } from './QuickMember'
 import { TimesheetImport } from './TimesheetImport'
 import { DEMO_MEMBERS, DEMO_PROJECTS, demoMonth } from '../../domain/payrollDemo'
 import { getDemoMode, inMode } from '../../app/demoMode'
+import { PayDialog, type PayTarget } from '../finance/PayDialog'
 
 type Client = ReturnType<typeof createClient>
 type Done = PromiseLike<{ error: { message: string } | null }>
@@ -39,6 +40,21 @@ export function PayrollMonth({ client, tenantId, language }: Props) {
   const [importing, setImporting] = useState(false)
   const [revision, setRevision] = useState(0)
   const reload = useCallback(() => setRevision(r => r + 1), [])
+  /* PAY-01: «💸 Аванс» — amount → a payout row of this month → the pay dialog (QR or cash) */
+  const [adv, setAdv] = useState<{ member: string; amount: string } | null>(null), [pay, setPay] = useState<PayTarget | null>(null)
+  async function startAdvance(m: PayMember) {
+    const cents = Math.round(Number(String(adv?.amount ?? '').replace(/\s/g, '').replace(',', '.')) * 100)
+    if (!(cents > 0)) return setMessage(ua ? 'Вкажіть суму авансу' : 'Zadejte částku zálohy')
+    setBusy(true)
+    try {
+      const w = client.from('crew_payouts') as unknown as { insert: (v: object) => { select: (c: string) => PromiseLike<{ data: { id: string }[] | null; error: { message: string } | null }> } }
+      const r = await w.insert({ tenant_id: tenantId, member_id: m.id, month, kind: 'advance', amount_cents: cents, note: 'Záloha' }).select('id')
+      if (r.error || !r.data?.[0]) throw new Error(r.error?.message ?? 'insert')
+      const b = await client.from('crew_members').select('bank_account').eq('id', m.id).maybeSingle()
+      setPay({ payoutId: r.data[0].id, memberId: m.id, memberName: m.name, bankAccount: ((b.data ?? {}) as { bank_account?: string | null }).bank_account ?? null, amountCents: cents, what: 'Záloha na mzdu ' + month.slice(5, 7) + '/' + month.slice(0, 4) })
+      setAdv(null)
+    } catch (e) { setMessage((ua ? 'Не вдалося: ' : 'Nepodařilo se: ') + String((e as Error).message)) } finally { setBusy(false) }
+  }
 
   useEffect(() => {
     let current = true
@@ -50,7 +66,7 @@ export function PayrollMonth({ client, tenantId, language }: Props) {
       client.from('crew_assignments').select('member_id,project_id,work_date').eq('tenant_id', tenantId).gte('work_date', month).lte('work_date', end),
       client.from('payroll_months').select('status,version').eq('tenant_id', tenantId).eq('month', month).maybeSingle(),
       client.from('tenant_payroll_settings').select('travel').eq('tenant_id', tenantId).maybeSingle(),
-      client.from('crew_payouts').select('member_id,month,kind,amount_cents,paid_on').eq('tenant_id', tenantId).eq('month', month),
+      client.from('crew_payouts').select('member_id,month,kind,amount_cents,paid_on,source').eq('tenant_id', tenantId).eq('month', month),
       client.from('crew_worklogs').select('work_date').eq('tenant_id', tenantId).gte('work_date', shiftMonth(monthStart(today), -18)).limit(5000),
       client.from('crew_payouts').select('month').eq('tenant_id', tenantId).limit(2000),
     ]).then(([m, p, w, a, pm, ts, po, wd, pd]) => {
@@ -142,6 +158,7 @@ export function PayrollMonth({ client, tenantId, language }: Props) {
         {!demo && <button type="button" className="home-btn" onClick={() => setImporting(true)}>{ua ? 'Імпорт табеля з Excel' : 'Import výkazu'}</button>}
       </div></>}
       {message && <p className="crew-notice" role="status">{message}</p>}
+      {pay && <PayDialog client={client} language={language} target={pay} onClose={paid => { setPay(null); if (paid) reload() }} />}
       {importing && <TimesheetImport client={client} tenantId={tenantId} ua={ua} members={state.members} projects={state.projects} onClose={() => setImporting(false)} onDone={m => { setMonth(m); reload() }} />}
       {adding && <QuickMember ua={ua} busy={busy} onAdd={addFirst} onCancel={() => setAdding(false)} />}
       {lines.length === 0 ? (adding || importing ? null : <div className="home-empty pay-empty"><b>{ua ? 'У бригаді поки нікого немає' : 'V týmu zatím nikdo není'}</b>
@@ -160,6 +177,11 @@ export function PayrollMonth({ client, tenantId, language }: Props) {
           </button>
           {!line.member.engagement && !demo && <div className="pay-warn pay-form"><label>{ua ? 'Форма роботи:' : 'Forma práce:'} <select value="" disabled={busy} onChange={e => e.target.value && setForm(line.member.id, e.target.value as Engagement)}><option value="">{ua ? '— оберіть —' : '— zvolte —'}</option>{ENGAGEMENTS.map(k => <option key={k} value={k}>{ENGAGEMENT_LABEL[k][ua ? 0 : 1]}</option>)}</select></label><small>{ua ? 'Не знаєте? «Бригада й форми роботи» → профіль → порадник.' : 'Poradce je v profilu pracovníka.'}</small></div>}
           {line.advances > 0 && <div className="pay-warn"><span className="info">{ua ? `аванси −${kc(Math.round(line.advances))} · до виплати ${kc(Math.round(line.toPay))}` : `zálohy −${kc(Math.round(line.advances))} · k výplatě ${kc(Math.round(line.toPay))}`}</span></div>}
+          {!demo && state.status === 'draft' && line.member.engagement !== 'osvc' && <div className="pay-warn pay-adv">{adv?.member === line.member.id
+            ? <><input inputMode="decimal" aria-label={ua ? 'Сума авансу, Kč' : 'Částka zálohy, Kč'} placeholder={ua ? 'сума, Kč' : 'částka, Kč'} value={adv.amount} onChange={e => setAdv({ member: line.member.id, amount: e.target.value })} />
+              <button type="button" className="home-btn primary" disabled={busy} onClick={() => void startAdvance(line.member)}>{ua ? 'Далі — оплатити' : 'Dál — zaplatit'}</button>
+              <button type="button" className="home-btn" onClick={() => setAdv(null)}>{ua ? 'Скасувати' : 'Zrušit'}</button></>
+            : <button type="button" className="home-btn" disabled={busy} onClick={() => setAdv({ member: line.member.id, amount: '' })}>{ua ? '💸 Аванс' : '💸 Záloha'}</button>}</div>}
           {line.travel > 0 && <div className="pay-warn"><span className="info">{ua ? `+ відрядження ${kc(Math.round(line.travel))} без податку` : `+ cestovní náhrady ${kc(Math.round(line.travel))}`}</span></div>}
           {line.travelBlocked && <div className="pay-warn"><span>{TRAVEL_BLOCK_LABEL[line.travelBlocked][ua ? 0 : 1]}</span></div>}
           {r.warnings.filter(w => w !== 'form_unset' || demo).length > 0 && <div className="pay-warn">{r.warnings.filter(w => w !== 'form_unset' || demo).map(w => <span key={w} className={w === 'osvc_invoice' ? 'info' : undefined}>{PAY_WARNING_LABEL[w][ua ? 0 : 1]}</span>)}{r.dppLeft !== null && r.dppLeft > 0 && <span>{ua ? `до ліміту DPP: ${kc(r.dppLeft)}` : `do limitu DPP: ${kc(r.dppLeft)}`}</span>}</div>}

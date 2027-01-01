@@ -5,7 +5,7 @@ import { payMonth, type PayResult } from './payroll'
 import { travelMonth, type TravelPolicy } from './travel'
 import type { Engagement } from './crew'
 
-export type Payout = { member_id: string; month: string; kind: 'advance' | 'bonus'; amount_cents: number; paid_on?: string | null }
+export type Payout = { member_id: string; month: string; kind: 'advance' | 'bonus' | 'invoice'; amount_cents: number; paid_on?: string | null; source?: string }
 export type Worklog = { id?: string; member_id: string; project_id: string | null; work_date: string; hours: number; rate_cents: number | null; source?: 'plan' | 'owner' | 'telegram' | 'import' }
 export type PayMember = { id: string; name: string; engagement: Engagement | null; tax_declaration?: boolean; hourly_rate_cents?: number | null; active?: boolean }
 export type PayLine = { member: PayMember; hours: number; days: number; result: PayResult; travel: number; advances: number; bonus: number; toPay: number; travelSource: string | null; travelBlocked: import('./travel').TravelBlock | null }
@@ -37,7 +37,8 @@ export function planToWorklogs(month: string, today: string, plan: readonly { me
 export function payLines(month: string, members: readonly PayMember[], logs: readonly Worklog[], policy?: TravelPolicy, payouts: readonly Payout[] = []): PayLine[] {
   const year = Number(month.slice(0, 4))
   const mine = logs.filter((l) => inMonth(month, l.work_date))
-  const paid = payouts.filter((x) => x.month === month)
+  /* PAY-01: an advance started in the app but not yet paid (no paid_on) is not money the worker has got */
+  const paid = payouts.filter((x) => x.month === month && x.kind !== 'invoice' && !(x.source === 'owner' && !x.paid_on))
   return members.filter((m) => m.active !== false || mine.some((l) => l.member_id === m.id) || paid.some((x) => x.member_id === m.id)).map((member) => {
     const own = mine.filter((l) => l.member_id === member.id)
     const bonus = paid.filter((x) => x.member_id === member.id && x.kind === 'bonus').reduce((a, x) => a + x.amount_cents, 0)

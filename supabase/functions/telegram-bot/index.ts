@@ -131,6 +131,7 @@ const sc: ScDeps = {
   take: chatId => rpc('telegram_sc_take', { p_chat_id: chatId }),
   msDecide: (chatId, ms, accept) => rpc('telegram_owner_ms_decide', { p_chat_id: chatId, p_milestone: ms, p_accept: accept }),
   invApprove: (chatId, inv) => rpc('telegram_owner_inv_approve', { p_chat_id: chatId, p_invoice: inv }),
+  confirm: (chatId, payout) => rpc('telegram_payout_confirm', { p_chat_id: chatId, p_payout: payout }),
 }
 const webhook = createWebhookHandler({ secret: Deno.env.get('TELEGRAM_WEBHOOK_SECRET') ?? '', miniAppUrl: Deno.env.get('MINIAPP_URL') ?? '' }, call, store, voice, files, sc)
 const notify = createNotifier(Deno.env.get('TELEGRAM_CRON_SECRET') ?? '', call, store, appUrl(Deno.env.get('MINIAPP_URL') ?? ''))
