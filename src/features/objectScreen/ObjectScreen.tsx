@@ -19,6 +19,7 @@ import { onlyCostsChanged } from '../../domain/estimateCosts'
 import { CATS, assistantNotes, chatReply, estimateTotals, fmt, readiness, type Lang, type ObjectState } from '../../domain/objectScreen'
 import { contractPriceCents } from '../../domain/portfolio'
 import { addWorkRow, setPrice, setWorkField, toScreenModel, briefPatchFromDraft, type BriefDraft, type BriefValues, type ProjectRecord, addMaterialCost } from '../../domain/objectScreenAdapter'
+import { withSubcontractLabor } from '../../domain/subOffer'
 import { Drawer } from './AssistantDrawer'
 import { BriefCard } from './BriefCard'
 import { CostsCard } from './CostsCard'
@@ -170,6 +171,8 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
   }
   function edit(fn: (current: WorkingEstimate) => WorkingEstimate): boolean { if (estimateLocked) { showToast(lockText); return false } editSequence.current++; setDoc(current => fn(current)); if (status === 'error') setStatus('ready'); return true }
   /* Owner costs stay editable after sending, approval and start: only the customer part is frozen. */
+  /* SUB-LABOR: the agreed subcontract price becomes the «Праця» cost row (once; updated when the price changes) */
+  function syncLabor(subs: { id: string; title: string; who: string; price_cents: number }[]) { setDoc(current => { const next = withSubcontractLabor(current as never, subs) as unknown as typeof current; if (next !== current) editSequence.current++; return next }) }
   function editCosts(fn: (current: WorkingEstimate) => WorkingEstimate): boolean { if (lc.status === 'loading') { showToast(lockText); return false } editSequence.current++; setDoc(current => fn(current)); if (status === 'error') setStatus('ready'); return true }
   async function save(): Promise<boolean> {
     if (saving.current || status === 'conflict' || status === 'loading' || status === 'loadError') return false
@@ -304,12 +307,12 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
           <PriceCard language={language} S={S} R={R} doc={doc} edit={edit} takePrice={takePrice} go={go} locked={priceLocked || estimateLocked} />
           <CostsCard ownerTerms={ownerTerms} language={language} S={S} R={R} edit={editCosts} ui={ui} showToast={showToast} setFocus={setFocusId} origin={model.costOrigin} onMatCalc={() => setCalc({ kind: 'mat' })} />
         </>}
-        {view === 2 && <SubcontractCard onToCustomer={toCustomer} client={client} tenantId={tenantId} projectId={project.id} projectName={S.project.name} address={S.project.address} language={language} work={doc.rows.work as never} showToast={showToast} />}
+        {view === 2 && <SubcontractCard onLabor={syncLabor} onToCustomer={toCustomer} client={client} tenantId={tenantId} projectId={project.id} projectName={S.project.name} address={S.project.address} language={language} work={doc.rows.work as never} showToast={showToast} />}
         {view === 2 && <SendCard language={language} S={S} R={R} busy={lc.busy || status === 'saving'} invoices={lc.invoices} run={lifecycle} />}
         {view === 3 && (S.approved ? <StartCard language={language} S={S} R={R} busy={lc.busy} finished={L.work_status === 'finished'} run={lifecycle} /> : <LockedStage language={language} text="Відкриється, коли замовник погодить кошторис." />)}
         {(view === 1 || view === 4) && <ProfitCard client={client} tenantId={tenantId} projectId={project.id} S={S} contractCents={contractCents} taxMode={doc.taxMode} invoices={lc.invoices} t={t} />}
         {(view === 3 || view === 4) && S.approved && <AddendaCard client={client} tenantId={tenantId} projectId={project.id} language={language} baseCents={contractCents} estimateVersion={S.version.n} showToast={showToast} onInvoiced={() => void lc.reload?.()} />}
-        {view !== 2 && <SubcontractCard onToCustomer={toCustomer} client={client} tenantId={tenantId} projectId={project.id} projectName={S.project.name} address={S.project.address} language={language} work={doc.rows.work as never} showToast={showToast} />}
+        {view !== 2 && <SubcontractCard onLabor={syncLabor} onToCustomer={toCustomer} client={client} tenantId={tenantId} projectId={project.id} projectName={S.project.name} address={S.project.address} language={language} work={doc.rows.work as never} showToast={showToast} />}
         {view === 4 && <InvoicesCard language={language} S={S} lc={lc} contractCents={contractCents} showToast={showToast} client={client} tenantId={tenantId} />}
         {view !== 3 && <ClientCorner client={client} tenantId={tenantId} projectId={project.id} projectName={S.project.name} version={S.version.n} groups={S.groups} language={language} ownerTerms={ownerTerms} showToast={showToast} />}
         {(view === 2 || view === 4) && <section className="card" id="sec-portal"><PortalLinkCard client={client} kind="customer" targetId={project.id} name={identity.name} phone={S.project.phone} t={t} /></section>}
