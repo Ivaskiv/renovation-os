@@ -1,4 +1,4 @@
-import type { ProjectBriefSummary } from '../estimates/types'
+import type { ProjectBriefSummary } from '../estimates/types'; import { ClientLangField } from './ClientLangField'; import { langFromPhone, type ClientLang } from '../../domain/clientLang'
 import { getDemoMode, inMode } from '../../app/demoMode'
 import { SaveButton } from '../../shared/ui/SaveButton'
 import { useBackdropDismiss } from '../../shared/ui/useBackdropDismiss'
@@ -169,7 +169,7 @@ function ImportPreviewPanel({ language, mode, userId, tenantId, onImport, client
 export type Project = { id: string; tenant_id: string; name: string; customer_name: string | null; state: string; archived_at?: string | null; archive_revision?: number }
 type ProjectTable = {
   select: (columns: string) => { eq: (column: string, value: string) => { order: (column: string, options: { ascending: boolean }) => PromiseLike<{ data: unknown; error: unknown }>; eq: (column: string, value: string) => { maybeSingle: () => PromiseLike<{ data: unknown; error: unknown }> } } }
-  insert: (value: { tenant_id: string; name: string; customer_name: string | null }) => { select: (columns: string) => { single: () => PromiseLike<{ data: unknown; error: unknown }> } }
+  insert: (value: { tenant_id: string; name: string; customer_name: string | null; customer_contact?: string | null; client_lang?: ClientLang }) => { select: (columns: string) => { single: () => PromiseLike<{ data: unknown; error: unknown }> } }
   delete: () => { eq: (column: string, value: string) => { eq: (column: string, value: string) => { eq: (column: string, value: string) => { select: (columns: string) => { maybeSingle: () => PromiseLike<{ data: unknown; error: unknown }> } } } } }
 }
 const projectColumns = 'id,tenant_id,name,customer_name,state'
@@ -208,10 +208,10 @@ async function readProject(client: ReturnType<typeof createClient>, tenantId: st
   if (project.id !== id) throw new Error('Unexpected project')
   return project
 }
-async function createProject(client: ReturnType<typeof createClient>, tenantId: string, name: string, customer: string): Promise<Project> {
+async function createProject(client: ReturnType<typeof createClient>, tenantId: string, name: string, customer: string, phone = '', clientLang: ClientLang = 'cz'): Promise<Project> {
   if (!name.trim()) throw new Error('Name required')
   const table = client.from('projects') as unknown as ProjectTable
-  const { data, error } = await table.insert({ tenant_id: tenantId, name: name.trim(), customer_name: customer.trim() || null }).select(projectColumns).single()
+  const { data, error } = await table.insert({ tenant_id: tenantId, name: name.trim(), customer_name: customer.trim() || null, customer_contact: phone.trim() || null, client_lang: clientLang }).select(projectColumns).single()
   if (error) throw new Error('Create unconfirmed')
   return projectRecord(data, tenantId)
 }
@@ -458,7 +458,7 @@ export function ProjectsPanel({ client, tenantId, userId, language, openForm, cl
   const archivedColors = projectColorMap(projects.map(project => project.id))
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [name, setName] = useState('')
-  const [customer, setCustomer] = useState('')
+  const [customer, setCustomer] = useState(''), [phone, setPhone] = useState(''), [pickedLang, setPickedLang] = useState<ClientLang | null>(null), clientLang = pickedLang ?? langFromPhone(phone) ?? 'cz'
   const [busy, setBusy] = useState(false)
   const [uncertain, setUncertain] = useState(false)
   const [success, setSuccess] = useState(false)
@@ -503,8 +503,8 @@ export function ProjectsPanel({ client, tenantId, userId, language, openForm, cl
     submitting.current = true; setBusy(true); setSuccess(false)
     const current = generation.current
     try {
-      const saved = await createProject(client, tenantId, name, customer)
-      if (generation.current === current) { setProjects(previous => [saved, ...previous]); setStatus('ready'); setName(''); setCustomer(''); setMethod(null); setSuccess(true); closeForm(); if (onRoute({ section: 'projects', projectId: saved.id, workspace: 'estimate', invalid: false })) { setSelected(saved); } }
+      const saved = await createProject(client, tenantId, name, customer, phone, clientLang)
+      if (generation.current === current) { setProjects(previous => [saved, ...previous]); setStatus('ready'); setName(''); setCustomer(''); setPhone(''); setPickedLang(null); setMethod(null); setSuccess(true); closeForm(); if (onRoute({ section: 'projects', projectId: saved.id, workspace: 'estimate', invalid: false })) { setSelected(saved); } }
     } catch { if (generation.current === current) setUncertain(true) }
     finally { submitting.current = false; if (generation.current === current) setBusy(false) }
   }
@@ -584,7 +584,7 @@ export function ProjectsPanel({ client, tenantId, userId, language, openForm, cl
   function open(id: string) { onRoute({ section: 'projects', projectId: id, workspace: 'estimate', invalid: false }) }
   return <section className="saved-projects">
     {openForm && <div className="creation-panel"><div className="creation-header"><div><h2>{language === 'ua' ? 'Оберіть спосіб створення об’єкта.' : 'Vyberte způsob vytvoření stavby.'}</h2><p>{language === 'ua' ? 'Створіть нову STAVBA вручну, імпортуйте дані за посиланням або завантажте Excel-файл.' : 'Vytvořte novou stavbu ručně, importujte data odkazem nebo nahrajte soubor Excel.'}</p></div><button type="button" className="project-dialog-close" disabled={busy} onClick={() => { setMethod(null); closeForm() }} aria-label={language === 'ua' ? 'Закрити' : 'Zavřít'}>×</button></div><CreationChoices language={language} selected={method} onSelect={setMethod} />
-    {method === 'manual' && <form className="project-create-form" onSubmit={event => void submit(event)}><h2>{language === 'ua' ? 'НОВЕ ЗАМОВЛЕННЯ' : 'NOVÁ ZAKÁZKA'}</h2><label>{c.name}<input required value={name} onChange={event => setName(event.target.value)} /></label><label>{c.customer}<input value={customer} onChange={event => setCustomer(event.target.value)} /></label><div><button className="new-project-button" type="submit" disabled={busy || uncertain || status !== 'ready' || !name.trim()}>{busy ? c.loading : language === 'ua' ? 'ЗБЕРЕГТИ ТА ПЕРЕЙТИ ДО КОШТОРИСУ' : 'ULOŽIT A PŘEJÍT K ROZPOČTU'}</button></div></form>}
+    {method === 'manual' && <form className="project-create-form" onSubmit={event => void submit(event)}><h2>{language === 'ua' ? 'НОВЕ ЗАМОВЛЕННЯ' : 'NOVÁ ZAKÁZKA'}</h2><label>{c.name}<input required value={name} onChange={event => setName(event.target.value)} /></label><label>{c.customer}<input value={customer} onChange={event => setCustomer(event.target.value)} /></label><ClientLangField language={language === 'ua' ? 'ua' : 'cz'} phone={phone} lang={clientLang} picked={pickedLang !== null} onPhone={setPhone} onPick={setPickedLang} /><div><button className="new-project-button" type="submit" disabled={busy || uncertain || status !== 'ready' || !name.trim()}>{busy ? c.loading : language === 'ua' ? 'ЗБЕРЕГТИ ТА ПЕРЕЙТИ ДО КОШТОРИСУ' : 'ULOŽIT A PŘEJÍT K ROZPOČTU'}</button></div></form>}
     {(method === 'url' || method === 'xlsx') && <ImportPreviewPanel key={method} language={language} mode={method} userId={userId} tenantId={tenantId} onImport={saveImport} client={client} />}</div>}
     <div className="project-lifecycle-tabs" role="group" aria-label={language === 'ua' ? 'Перегляд об’єктів' : 'Přehled staveb'}>{(['working', 'completed', 'archive'] as const).map((tab, index) => <button type="button" key={tab} aria-pressed={projectTab === tab} onClick={() => setProjectTab(tab)}>{(language === 'ua' ? ["АКТИВНІ ОБ'ЄКТИ", 'ЗАВЕРШЕНІ', 'АРХІВ'] : ['AKTIVNÍ STAVBY', 'DOKONČENÉ', 'ARCHIV'])[index]}</button>)}</div>
     {!route.projectId && projects.length > 0 && projects.every(project => project.archived_at === undefined) && <p role="status">{language === 'ua' ? 'Керування життєвим циклом стане доступним після оновлення бази даних.' : 'Správa životního cyklu bude dostupná po aktualizaci databáze.'}</p>}
