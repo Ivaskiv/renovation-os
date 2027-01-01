@@ -54,12 +54,14 @@ export const overdue = (m: Milestone, today: string) => !!m.due_date && m.due_da
 export const daysLate = (m: Milestone, today: string) => !overdue(m, today) ? 0 : Math.round((Date.parse(today) - Date.parse(m.due_date!)) / 86400000)
 
 /* Electrical rewiring of a 3+kk, the usual order of work. Shares of the price; the owner changes anything. */
-export const ELECTRIC_3KK: { title: string; share: number; days: number }[] = [
-  { title: 'Demontáž staré elektroinstalace, drážky a krabice', share: 0.2, days: 4 },
-  { title: 'Nové rozvody (kabely) ve všech místnostech', share: 0.35, days: 6 },
-  { title: 'Nový rozvaděč, jističe a proudové chrániče', share: 0.2, days: 2 },
-  { title: 'Kompletace: zásuvky, vypínače, svítidla', share: 0.25, days: 4 },
+export const ELECTRIC_3KK: { title: string; ua: string; share: number; days: number }[] = [
+  { title: 'Demontáž staré elektroinstalace, drážky a krabice', ua: 'Демонтаж старої проводки, штроби й коробки', share: 0.2, days: 4 },
+  { title: 'Nové rozvody (kabely) ve všech místnostech', ua: 'Нові кабелі в усіх кімнатах', share: 0.35, days: 6 },
+  { title: 'Nový rozvaděč, jističe a proudové chrániče', ua: 'Новий щиток, автомати й ПЗВ', share: 0.2, days: 2 },
+  { title: 'Kompletace: zásuvky, vypínače, svítidla', ua: 'Встановлення розеток, вимикачів, світильників', share: 0.25, days: 4 },
 ]
+/* milestones are stored in Czech (they go into the contract); the Ukrainian screen shows the Ukrainian name */
+export const msTitle = (title: string, ua: boolean) => (ua ? ELECTRIC_3KK.find(t => t.title === title)?.ua : undefined) ?? title
 /* working days after `start` (Mon–Fri) */
 export function addWorkdays(start: string, n: number): string {
   const d = new Date(start + 'T12:00:00Z'); let left = n
