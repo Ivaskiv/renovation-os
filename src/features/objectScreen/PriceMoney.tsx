@@ -46,5 +46,5 @@ export function MoneyPanel({ language, S, R, invoices, contractCents }: { langua
     {tile('Бюджет замовника', bud > 0 ? fmt(toCents(bud)) : '—', bud > 0 && Pc > toCents(bud) ? 'warn' : '')}
     {S.approved && tile('Отримано', fmt(T.paid), 'ok')}
     {S.approved && T.open > 0 && tile('Очікуємо', fmt(T.open), T.overdue.length ? 'bad' : '')}
-  </div>{M.state !== 'ok' && Pc > 0 && <p className="msg">{t("Прибуток з’явиться, коли внесете витрати.")}</p>}</div></aside>
+  </div>{M.state !== 'ok' && Pc > 0 && <p className="msg">{t(F.known > 0 ? "Прибуток з’явиться, коли буде відома ціна праці: підряд або години бригади." : "Прибуток з’явиться, коли внесете витрати.")}</p>}</div></aside>
 }
