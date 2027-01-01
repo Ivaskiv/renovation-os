@@ -28,3 +28,20 @@ export function linesFromEstimate(rows: WorkRow[], share: number): Omit<ScLine, 
   })
 }
 export const linesTotal = (lines: { quantity: number; rate_cents: number }[]) => lines.reduce((s, l) => s + Math.round(l.quantity * l.rate_cents), 0)
+
+/* SUB-LABOR: an agreed subcontract is the labour cost of the object. It lives in the owner's costs («Праця») as one row
+   per subcontract (stableId sc:<id>), kept equal to the subcontract price; nothing changes when it is already equal. */
+type LaborRow = { id: number; kind: string; rate: string; unit: string; quantity: string; stableId?: string; purchaser: string; description: string }
+type DocLike = { rows: { labor: LaborRow[]; [k: string]: unknown[] } }
+export function withSubcontractLabor<D extends DocLike>(doc: D, subs: { id: string; title: string; who: string; price_cents: number }[]): D {
+  let labor = doc.rows.labor, changed = false
+  const all = Object.values(doc.rows).flat() as { id?: number }[]
+  let next = Math.max(0, ...all.map(r => Number(r.id) || 0)) + 1
+  for (const s of subs) {
+    const key = 'sc:' + s.id, rate = String(Math.round(s.price_cents) / 100), description = `🔧 OSVČ ${s.who} — ${s.title}`.slice(0, 200)
+    const i = labor.findIndex(r => r.stableId === key)
+    if (i < 0) { labor = [...labor, { id: next++, kind: 'item', rate, unit: '', quantity: '1', stableId: key, purchaser: 'contractor', description }]; changed = true }
+    else if (labor[i].rate !== rate) { labor = labor.map((r, j) => j === i ? { ...r, rate } : r); changed = true }
+  }
+  return changed ? { ...doc, rows: { ...doc.rows, labor } } : doc
+}

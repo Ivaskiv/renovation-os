@@ -15,7 +15,8 @@ type Client = ReturnType<typeof createClient>
 type Row = Record<string, unknown>
 type WorkRow = { stableId?: string; description?: string; category?: string; quantity?: string; rate?: string; unit?: string }
 type Props = { client: Client; tenantId: string; projectId: string; projectName: string; address: string; language: 'ua' | 'cz'; work: WorkRow[]; showToast: (m: string) => void
-  onToCustomer?: (line: { description: string; quantity: number; unit: string }) => boolean }
+  onToCustomer?: (line: { description: string; quantity: number; unit: string }) => boolean
+  onLabor?: (subs: { id: string; title: string; who: string; price_cents: number }[]) => void }
 type Member = { id: string; name: string; engagement: string | null; trade: string | null; bank_account: string | null }
 
 const kc = (c: number) => (c / 100).toLocaleString('cs-CZ', { maximumFractionDigits: 0 }) + ' Kč'
@@ -31,7 +32,7 @@ const IS: Record<ScInvoice['status'], [string, string]> = { received: ['отри
 const BL: Record<ReturnType<typeof blockers>[number], [string, string]> = { no_price: ['вкажіть ціну', 'zadejte cenu'], no_milestones: ['додайте етапи', 'přidejte etapy'],
   sum_mismatch: ['сума етапів ≠ ціні', 'součet etap ≠ cena'], no_dates: ['дати всіх етапів', 'termíny všech etap'], open_milestones: ['прийміть усі етапи', 'převezměte všechny etapy'] }
 
-export function SubcontractCard({ client, tenantId, projectId, projectName, address, language, work, showToast, onToCustomer }: Props) {
+export function SubcontractCard({ client, tenantId, projectId, projectName, address, language, work, showToast, onToCustomer, onLabor }: Props) {
   const ua = language === 'ua', L = (u: string, c: string) => (ua ? u : c), T = (p: [string, string]) => p[ua ? 0 : 1]
   const [list, setList] = useState<Subcontract[]>([]), [ms, setMs] = useState<Milestone[]>([]), [inv, setInv] = useState<ScInvoice[]>([])
   const [members, setMembers] = useState<Member[]>([]), [busy, setBusy] = useState(false), [form, setForm] = useState<null | { member: string; price: string; advance: string; vat: VatMode; start: string }>(null)
@@ -53,6 +54,11 @@ export function SubcontractCard({ client, tenantId, projectId, projectName, addr
     setInv(((b.data ?? []) as unknown as ScInvoice[]).filter(x => ids.has(x.subcontract_id)))
   }, [projectId, tenantId]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { void load() }, [load])
+  /* SUB-LABOR: agreed work is the labour cost — reported to the object so «Праця» is filled by itself */
+  useEffect(() => {
+    const live = list.filter(x => ['agreed', 'in_progress', 'done'].includes(x.status) && x.price_cents > 0)
+    if (live.length && onLabor) onLabor(live.map(x => ({ id: x.id, title: x.title, who: members.find(p => p.id === x.member_id)?.name ?? '', price_cents: x.price_cents })))
+  }, [list, members]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function run(f: () => PromiseLike<{ error: unknown }>, ok: string) {
     setBusy(true)
@@ -134,7 +140,7 @@ export function SubcontractCard({ client, tenantId, projectId, projectName, addr
       const next = sc.status === 'draft' ? 'sent' : sc.status === 'sent' ? 'agreed' : sc.status === 'agreed' ? 'in_progress' : sc.status === 'in_progress' ? 'done' : null
       const block = next ? blockers(sc, own, next) : [], editable = sc.status === 'draft'
       return <div key={sc.id} className="sc-item">
-        <div className="sc-head"><b>{who?.name ?? '—'} · {sc.title}</b><span className="meta">{T(ST[sc.status])}</span></div>
+        <div className="sc-head"><b>{who?.name ?? '—'} · {language === 'ua' && sc.title === 'Kompletní výměna elektroinstalace' ? 'Повна заміна електропроводки' : sc.title}</b><span className="meta">{T(ST[sc.status])}</span></div>
         <div className="sc-kpis"><span>{L('Ціна', 'Cena')} <b>{kc($.price)}</b></span><span>{L('Оплачено', 'Zaplaceno')} <b>{kc($.paid)}</b></span><span>{L('До оплати', 'K úhradě')} <b>{kc($.toPay)}</b></span><span>{L('Лишилось', 'Zbývá')} <b>{kc($.left)}</b></span>
           {scopeCustomer > 0 && <span>{L('Маржа', 'Marže')} <b>{kc(scopeCustomer - sc.price_cents)}</b></span>}</div>
         <p className="msg">{T(VAT_TEXT[sc.vat_mode])}{sc.advance_cents > 0 ? ' ' + L(`Аванс за договором: ${kc(sc.advance_cents)}.`, `Záloha dle smlouvy: ${kc(sc.advance_cents)}.`) : ''}</p>
@@ -163,9 +169,9 @@ export function SubcontractCard({ client, tenantId, projectId, projectName, addr
             <button className="btn" type="button" onClick={() => setNewInv(null)}>{L('Скасувати', 'Zrušit')}</button></div>
         </div>}
         {unpaidVatRisk(bills, d).length > 0 && <div className="note warn"><span>⚠</span><span>{L('Неоплачена фактура підрядника: якщо ви платник ПДВ, через 3 місяці після строку оплати треба повернути відрахований ПДВ (§ 74b, з 2027). Оплатіть вчасно.', 'Neuhrazená faktura zhotovitele: jste-li plátce DPH, 3 měsíce po splatnosti musíte vrátit uplatněný odpočet (§ 74b, od 2027). Uhraďte včas.')}</span></div>}
-        {block.length > 0 && <div className="note warn"><span>⚠</span><span>{L('Щоб рухатись далі: ', 'Pro další krok: ')}{block.map(b => T(BL[b])).join(', ')}.</span></div>}
+        {block.length > 0 && !(next === 'done' && !own.some(m => m.status !== 'planned')) && <div className="note warn"><span>⚠</span><span>{L('Щоб рухатись далі: ', 'Pro další krok: ')}{block.map(b => T(BL[b])).join(', ')}.</span></div>}
         <div className="btn-row">
-          {next && next !== 'sent' && next !== 'agreed' && <button className="btn primary" type="button" disabled={busy || block.length > 0} onClick={() => void setSc(sc, { status: next }, T(ST[next]))}>
+          {next && next !== 'sent' && next !== 'agreed' && !(next === 'done' && !own.some(m => m.status !== 'planned')) && <button className="btn primary" type="button" disabled={busy || block.length > 0} onClick={() => void setSc(sc, { status: next }, T(ST[next]))}>
             {next === 'in_progress' ? L('Почати роботи', 'Zahájit práce') : L('Прийняти весь підряд', 'Převzít celé dílo')}</button>}
           <button className="btn" type="button" onClick={() => void printContract(sc, own, who)}>{L('Договір (smlouva o dílo)', 'Smlouva o dílo')}</button>
           {sc.status !== 'draft' && sc.status !== 'sent' && sc.status !== 'cancelled' && !newInv && <button className="btn" type="button" onClick={() => setNewInv({ sc: sc.id, kind: $.advancePaid < sc.advance_cents && !bills.some(b => b.kind === 'advance') ? 'advance' : 'milestone', milestone: '', number: '', amount: $.advancePaid < sc.advance_cents && !bills.some(b => b.kind === 'advance') ? String(sc.advance_cents / 100) : '', due: '' })}>{L('+ Фактура підрядника', '+ Faktura zhotovitele')}</button>}

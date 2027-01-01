@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { handleOfferCallback, handleOfferText, parseEdit, scopeText } from '../supabase/functions/telegram-bot/offerBot.ts'
-import { linesFromEstimate, linesTotal, offerStage } from '../src/domain/subOffer.ts'
+import { linesFromEstimate, linesTotal, offerStage, withSubcontractLabor } from '../src/domain/subOffer.ts'
 
 const SUB = '5c1014b6-c253-4750-97ee-3fb54e3ee35d', CH = '11111111-1111-4111-8111-111111111111'
 
@@ -110,4 +110,12 @@ test('SUB-SYNC: worker fortnight fills work days up to each deadline; UA names m
   assert.equal(msTitle(ms[0].title, 'ua'), 'Нові кабелі в усіх кімнатах')
   const obj = readFileSync(new URL('../src/features/objectScreen/SubcontractOffer.tsx', import.meta.url), 'utf8')
   assert.match(obj, /'sync' : ''/)
+})
+
+test('SUB-LABOR: agreed subcontract becomes one labour cost row, kept equal to its price', () => {
+  const doc = { rows: { work: [{ id: 3 }], labor: [], materials: [{ id: 7 }], transport: [], other: [] } }
+  const a = withSubcontractLabor(doc, [{ id: 'x', title: 'Elektro', who: 'Віра', price_cents: 6040000 }])
+  assert.equal(a.rows.labor.length, 1); assert.equal(a.rows.labor[0].rate, '60400'); assert.equal(a.rows.labor[0].id, 8); assert.equal(a.rows.labor[0].stableId, 'sc:x')
+  assert.equal(withSubcontractLabor(a, [{ id: 'x', title: 'Elektro', who: 'Віра', price_cents: 6040000 }]), a)
+  assert.equal(withSubcontractLabor(a, [{ id: 'x', title: 'Elektro', who: 'Віра', price_cents: 6100000 }]).rows.labor[0].rate, '61000')
 })
