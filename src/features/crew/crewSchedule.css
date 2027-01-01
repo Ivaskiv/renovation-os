@@ -127,3 +127,6 @@
 .pl-suggest-note{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin:0 0 var(--space-3);padding:var(--space-2) var(--space-3);border-radius:8px;background:var(--warning-soft);color:var(--text);font-size:var(--fs-sm)}
 /* SHIFT-02 */
 .on-shift-acts{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-top:var(--space-1)}
+/* SUBCONTRACT-02: a long option (e.g. WhatsApp …) must not push the select over the next column */
+.crew-dialog-grid>label{min-width:0}
+.crew-dialog-grid select{width:100%;min-width:0}

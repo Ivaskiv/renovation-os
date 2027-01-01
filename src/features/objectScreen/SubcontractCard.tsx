@@ -3,7 +3,10 @@
    Rules: src/domain/subcontract.ts; the database triggers check every status move again. */
 import { useCallback, useEffect, useState } from 'react'
 import type { createClient } from '@supabase/supabase-js'
-import { blockers, contractText, daysLate, invoiceCanApprove, money, overdue, planMilestones, VAT_TEXT, type Milestone, type ScInvoice, type ScStatus, type Subcontract, type VatMode } from '../../domain/subcontract'
+import { readDnaTerms } from '../dna/service'
+import { ownerTermsMap } from '../../domain/i18n/dna'
+import { translateCs } from '../../domain/i18n/translate'
+import { blockers, contractText, msTitle, daysLate, invoiceCanApprove, money, overdue, planMilestones, VAT_TEXT, type Milestone, type ScInvoice, type ScStatus, type Subcontract, type VatMode } from '../../domain/subcontract'
 
 type Client = ReturnType<typeof createClient>
 type Row = Record<string, unknown>
@@ -35,9 +38,9 @@ export function SubcontractCard({ client, tenantId, projectId, projectName, addr
     update: (v: Row) => { eq: (k: string, v: string) => PromiseLike<{ error: unknown }> } }
 
   const load = useCallback(async () => {
-    const [s, m] = await Promise.all([db('subcontracts').select('*').eq('project_id', projectId), db('crew_members').select('id,name,engagement,trade,active').eq('tenant_id', tenantId)])
+    const [s, m] = await Promise.all([db('subcontracts').select('*').eq('project_id', projectId), db('crew_members').select('id,name,engagement,trade,active,is_demo').eq('tenant_id', tenantId)])
     const scs = (s.data ?? []) as unknown as Subcontract[]
-    setList(scs); setMembers(((m.data ?? []) as Row[]).filter(x => x.active !== false) as unknown as Member[])
+    setList(scs); setMembers(((m.data ?? []) as Row[]).filter(x => x.active !== false && !x.is_demo && !String(x.name ?? '').startsWith('ДЕМО')) as unknown as Member[])
     if (!scs.length) { setMs([]); setInv([]); return }
     const [a, b] = await Promise.all([db('subcontract_milestones').select('*').eq('tenant_id', tenantId), db('subcontract_invoices').select('*').eq('tenant_id', tenantId)])
     const ids = new Set(scs.map(x => x.id))
@@ -70,15 +73,18 @@ export function SubcontractCard({ client, tenantId, projectId, projectName, addr
   const setSc = (sc: Subcontract, v: Row, ok: string) => run(() => db('subcontracts').update(v).eq('id', sc.id), ok)
   const setM = (m: Milestone, v: Row, ok: string) => run(() => db('subcontract_milestones').update(v).eq('id', m.id), ok)
   const setI = (i: ScInvoice, v: Row, ok: string) => run(() => db('subcontract_invoices').update(v).eq('id', i.id), ok)
-  function printContract(sc: Subcontract, own: Milestone[], who: Member | undefined) {
-    void Promise.resolve(db('tenant_company_profiles').select('legal_name,ico,street_address,city').eq('tenant_id', tenantId)).then(r => {
-      const c = (r.data?.[0] ?? {}) as Row
-      const text = contractText(sc, own, { objednatel: { name: String(c.legal_name ?? ''), ico: c.ico as string, address: [c.street_address, c.city].filter(Boolean).join(', ') },
-        zhotovitel: { name: who?.name ?? '' }, object: projectName, address, scope: scope.map(x => String(x.description ?? '')), today: today() })
-      const w = window.open('', '_blank'); if (!w) return showToast(L('Дозвольте спливні вікна', 'Povolte vyskakovací okna'))
-      w.document.title = 'Smlouva o dílo'; const pre = w.document.createElement('pre'); pre.style.cssText = 'font:14px/1.5 system-ui;white-space:pre-wrap;max-width:780px;margin:32px auto'
-      pre.textContent = text; w.document.body.append(pre)
-    })
+  async function printContract(sc: Subcontract, own: Milestone[], who: Member | undefined) {
+    const w = window.open('', '_blank'); if (!w) return showToast(L('Дозвольте спливні вікна', 'Povolte vyskakovací okna'))
+    const [r, t, terms] = await Promise.all([db('tenant_company_profiles').select('legal_name,ico,street_address,city').eq('tenant_id', tenantId), db('tenants').select('name').eq('id', tenantId),
+      readDnaTerms(client, tenantId).then(ownerTermsMap).catch(() => ({} as Record<string, string>))])
+    const c = (r.data?.[0] ?? {}) as Row, cs = (x: string) => translateCs(x, terms).text
+    const lines = scope.map(x => cs(String(x.description ?? ''))), left = [...lines, cs(projectName)].filter(x => /[а-яіїєґ]/i.test(x))
+    const text = contractText(sc, own, { objednatel: { name: String(c.legal_name || (t.data?.[0] as Row | undefined)?.name || ''), ico: (c.ico as string) || null, address: [c.street_address, c.city].filter(Boolean).join(', ') },
+      zhotovitel: { name: who?.name ?? '' }, object: cs(projectName), address: address ? cs(address) : null, scope: lines, today: today() })
+    w.document.title = 'Smlouva o dílo'
+    const pre = w.document.createElement('pre'); pre.style.cssText = 'font:14px/1.5 system-ui;white-space:pre-wrap;max-width:780px;margin:32px auto'; pre.textContent = text; w.document.body.append(pre)
+    if (!c.ico) showToast(L('Договір без IČO компанії: заповніть «Реквізити компанії» в кабінеті власника', 'Smlouva bez IČO firmy: doplňte údaje firmy v účtu majitele'))
+    else if (left.length) showToast(L(`Без чеського перекладу: ${left.length} рядк. — додайте в «Мої роботи й ціни»`, `Bez českého překladu: ${left.length} řádků — doplňte v «Moje práce a ceny»`))
   }
   const d = today()
   return <section className="card" id="sec-subcontract" data-component="SubcontractCard">
@@ -109,7 +115,7 @@ export function SubcontractCard({ client, tenantId, projectId, projectName, addr
           {scopeCustomer > 0 && <span>{L('Маржа', 'Marže')} <b>{kc(scopeCustomer - sc.price_cents)}</b></span>}</div>
         <p className="msg">{T(VAT_TEXT[sc.vat_mode])}{sc.advance_cents > 0 ? ' ' + L(`Аванс за договором: ${kc(sc.advance_cents)}.`, `Záloha dle smlouvy: ${kc(sc.advance_cents)}.`) : ''}</p>
         <ol className="sc-ms">{own.map(m => <li key={m.id} className={overdue(m, d) ? 'late' : m.status}>
-          <span>{m.title}</span>
+          <span>{msTitle(m.title, ua)}</span>
           {editable ? <><input type="date" aria-label={L('Дедлайн', 'Termín')} value={m.due_date ?? ''} onChange={e => void setM(m, { due_date: e.target.value || null }, L('Дату змінено', 'Termín změněn'))} />
             <input inputMode="decimal" aria-label={L('Ціна етапу', 'Cena etapy')} defaultValue={String(m.price_cents / 100)} onBlur={e => toC(e.target.value) !== m.price_cents && void setM(m, { price_cents: toC(e.target.value) }, L('Ціну етапу змінено', 'Cena etapy změněna'))} /></>
             : <span className="meta">{m.due_date ? m.due_date.split('-').reverse().join('.') : '—'} · {kc(m.price_cents)} · {T(MS[m.status])}{overdue(m, d) ? ' · ' + L(`прострочено ${daysLate(m, d)} дн.`, `zpoždění ${daysLate(m, d)} dní`) : ''}</span>}
@@ -117,14 +123,14 @@ export function SubcontractCard({ client, tenantId, projectId, projectName, addr
           {sc.status === 'in_progress' && m.status === 'submitted' && <><button className="btn sm primary" type="button" disabled={busy} onClick={() => void setM(m, { status: 'accepted' }, L('Етап прийнято', 'Etapa převzata'))}>{L('Прийняти', 'Převzít')}</button>
             <button className="btn sm" type="button" disabled={busy} onClick={() => void setM(m, { status: 'rejected' }, L('Повернуто на доробку', 'Vráceno k dopracování'))}>{L('Повернути', 'Vrátit')}</button></>}
         </li>)}</ol>
-        {bills.length > 0 && <ul className="sc-inv">{bills.map(i => <li key={i.id}><span>{i.number || L('фактура', 'faktura')} · {i.kind === 'advance' ? L('аванс', 'záloha') : i.kind === 'final' ? L('кінцева', 'konečná') : i.kind === 'extra' ? L('vícepráce', 'vícepráce') : own.find(m => m.id === i.milestone_id)?.title ?? L('етап', 'etapa')}</span>
+        {bills.length > 0 && <ul className="sc-inv">{bills.map(i => <li key={i.id}><span>{i.number || L('фактура', 'faktura')} · {i.kind === 'advance' ? L('аванс', 'záloha') : i.kind === 'final' ? L('кінцева', 'konečná') : i.kind === 'extra' ? L('vícepráce', 'vícepráce') : msTitle(own.find(m => m.id === i.milestone_id)?.title ?? L('етап', 'etapa'), ua)}</span>
           <b>{kc(i.amount_cents)}</b><span className="meta">{T(IS[i.status])}{i.due_on ? ' · ' + L('до ', 'do ') + i.due_on.split('-').reverse().join('.') : ''}</span>
           {i.status === 'received' && <button className="btn sm" type="button" disabled={busy || !invoiceCanApprove(i, own, sc)} title={invoiceCanApprove(i, own, sc) ? '' : L('Спершу прийміть етап', 'Nejdřív převezměte etapu')} onClick={() => void setI(i, { status: 'approved' }, L('Фактуру підтверджено', 'Faktura schválena'))}>{L('Підтвердити', 'Schválit')}</button>}
           {i.status === 'approved' && <button className="btn sm primary" type="button" disabled={busy} onClick={() => void setI(i, { status: 'paid' }, L('Позначено: оплачено', 'Označeno: zaplaceno'))}>{L('Оплачено', 'Zaplaceno')}</button>}
         </li>)}</ul>}
         {newInv?.sc === sc.id && <div className="row">
           <label className="field"><span>{L('Що', 'Co')}</span><select value={newInv.kind} onChange={e => setNewInv({ ...newInv, kind: e.target.value as ScInvoice['kind'] })}><option value="advance">{L('аванс', 'záloha')}</option><option value="milestone">{L('етап', 'etapa')}</option><option value="final">{L('кінцева', 'konečná')}</option><option value="extra">{L('vícepráce', 'vícepráce')}</option></select></label>
-          {newInv.kind === 'milestone' && <label className="field"><span>{L('Етап', 'Etapa')}</span><select value={newInv.milestone} onChange={e => { const m = own.find(x => x.id === e.target.value); setNewInv({ ...newInv, milestone: e.target.value, amount: m ? String(m.price_cents / 100) : newInv.amount }) }}><option value="">—</option>{own.map(m => <option key={m.id} value={m.id}>{m.title}</option>)}</select></label>}
+          {newInv.kind === 'milestone' && <label className="field"><span>{L('Етап', 'Etapa')}</span><select value={newInv.milestone} onChange={e => { const m = own.find(x => x.id === e.target.value); setNewInv({ ...newInv, milestone: e.target.value, amount: m ? String(m.price_cents / 100) : newInv.amount }) }}><option value="">—</option>{own.map(m => <option key={m.id} value={m.id}>{msTitle(m.title, ua)}</option>)}</select></label>}
           <label className="field"><span>{L('Номер фактури', 'Číslo faktury')}</span><input value={newInv.number} onChange={e => setNewInv({ ...newInv, number: e.target.value })} /></label>
           <label className="field"><span>{L('Сума, Kč', 'Částka, Kč')}</span><input inputMode="decimal" value={newInv.amount} onChange={e => setNewInv({ ...newInv, amount: e.target.value })} /></label>
           <label className="field"><span>{L('Сплатити до', 'Splatnost')}</span><input type="date" value={newInv.due} onChange={e => setNewInv({ ...newInv, due: e.target.value })} /></label>
@@ -135,7 +141,7 @@ export function SubcontractCard({ client, tenantId, projectId, projectName, addr
         <div className="btn-row">
           {next && <button className="btn primary" type="button" disabled={busy || block.length > 0} onClick={() => void setSc(sc, { status: next }, T(ST[next]))}>
             {next === 'sent' ? L('Надіслано підряднику', 'Odesláno zhotoviteli') : next === 'agreed' ? L('Погоджено й підписано', 'Sjednáno a podepsáno') : next === 'in_progress' ? L('Почати роботи', 'Zahájit práce') : L('Прийняти весь підряд', 'Převzít celé dílo')}</button>}
-          <button className="btn" type="button" onClick={() => printContract(sc, own, who)}>{L('Договір (smlouva o dílo)', 'Smlouva o dílo')}</button>
+          <button className="btn" type="button" onClick={() => void printContract(sc, own, who)}>{L('Договір (smlouva o dílo)', 'Smlouva o dílo')}</button>
           {sc.status !== 'draft' && sc.status !== 'sent' && sc.status !== 'cancelled' && !newInv && <button className="btn" type="button" onClick={() => setNewInv({ sc: sc.id, kind: $.advancePaid < sc.advance_cents && !bills.some(b => b.kind === 'advance') ? 'advance' : 'milestone', milestone: '', number: '', amount: $.advancePaid < sc.advance_cents && !bills.some(b => b.kind === 'advance') ? String(sc.advance_cents / 100) : '', due: '' })}>{L('+ Фактура підрядника', '+ Faktura zhotovitele')}</button>}
           {(sc.status === 'draft' || sc.status === 'sent') && <button className="btn" type="button" disabled={busy} onClick={() => void setSc(sc, { status: 'cancelled' }, L('Підряд скасовано', 'Subdodávka zrušena'))}>{L('Скасувати підряд', 'Zrušit subdodávku')}</button>}
         </div>
