@@ -142,6 +142,21 @@ const sc: ScDeps = {
   msDecide: (chatId, ms, accept) => rpc('telegram_owner_ms_decide', { p_chat_id: chatId, p_milestone: ms, p_accept: accept }),
   invApprove: (chatId, inv) => rpc('telegram_owner_inv_approve', { p_chat_id: chatId, p_invoice: inv }),
   confirm: (chatId, payout) => rpc('telegram_payout_confirm', { p_chat_id: chatId, p_payout: payout }),
+  /* SUB-OFFER-01: job offer → scope → visit → changes → both agree */
+  offer: {
+    view: (chatId, sub) => rpc('telegram_offer_view', { p_chat_id: chatId, p_sub: sub }),
+    answer: (chatId, sub, yes) => rpc('telegram_offer_answer', { p_chat_id: chatId, p_sub: sub, p_yes: yes }),
+    visit: (chatId, sub, day) => rpc('telegram_offer_visit', { p_chat_id: chatId, p_sub: sub, p_day: day }),
+    change: (chatId, sub, e) => rpc('telegram_offer_change', { p_chat_id: chatId, p_sub: sub, p_kind: e.kind, p_line_no: e.line, p_desc: e.description, p_qty: e.quantity, p_unit: e.unit, p_rate: e.rate, p_note: null }),
+    decide: (chatId, change, accept) => rpc('telegram_offer_decide', { p_chat_id: chatId, p_change: change, p_accept: accept }),
+    ok: (chatId, sub) => rpc('telegram_offer_ok', { p_chat_id: chatId, p_sub: sub }),
+    state: async (chatId, sub) => { await rpc<null>('telegram_offer_state', { p_chat_id: chatId, p_sub: sub }) },
+    take: chatId => rpc<string | null>('telegram_offer_take', { p_chat_id: chatId }),
+    ownerChange: (chatId, change, accept) => rpc('telegram_owner_sc_change', { p_chat_id: chatId, p_change: change, p_accept: accept }),
+    ownerOk: (chatId, sub) => rpc('telegram_owner_sc_ok', { p_chat_id: chatId, p_sub: sub }),
+    ownerVisit: (chatId, sub) => rpc('telegram_owner_visit', { p_chat_id: chatId, p_sub: sub }),
+    today: () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Prague' }),
+  },
 }
 const webhook = createWebhookHandler({ secret: Deno.env.get('TELEGRAM_WEBHOOK_SECRET') ?? '', miniAppUrl: Deno.env.get('MINIAPP_URL') ?? '' }, call, store, voice, files, sc)
 const notify = createNotifier(Deno.env.get('TELEGRAM_CRON_SECRET') ?? '', call, store, appUrl(Deno.env.get('MINIAPP_URL') ?? ''), secret => rpc<boolean>('telegram_cron_verify', { p_secret: secret }))

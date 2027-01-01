@@ -18,7 +18,7 @@ import { readWorkingEstimate, saveWorkingCosts, saveWorkingEstimate } from '../e
 import { onlyCostsChanged } from '../../domain/estimateCosts'
 import { CATS, assistantNotes, chatReply, estimateTotals, fmt, readiness, type Lang, type ObjectState } from '../../domain/objectScreen'
 import { contractPriceCents } from '../../domain/portfolio'
-import { setPrice, setWorkField, toScreenModel, briefPatchFromDraft, type BriefDraft, type BriefValues, type ProjectRecord, addMaterialCost } from '../../domain/objectScreenAdapter'
+import { addWorkRow, setPrice, setWorkField, toScreenModel, briefPatchFromDraft, type BriefDraft, type BriefValues, type ProjectRecord, addMaterialCost } from '../../domain/objectScreenAdapter'
 import { Drawer } from './AssistantDrawer'
 import { BriefCard } from './BriefCard'
 import { CostsCard } from './CostsCard'
@@ -162,6 +162,12 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
     const timer = window.setTimeout(() => { void saveBriefDraft() }, 1000)
     return () => window.clearTimeout(timer)
   }, [briefDraft, briefState, saveBriefDraft])
+  /* SUB-OFFER-01: an accepted subcontractor change carried into the customer's estimate (price left empty — the owner's own) */
+  function toCustomer(l: { description: string; quantity: number; unit: string }): boolean {
+    const g = S.groups.find(x => /електр|elektr/i.test(x.name)) ?? S.groups[0]
+    if (estimateLocked || !g) return false
+    return edit(current => { const r = addWorkRow(current, g.id); let d = setWorkField(r.doc, r.id, 'name', l.description); d = setWorkField(d, r.id, 'qty', String(l.quantity).replace('.', ',')); return setWorkField(d, r.id, 'unit', l.unit) })
+  }
   function edit(fn: (current: WorkingEstimate) => WorkingEstimate): boolean { if (estimateLocked) { showToast(lockText); return false } editSequence.current++; setDoc(current => fn(current)); if (status === 'error') setStatus('ready'); return true }
   /* Owner costs stay editable after sending, approval and start: only the customer part is frozen. */
   function editCosts(fn: (current: WorkingEstimate) => WorkingEstimate): boolean { if (lc.status === 'loading') { showToast(lockText); return false } editSequence.current++; setDoc(current => fn(current)); if (status === 'error') setStatus('ready'); return true }
@@ -302,7 +308,7 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
         {view === 3 && (S.approved ? <StartCard language={language} S={S} R={R} busy={lc.busy} finished={L.work_status === 'finished'} run={lifecycle} /> : <LockedStage language={language} text="Відкриється, коли замовник погодить кошторис." />)}
         {(view === 1 || view === 4) && <ProfitCard client={client} tenantId={tenantId} projectId={project.id} S={S} contractCents={contractCents} taxMode={doc.taxMode} invoices={lc.invoices} t={t} />}
         {(view === 3 || view === 4) && S.approved && <AddendaCard client={client} tenantId={tenantId} projectId={project.id} language={language} baseCents={contractCents} estimateVersion={S.version.n} showToast={showToast} onInvoiced={() => void lc.reload?.()} />}
-        {(view === 3 || view === 4) && S.approved && <SubcontractCard client={client} tenantId={tenantId} projectId={project.id} projectName={S.project.name} address={S.project.address} language={language} work={doc.rows.work as never} showToast={showToast} />}
+        {view !== 2 && <SubcontractCard onToCustomer={toCustomer} client={client} tenantId={tenantId} projectId={project.id} projectName={S.project.name} address={S.project.address} language={language} work={doc.rows.work as never} showToast={showToast} />}
         {view === 4 && <InvoicesCard language={language} S={S} lc={lc} contractCents={contractCents} showToast={showToast} client={client} tenantId={tenantId} />}
         {view !== 3 && <ClientCorner client={client} tenantId={tenantId} projectId={project.id} projectName={S.project.name} version={S.version.n} groups={S.groups} language={language} ownerTerms={ownerTerms} showToast={showToast} />}
         {(view === 2 || view === 4) && <section className="card" id="sec-portal"><PortalLinkCard client={client} kind="customer" targetId={project.id} name={identity.name} phone={S.project.phone} t={t} /></section>}

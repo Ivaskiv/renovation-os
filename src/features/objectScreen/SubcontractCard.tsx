@@ -7,12 +7,15 @@ import { readDnaTerms } from '../dna/service'
 import { PayDialog, type PayTarget } from '../finance/PayDialog'
 import { ownerTermsMap } from '../../domain/i18n/dna'
 import { translateCs } from '../../domain/i18n/translate'
+import { SubcontractOffer, type OfferSc } from './SubcontractOffer'
+import { linesFromEstimate, linesTotal } from '../../domain/subOffer'
 import { blockers, contractText, msTitle, unpaidVatRisk, daysLate, invoiceCanApprove, money, overdue, planMilestones, VAT_TEXT, type Milestone, type ScInvoice, type ScStatus, type Subcontract, type VatMode } from '../../domain/subcontract'
 
 type Client = ReturnType<typeof createClient>
 type Row = Record<string, unknown>
 type WorkRow = { stableId?: string; description?: string; category?: string; quantity?: string; rate?: string; unit?: string }
-type Props = { client: Client; tenantId: string; projectId: string; projectName: string; address: string; language: 'ua' | 'cz'; work: WorkRow[]; showToast: (m: string) => void }
+type Props = { client: Client; tenantId: string; projectId: string; projectName: string; address: string; language: 'ua' | 'cz'; work: WorkRow[]; showToast: (m: string) => void
+  onToCustomer?: (line: { description: string; quantity: number; unit: string }) => boolean }
 type Member = { id: string; name: string; engagement: string | null; trade: string | null; bank_account: string | null }
 
 const kc = (c: number) => (c / 100).toLocaleString('cs-CZ', { maximumFractionDigits: 0 }) + ' Kč'
@@ -28,7 +31,7 @@ const IS: Record<ScInvoice['status'], [string, string]> = { received: ['отри
 const BL: Record<ReturnType<typeof blockers>[number], [string, string]> = { no_price: ['вкажіть ціну', 'zadejte cenu'], no_milestones: ['додайте етапи', 'přidejte etapy'],
   sum_mismatch: ['сума етапів ≠ ціні', 'součet etap ≠ cena'], no_dates: ['дати всіх етапів', 'termíny všech etap'], open_milestones: ['прийміть усі етапи', 'převezměte všechny etapy'] }
 
-export function SubcontractCard({ client, tenantId, projectId, projectName, address, language, work, showToast }: Props) {
+export function SubcontractCard({ client, tenantId, projectId, projectName, address, language, work, showToast, onToCustomer }: Props) {
   const ua = language === 'ua', L = (u: string, c: string) => (ua ? u : c), T = (p: [string, string]) => p[ua ? 0 : 1]
   const [list, setList] = useState<Subcontract[]>([]), [ms, setMs] = useState<Milestone[]>([]), [inv, setInv] = useState<ScInvoice[]>([])
   const [members, setMembers] = useState<Member[]>([]), [busy, setBusy] = useState(false), [form, setForm] = useState<null | { member: string; price: string; advance: string; vat: VatMode; start: string }>(null)
@@ -67,9 +70,13 @@ export function SubcontractCard({ client, tenantId, projectId, projectName, addr
         price_cents: price, advance_cents: Math.min(price, toC(form.advance)), vat_mode: form.vat, penalty_per_day_cents: 50000 }).select('id')
       if (r.error || !r.data?.[0]) throw r.error
       const id = String(r.data[0].id)
-      const e = await db('subcontract_milestones').insert(planMilestones(price, form.start).map(m => ({ ...m, tenant_id: tenantId, subcontract_id: id })))
+      /* SUB-OFFER-01: his lines at his price (share of the customer's rates); the price then follows the lines */
+      const lines = linesFromEstimate(scope, scopeCustomer > 0 ? price / scopeCustomer : 0.7), sum = linesTotal(lines)
+      const e = await db('subcontract_milestones').insert(planMilestones(sum > 0 ? sum : price, form.start).map(m => ({ ...m, tenant_id: tenantId, subcontract_id: id })))
       if (e.error) throw e.error
-      setForm(null); showToast(L('Підряд створено: 4 етапи з датами', 'Subdodávka vytvořena: 4 etapy s termíny')); await load()
+      if (lines.length) { const l = await db('subcontract_lines').insert(lines.map(x => ({ ...x, tenant_id: tenantId, subcontract_id: id }))); if (l.error) throw l.error
+        if (sum > 0 && sum !== price) await db('subcontracts').update({ price_cents: sum, advance_cents: Math.min(sum, toC(form.advance)) }).eq('id', id) }
+      setForm(null); showToast(L('Підряд створено: роботи з цінами для підрядника й 4 етапи. Перевірте й надішліть пропозицію.', 'Subdodávka vytvořena: práce s cenami a 4 etapy. Zkontrolujte a pošlete nabídku.')); await load()
     } catch { showToast(L('Не вдалося створити підряд', 'Subdodávku se nepodařilo vytvořit')) } finally { setBusy(false) }
   }
   const setSc = (sc: Subcontract, v: Row, ok: string) => run(() => db('subcontracts').update(v).eq('id', sc.id), ok)
@@ -131,6 +138,7 @@ export function SubcontractCard({ client, tenantId, projectId, projectName, addr
         <div className="sc-kpis"><span>{L('Ціна', 'Cena')} <b>{kc($.price)}</b></span><span>{L('Оплачено', 'Zaplaceno')} <b>{kc($.paid)}</b></span><span>{L('До оплати', 'K úhradě')} <b>{kc($.toPay)}</b></span><span>{L('Лишилось', 'Zbývá')} <b>{kc($.left)}</b></span>
           {scopeCustomer > 0 && <span>{L('Маржа', 'Marže')} <b>{kc(scopeCustomer - sc.price_cents)}</b></span>}</div>
         <p className="msg">{T(VAT_TEXT[sc.vat_mode])}{sc.advance_cents > 0 ? ' ' + L(`Аванс за договором: ${kc(sc.advance_cents)}.`, `Záloha dle smlouvy: ${kc(sc.advance_cents)}.`) : ''}</p>
+        {(sc.status === 'draft' || sc.status === 'sent') && <SubcontractOffer client={client} sc={sc as unknown as OfferSc} who={who?.name ?? ''} language={language} showToast={showToast} reload={() => void load()} onToCustomer={onToCustomer} />}
         <ol className="sc-ms">{own.map(m => <li key={m.id} className={overdue(m, d) ? 'late' : m.status}>
           <span>{msTitle(m.title, ua)}</span>
           {editable ? <><input type="date" aria-label={L('Дедлайн', 'Termín')} value={m.due_date ?? ''} onChange={e => void setM(m, { due_date: e.target.value || null }, L('Дату змінено', 'Termín změněn'))} />
@@ -157,8 +165,8 @@ export function SubcontractCard({ client, tenantId, projectId, projectName, addr
         {unpaidVatRisk(bills, d).length > 0 && <div className="note warn"><span>⚠</span><span>{L('Неоплачена фактура підрядника: якщо ви платник ПДВ, через 3 місяці після строку оплати треба повернути відрахований ПДВ (§ 74b, з 2027). Оплатіть вчасно.', 'Neuhrazená faktura zhotovitele: jste-li plátce DPH, 3 měsíce po splatnosti musíte vrátit uplatněný odpočet (§ 74b, od 2027). Uhraďte včas.')}</span></div>}
         {block.length > 0 && <div className="note warn"><span>⚠</span><span>{L('Щоб рухатись далі: ', 'Pro další krok: ')}{block.map(b => T(BL[b])).join(', ')}.</span></div>}
         <div className="btn-row">
-          {next && <button className="btn primary" type="button" disabled={busy || block.length > 0} onClick={() => void setSc(sc, { status: next }, T(ST[next]))}>
-            {next === 'sent' ? L('Надіслано підряднику', 'Odesláno zhotoviteli') : next === 'agreed' ? L('Погоджено й підписано', 'Sjednáno a podepsáno') : next === 'in_progress' ? L('Почати роботи', 'Zahájit práce') : L('Прийняти весь підряд', 'Převzít celé dílo')}</button>}
+          {next && next !== 'sent' && next !== 'agreed' && <button className="btn primary" type="button" disabled={busy || block.length > 0} onClick={() => void setSc(sc, { status: next }, T(ST[next]))}>
+            {next === 'in_progress' ? L('Почати роботи', 'Zahájit práce') : L('Прийняти весь підряд', 'Převzít celé dílo')}</button>}
           <button className="btn" type="button" onClick={() => void printContract(sc, own, who)}>{L('Договір (smlouva o dílo)', 'Smlouva o dílo')}</button>
           {sc.status !== 'draft' && sc.status !== 'sent' && sc.status !== 'cancelled' && !newInv && <button className="btn" type="button" onClick={() => setNewInv({ sc: sc.id, kind: $.advancePaid < sc.advance_cents && !bills.some(b => b.kind === 'advance') ? 'advance' : 'milestone', milestone: '', number: '', amount: $.advancePaid < sc.advance_cents && !bills.some(b => b.kind === 'advance') ? String(sc.advance_cents / 100) : '', due: '' })}>{L('+ Фактура підрядника', '+ Faktura zhotovitele')}</button>}
           {(sc.status === 'draft' || sc.status === 'sent') && <button className="btn" type="button" disabled={busy} onClick={() => void setSc(sc, { status: 'cancelled' }, L('Підряд скасовано', 'Subdodávka zrušena'))}>{L('Скасувати підряд', 'Zrušit subdodávku')}</button>}

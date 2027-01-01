@@ -1,0 +1,75 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { handleOfferCallback, handleOfferText, parseEdit, scopeText } from '../supabase/functions/telegram-bot/offerBot.ts'
+import { linesFromEstimate, linesTotal, offerStage } from '../src/domain/subOffer.ts'
+
+const SUB = '5c1014b6-c253-4750-97ee-3fb54e3ee35d', CH = '11111111-1111-4111-8111-111111111111'
+
+test('the subcontractor writes a change in plain words', () => {
+  assert.deepEqual(parseEdit('+ Розетки додаткові 20 шт 150'), { kind: 'add', line: null, description: 'Розетки додаткові', quantity: 20, unit: 'шт', rate: 15000 })
+  assert.deepEqual(parseEdit('3: 80 шт 140'), { kind: 'change', line: 3, description: null, quantity: 80, unit: 'шт', rate: 14000 })
+  assert.deepEqual(parseEdit('3 ціна 140'), { kind: 'change', line: 3, description: null, quantity: null, unit: null, rate: 14000 })
+  assert.deepEqual(parseEdit('5: 300 м'), { kind: 'change', line: 5, description: null, quantity: 300, unit: 'м', rate: null })
+  assert.deepEqual(parseEdit('- 5'), { kind: 'remove', line: 5, description: null, quantity: null, unit: null, rate: null })
+  assert.equal(parseEdit('привіт'), null)
+  assert.equal(parseEdit('+ Кабель 20 кілометрів 150'), null)
+})
+
+test('his lines come from the estimate at his share; the stage follows the offer', () => {
+  const lines = linesFromEstimate([{ stableId: 'a', description: 'Штроблення', quantity: '180', unit: 'м', rate: '90' }, { stableId: 'b', description: 'Щит', quantity: '', unit: 'паушально', rate: '14000' }, { description: '' }], 0.7)
+  assert.equal(lines.length, 2)
+  assert.equal(lines[0].rate_cents, 6300)
+  assert.equal(lines[1].unit, 'паушально')
+  assert.equal(linesTotal(lines), 180 * 6300 + 980000)
+  const now = Date.parse('2027-01-05T12:00:00Z')
+  assert.equal(offerStage({ status: 'sent', offer_state: 'offered', offer_sent_at: '2027-01-02T12:00:00Z', visit_on: null, visit_confirmed: false }, now), 'stale')
+  assert.equal(offerStage({ status: 'sent', offer_state: 'visit', offer_sent_at: '2027-01-05T11:00:00Z', visit_on: '2027-01-07', visit_confirmed: false }, now), 'visit')
+  assert.equal(offerStage({ status: 'sent', offer_state: 'declined', offer_sent_at: null, visit_on: null, visit_confirmed: false }, now), 'declined')
+})
+
+function deps(over = {}) {
+  const calls = []
+  let st = null
+  const view = { status: 'ok', id: SUB, title: 'Elektro', project: 'ПІЛОТ', address: 'Praha 9', start: '2027-01-13', state: 'offered', sc_status: 'sent', price: 6000000, version: 1, sub_ok: false, owner_ok: false, visit_on: null, visit_confirmed: false, pending: 0,
+    lines: [{ n: 1, description: 'Штроблення', quantity: 180, unit: 'м', rate: 6300 }], milestones: [{ title: 'Demontáž', due: '2027-01-20', price: 1200000 }] }
+  const d = {
+    view: async () => view, answer: async (c, s, yes) => { calls.push(['answer', yes]); return { status: 'ok' } }, visit: async (c, s, day) => { calls.push(['visit', day]); return { status: 'ok' } },
+    change: async (c, s, e) => { calls.push(['change', e.kind, e.line]); return { status: 'ok' } }, decide: async () => ({ status: 'accepted', price: 6100000, version: 2 }),
+    ok: async () => ({ status: 'ok' }), state: async (c, s) => { st = s }, take: async () => { const x = st; st = null; return x },
+    ownerChange: async () => ({ status: 'accepted', price: 6100000, version: 2 }), ownerOk: async () => ({ status: 'agreed' }), ownerVisit: async () => ({ status: 'ok', day: '2027-01-07' }),
+    today: () => '2027-01-02', ...over }
+  return { d, calls }
+}
+
+test('offer → interested → day → change → agree, all in the bot', async () => {
+  const { d, calls } = deps()
+  const [w] = await handleOfferCallback(d, 1, 'j:w:' + SUB)
+  assert.match(w.text, /Штроблення — 180 м × 63\sKč/)
+  assert.doesNotMatch(w.text, /90\sKč/)          // never the customer's price
+  const [y] = await handleOfferCallback(d, 1, 'j:y:' + SUB)
+  const dayBtn = y.extra.reply_markup.inline_keyboard[0][0]
+  assert.match(dayBtn.callback_data, new RegExp('^j:v:' + SUB + ':20270104$'))   // Sunday 3.1. skipped
+  assert.ok(dayBtn.callback_data.length <= 64)
+  const [v] = await handleOfferCallback(d, 1, dayBtn.callback_data)
+  assert.match(v.text, /04\.01\./)
+  await handleOfferCallback(d, 1, 'j:e:' + SUB)
+  const [e] = await handleOfferText(d, 1, '+ Розетки 20 шт 150')
+  assert.match(e.text, /передано власнику/)
+  assert.deepEqual(calls.find(c => c[0] === 'change'), ['change', 'add', null])
+  assert.equal(await handleOfferText(deps().d, 1, 'просто текст'), null)   // not editing → the rest of the bot answers
+  const [own] = await handleOfferCallback(d, 2, 'o:ca:' + CH)
+  assert.match(own.text, /прийнято/)
+  const [agreed] = await handleOfferCallback(d, 2, 'o:sa:' + SUB)
+  assert.match(agreed.text, /Погоджено обома/)
+  assert.match(scopeText({ ...(await d.view()), sub_ok: true }), /ви погодили/)
+})
+
+test('the database keeps the rules: own prices only, both versions, start after the customer', () => {
+  const sql = readFileSync('supabase/migrations/20270101210000_sub_offer.sql', 'utf8')
+  assert.match(sql, /subcontract_customer_not_approved/)
+  assert.match(sql, /if c\.proposed_by = p_by then return .*'own'/)
+  assert.match(sql, /s\.sub_ok_version = s\.scope_version and s\.owner_ok_version = s\.scope_version/)
+  assert.doesNotMatch(sql.slice(sql.indexOf('telegram_offer_view'), sql.indexOf('telegram_offer_answer')), /project_working_estimates|customer_cents/)
+  assert.match(readFileSync('supabase/functions/telegram-bot/core.ts', 'utf8'), /j:\[wyndveaxc\]/)
+})
