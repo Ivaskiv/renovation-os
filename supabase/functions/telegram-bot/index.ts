@@ -83,6 +83,16 @@ const voice: VoiceDeps = {
     return await file.blob()
   },
   ai: createAi(k => Deno.env.get(k)),
+  /* MSG-01: owner → customer messages with a checked translation */
+  client: {
+    projects: chatId => rpc('telegram_client_projects', { p_chat_id: chatId }),
+    draftPut: async (chatId, body) => { await rpc<null>('telegram_client_draft_put', { p_chat_id: chatId, p_body: body }) },
+    draftTake: chatId => rpc<string | null>('telegram_client_draft_take', { p_chat_id: chatId }),
+    translate: (text, to) => { const t = createAi(k => Deno.env.get(k)).translate; if (!t) throw new Error('provider_not_configured'); return t(text, to) },
+    save: (chatId, project, src, out, checks) => rpc('telegram_client_msg_save', { p_chat_id: chatId, p_project: project, p_src: src, p_out: out, p_checks: checks }),
+    send: (chatId, msg) => rpc('telegram_client_msg_send', { p_chat_id: chatId, p_msg: msg }),
+    incoming: (chatId, msg) => rpc('telegram_client_msg_get', { p_chat_id: chatId, p_msg: msg }),
+  },
 }
 /* FILES-02: photos and receipts. Upload goes to the private bucket with the service role; telegram_save_file re-checks
    the sender and the object before anything is recorded. */
