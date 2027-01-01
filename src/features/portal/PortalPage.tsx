@@ -6,7 +6,7 @@ import { PortalMessages } from './PortalMessages'
 import { FeedbackDialog } from '../feedback/FeedbackDialog'
 import { WorkerIntro } from './WorkerIntro'
 import { useEffect, useState } from 'react'
-import { customerStep, groupWorks, invoiceState, sessionKey, workerFortnight, type CustomerView, type PortalView, type WorkerView } from '../../domain/portal'
+import { customerStep, groupWorks, invoiceState, sessionKey, msTitle, workerFortnight, type CustomerView, type PortalView, type WorkerView } from '../../domain/portal'
 import { portalCall, type Call } from './portalApi'
 import './portal.css'
 
@@ -133,10 +133,12 @@ function Worker({ v, lang, today }: { v: WorkerView; lang: Lang; today: string }
   return <><WorkerIntro lang={lang} />
     {ms.length > 0 && <section className="pt-card"><h1>{L('Ahoj', 'Привіт')}, {v.name}</h1><p className="pt-muted">{L('Subdodávka: etapy a termíny. Směny nejsou potřeba — v botu klepněte «Etapa hotová».', 'Підряд: етапи й дедлайни. Зміни не потрібні — у боті натисніть «Етап готовий».')}</p>
       <ul className="pt-days">{ms.map((m, i) => { const late = !!m.due && m.due < today && m.status !== 'accepted'
-        return <li key={i} className={m.status === 'accepted' ? 'pt-free' : ''}><b>{m.due ? day(m.due) : '—'}</b><span><span className="pt-work">{m.title}<small>{m.project} · {kc(m.price_cents)} · {ST[m.status]}{late ? ' · ' + L('po termínu', 'прострочено') : ''}</small></span></span></li> })}</ul></section>}
+        return <li key={i} className={m.status === 'accepted' ? 'pt-free' : ''}><b>{m.due ? day(m.due) : '—'}</b><span><span className="pt-work">{msTitle(m.title, lang)}<small>{m.project} · {kc(m.price_cents)} · {ST[m.status]}{late ? ' · ' + L('po termínu', 'прострочено') : ''}</small></span></span></li> })}</ul></section>}
     <section className="pt-card">{ms.length === 0 && <h1>{L('Ahoj', 'Привіт')}, {v.name}</h1>}<p className="pt-muted">{L('Váš rozvrh na 14 dní', 'Ваш графік на 14 днів')}{planned === 0 && ms.length === 0 ? ' · ' + L('zatím nemáte naplánováno', 'поки роботу не заплановано') : ''}</p>
-    <ul className="pt-days">{workerFortnight(v.days, today, 14, ms).map(d => <li key={d.date} className={d.work.length || d.due?.length ? '' : 'pt-free'}><b>{weekday(d.date, lang)}</b>
-      {d.work.length || d.due?.length ? <span>{d.work.map(w => <span key={w.project} className="pt-work">{w.project}{w.address && <a href={'https://maps.google.com/?q=' + encodeURIComponent(w.address)} target="_blank" rel="noreferrer">{w.address}</a>}{w.note && <small>{w.note}</small>}</span>)}
-        {d.due?.map(m => <span key={m.title} className="pt-work">⏰ {L('termín', 'дедлайн')}: {m.title}<small>{m.project}</small></span>)}</span>
+    {ms.some(m => m.due && m.status !== 'accepted') && <p className="pt-muted">{L('Vše hotovo do', 'Усе має бути готово до')} {day(ms.filter(m => m.due).map(m => m.due!).sort().at(-1)!)}</p>}
+    <ul className="pt-days">{workerFortnight(v.days, today, 14, ms).map(d => <li key={d.date} className={d.work.length || d.due?.length || d.stage ? '' : 'pt-free'}><b>{weekday(d.date, lang)}</b>
+      {d.work.length || d.due?.length || d.stage ? <span>{d.work.map(w => <span key={w.project} className="pt-work">{w.project}{w.address && <a href={'https://maps.google.com/?q=' + encodeURIComponent(w.address)} target="_blank" rel="noreferrer">{w.address}</a>}{w.note && <small>{w.note}</small>}</span>)}
+        {d.due?.length ? d.due.map(m => <span key={m.title} className="pt-work">⏰ {L('termín', 'дедлайн')}: {msTitle(m.title, lang)}<small>{m.project}</small></span>)
+          : d.stage && <span className="pt-work">🔧 {msTitle(d.stage.title, lang)}<small>{d.stage.project}{d.stage.address ? ' · ' + d.stage.address : ''}</small></span>}</span>
         : <span className="pt-muted">{d.weekend ? L('volno', 'вихідний') : L('zatím nic', 'поки нічого')}</span>}</li>)}</ul></section></>
 }

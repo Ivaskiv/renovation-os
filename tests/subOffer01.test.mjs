@@ -99,3 +99,15 @@ test('SUB-OFFER-03: «погоджено обома» says what comes next, with
   const sql = readFileSync(new URL('../supabase/migrations/20270101230000_sub_agreed_next.sql', import.meta.url), 'utf8')
   assert.match(sql, /Відкрити об’єкт/); assert.match(sql, /У кошторис замовника/); assert.match(sql, /'j:w:' \|\| s\.id/)
 })
+
+test('SUB-SYNC: worker fortnight fills work days up to each deadline; UA names match the bot', async () => {
+  const { workerFortnight, MS_UA, msTitle } = await import('../src/domain/portal.ts')
+  const bot = readFileSync(new URL('../supabase/functions/telegram-bot/subcontractBot.ts', import.meta.url), 'utf8')
+  for (const [cz, ua] of Object.entries(MS_UA)) assert.ok(bot.includes(`'${cz}': '${ua}'`), cz)
+  const ms = [{ title: 'Nové rozvody (kabely) ve všech místnostech', project: 'P', address: null, due: '2027-01-15', price_cents: 1, status: 'planned' }]
+  const f = workerFortnight([], '2027-01-11', 7, ms)
+  assert.equal(f[0].stage?.title, ms[0].title); assert.equal(f[4].due?.length, 1); assert.equal(f[5].stage, undefined)
+  assert.equal(msTitle(ms[0].title, 'ua'), 'Нові кабелі в усіх кімнатах')
+  const obj = readFileSync(new URL('../src/features/objectScreen/SubcontractOffer.tsx', import.meta.url), 'utf8')
+  assert.match(obj, /'sync' : ''/)
+})
