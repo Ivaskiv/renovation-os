@@ -24,6 +24,7 @@ import { BriefCard } from './BriefCard'
 import { CostsCard } from './CostsCard'
 import { SubcontractCard } from './SubcontractCard'
 import { AddendaCard } from './AddendaCard'
+import { ClientCorner } from './ClientCorner'
 import { EstimateCard } from './EstimateCard'
 import { InvoicesCard, SendCard, StartCard } from './LifecycleCards'
 import { PortalLinkCard } from '../portal/PortalLinkCard'
@@ -303,6 +304,7 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
         {(view === 3 || view === 4) && S.approved && <AddendaCard client={client} tenantId={tenantId} projectId={project.id} language={language} baseCents={contractCents} estimateVersion={S.version.n} showToast={showToast} onInvoiced={() => void lc.reload?.()} />}
         {(view === 3 || view === 4) && S.approved && <SubcontractCard client={client} tenantId={tenantId} projectId={project.id} projectName={S.project.name} address={S.project.address} language={language} work={doc.rows.work as never} showToast={showToast} />}
         {view === 4 && <InvoicesCard language={language} S={S} lc={lc} contractCents={contractCents} showToast={showToast} client={client} tenantId={tenantId} />}
+        {view !== 3 && <ClientCorner client={client} tenantId={tenantId} projectId={project.id} projectName={S.project.name} version={S.version.n} groups={S.groups} language={language} ownerTerms={ownerTerms} showToast={showToast} />}
         {(view === 2 || view === 4) && <section className="card" id="sec-portal"><PortalLinkCard client={client} kind="customer" targetId={project.id} name={identity.name} phone={S.project.phone} t={t} /></section>}
       </div><MoneyPanel language={language} S={S} R={R} invoices={lc.invoices} contractCents={contractCents} /></div>
     </div>

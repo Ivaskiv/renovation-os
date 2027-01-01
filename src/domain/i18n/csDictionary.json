@@ -1869,7 +1869,15 @@
     "Кухня і двері": "Kuchyně a dveře",
     "на перевірці": "ke kontrole",
     "на доробку": "k dopracování",
-    "Підряд: етапи й дедлайни. Зміни не потрібні — у боті натисніть «Етап готовий».": "Subdodávka: etapy a termíny. Směny nejsou potřeba — v botu klepněte «Etapa hotová»."
+    "Підряд: етапи й дедлайни. Зміни не потрібні — у боті натисніть «Етап готовий».": "Subdodávka: etapy a termíny. Směny nejsou potřeba — v botu klepněte «Etapa hotová».",
+    "Надіслано. Відповімо якнайшвидше.": "Odesláno. Odpovíme co nejdříve.",
+    "Забагато повідомлень за годину. Спробуйте пізніше.": "Příliš mnoho zpráv za hodinu. Zkuste to později.",
+    "У перегляді надсилати не можна.": "V náhledu nelze odesílat.",
+    "Повідомлення": "Zprávy",
+    "Ви": "Vy",
+    "Повідомлень ще немає. Напишіть нам, якщо маєте запитання.": "Zatím žádné zprávy. Napište nám, pokud máte dotaz.",
+    "Ваше повідомлення": "Vaše zpráva",
+    "Ваше повідомлення…": "Vaše zpráva…"
   },
   "phrases": {
     "(майстер)": "(mistr)",

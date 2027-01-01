@@ -1,8 +1,9 @@
 /* Speech-to-text and field extraction through OpenAI (key and model are Supabase secrets, never in the repo).
    OPENAI_API_KEY, OPENAI_MODEL (extraction), OPENAI_TRANSCRIBE_MODEL (optional, default gpt-4o-mini-transcribe). */
 import { extractRequest, fromModel, readModelOutput, type WorkerDraft } from './workerDraft.ts'
+import { readTranslation, translateRequest } from './translateCheck.ts'
 
-export type Ai = { transcribe: (audio: Blob, filename: string, prompt?: string) => Promise<string>; extract: (text: string, context?: WorkerDraft) => Promise<ReturnType<typeof fromModel>>; receipt?: (request: unknown) => Promise<unknown> }
+export type Ai = { transcribe: (audio: Blob, filename: string, prompt?: string) => Promise<string>; extract: (text: string, context?: WorkerDraft) => Promise<ReturnType<typeof fromModel>>; receipt?: (request: unknown) => Promise<unknown>; translate?: (text: string, to: 'cz' | 'ua') => Promise<{ text: string; back: string }> }
 export const MAX_AUDIO_BYTES = 8 * 1024 * 1024
 
 export function createAi(env: (k: string) => string | undefined, fetchImpl: typeof fetch = fetch): Ai {
@@ -34,6 +35,14 @@ export function createAi(env: (k: string) => string | undefined, fetchImpl: type
         body: JSON.stringify(request), signal: AbortSignal.timeout(45000) })
       if (!r.ok) throw new Error('provider_error')
       return readModelOutput(await r.json())
+    },
+    /* MSG-01: owner ↔ customer message, with a back-translation for the checks in translateCheck.ts */
+    async translate(text, to) {
+      if (!key || !model) throw new Error('provider_not_configured')
+      const r = await fetchImpl('https://api.openai.com/v1/responses', { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(translateRequest(model, text, to)), signal: AbortSignal.timeout(45000) })
+      if (!r.ok) throw new Error('provider_error')
+      return readTranslation(readModelOutput(await r.json()))
     },
   }
 }

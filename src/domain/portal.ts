@@ -7,7 +7,11 @@ export type CustomerView = {
   tax_mode: string | null; works: PortalWork[]; invoices: PortalInvoice[]
   pay_to: { legal_name: string | null; ico: string | null; bank_account: string | null; iban: string | null } | null
   handovers?: PortalHandover[]
+  /* LANG-01 / MSG-01 */
+  client_lang?: 'ua' | 'cz'
+  messages?: PortalMessage[]
 }
+export type PortalMessage = { dir: 'out' | 'in'; text: string; at: string }
 export type PortalHandover = {
   id: string; number: number; kind: 'partial' | 'final'; status: 'draft' | 'signed'; handed_on: string; note: string
   works: { name: string; qty: string; unit: string }[]; defects: { text: string; due_on: string | null; fixed_on: string | null }[]

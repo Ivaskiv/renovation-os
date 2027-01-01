@@ -2,6 +2,7 @@ import { useCzScreen } from '../../shared/i18n/useCzScreen'
 /* Page for a customer or a worker who opened the owner's link (#portal=<token>). No account:
    last 4 digits of their phone → a session kept on this device. Czech by default, Ukrainian on request. */
 import { PortalHandovers } from './PortalHandovers'
+import { PortalMessages } from './PortalMessages'
 import { FeedbackDialog } from '../feedback/FeedbackDialog'
 import { WorkerIntro } from './WorkerIntro'
 import { useEffect, useState } from 'react'
@@ -36,10 +37,14 @@ export function PortalPage({ token, call = portalCall, today: fixedToday, sessio
     let live = true
     call({ action: 'view', session }).then(v => {
       if (!live) return
-      if (v.status === 'expired') { write(sessionKey(token), null); setSession(null); setView(null) } else if (v.status === 'ok') setView(v as unknown as PortalView); else setState('error')
+      if (v.status === 'expired') { write(sessionKey(token), null); setSession(null); setView(null) } else if (v.status === 'ok') {
+        setView(v as unknown as PortalView)
+        /* LANG-01: the owner chose the customer's language; the customer's own choice on this device wins */
+        if (!initialLang && !read('ros-portal-lang') && (v.client_lang === 'ua' || v.client_lang === 'cz')) setLang(v.client_lang)
+      } else setState('error')
     }, () => { if (live) setState('error') })
     return () => { live = false }
-  }, [session, token, call, version])
+  }, [session, token, call, version, initialLang])
 
   function switchLang(next: Lang) { setLang(next); write('ros-portal-lang', next) }
   async function login(e: React.FormEvent) {
@@ -99,6 +104,7 @@ function Customer({ v, lang, today, session, call, reload }: { v: CustomerView; 
       {msg && <p className="pt-ok" role="status">{msg}</p>}</section>
 
     <PortalHandovers list={v.handovers ?? []} lang={lang} session={session} call={call} reload={reload} />
+    <PortalMessages list={v.messages ?? []} company={v.company} lang={lang} session={session} call={call} reload={reload} />
     {open.length > 0 && <section className="pt-card"><h2>{L('K úhradě', 'До оплати')}</h2>
       <ul className="pt-invoices">{open.map(i => { const late = invoiceState(i, today) === 'overdue'
         return <li key={i.number} className={late ? 'late' : ''}><div><b>{i.title}</b><span>{L('Faktura', 'Рахунок')} {i.number} · {L('splatnost', 'оплатити до')} {day(i.due_on)}{late ? ' · ' + L('po splatnosti', 'прострочено') : ''}</span></div>

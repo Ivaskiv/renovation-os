@@ -4,10 +4,11 @@
    POST { action: 'decide', session, decision: 'approve' | 'reject', comment } → customer answers the sent estimate
    POST { action: 'sign_handover', session, handover, name, comment } → customer confirms a předávací protokol
    POST { action: 'feedback', session, kind, rating, body, page } → «Відгуки» from a customer or a worker
+   POST { action: 'message', session, body } → the customer writes to the company (MSG-01)
    All checks live in the database functions (portal_login / portal_view / portal_decide / portal_sign_handover / portal_feedback, service role only);
    this layer only validates the shape of the input and never echoes secrets. */
 
-export type Rpc = (fn: 'portal_login' | 'portal_view' | 'portal_decide' | 'portal_sign_handover' | 'portal_feedback', args: Record<string, unknown>) => Promise<unknown>
+export type Rpc = (fn: 'portal_login' | 'portal_view' | 'portal_decide' | 'portal_sign_handover' | 'portal_feedback' | 'portal_message', args: Record<string, unknown>) => Promise<unknown>
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
   'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Cache-Control': 'no-store', 'Content-Type': 'application/json', 'Referrer-Policy': 'no-referrer' }
@@ -44,6 +45,11 @@ export function createPortalHandler(rpc: Rpc) {
         if (body.kind !== 'idea' && body.kind !== 'bug' && body.kind !== 'praise') return json(200, { status: 'invalid' })
         const rating = typeof body.rating === 'number' && Number.isInteger(body.rating) && body.rating >= 1 && body.rating <= 5 ? body.rating : null
         return json(200, await rpc('portal_feedback', { p_session: body.session, p_kind: body.kind, p_rating: rating, p_body: text(body.body, 2000), p_page: text(body.page, 40) }))
+      }
+      if (body.action === 'message') {
+        const msg = text(body.body, 2000).trim()
+        if (!msg) return json(200, { status: 'invalid' })
+        return json(200, await rpc('portal_message', { p_session: body.session, p_body: msg }))
       }
       return json(400, { status: 'invalid' })
     } catch {
