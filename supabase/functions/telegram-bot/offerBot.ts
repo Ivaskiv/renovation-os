@@ -57,6 +57,22 @@ export function parseEdit(raw: string): Edit | null {
   return null
 }
 
+/* One message may hold several edits: one per line (or «;»), with bullets, «додати:» / «змінити рядок 3:» words
+   and «…» quotes — e.g. the owner pastes the help text back. Lines that are not edits are returned as `bad`. */
+export function parseEdits(raw: string): { edits: Edit[]; bad: string[] } {
+  const edits: Edit[] = [], bad: string[] = []
+  for (const part of raw.split(/\n|;/)) {
+    let t = part.trim().replace(/^[•·▪*]\s*/, '')
+    if (!t) continue
+    const quoted = /«([^»]+)»|"([^"]+)"/.exec(t)
+    if (quoted) t = (quoted[1] ?? quoted[2]).trim()
+    else t = t.replace(/^(?:змінити|змінити рядок|рядок|row|řádek)\s+(?=№?\d)/i, '').replace(/^(прибрати|видалити|убрати)\s+рядок\s+/i, '$1 ').replace(/^(додати|додай)\s*:\s*/i, '$1 ')
+    const e = parseEdit(t)
+    if (e) edits.push(e); else bad.push(part.trim().slice(0, 60))
+  }
+  return { edits, bad }
+}
+
 export function scopeText(v: OfferView): string {
   const lines = (v.lines ?? []).map(l => `${l.n}. ${l.description} — ${q(l.quantity)} ${l.unit} × ${kc(l.rate)} = ${kc(Math.round(l.quantity * l.rate))}`)
   const ms = (v.milestones ?? []).map(m => `• ${msName(m.title, 'ua')} — до ${dm(m.due)} · ${kc(m.price)}`)
@@ -64,7 +80,7 @@ export function scopeText(v: OfferView): string {
   return [`📋 «${v.project}»${v.address ? ' · ' + v.address : ''}`, `🔧 ${v.title}${v.start ? ' · старт ~' + dm(v.start) : ''}`, '', ...lines, '', `💰 Разом для вас: ${kc(v.price ?? 0)} · версія ${v.version}`,
     ...(ms.length ? ['', 'Етапи:', ...ms] : []), '', `Стан: ${who}${v.pending ? ` · правок на розгляді: ${v.pending}` : ''}`].join('\n').slice(0, 4000)
 }
-const EDIT_HELP = 'Напишіть правку одним повідомленням:\n• додати: «+ Розетки додаткові 20 шт 150»\n• змінити рядок 3: «3: 80 шт 140» або «3 ціна 140»\n• прибрати рядок 5: «- 5»\nНомери рядків — у «📋 Мій кошторис».'
+const EDIT_HELP = 'Напишіть правку (можна кілька — кожну з нового рядка):\n• додати: «+ Розетки додаткові 20 шт 150»\n• змінити рядок 3: «3: 80 шт 140» або «3 ціна 140»\n• прибрати рядок 5: «- 5»\nНомери рядків — у «📋 Мій кошторис».'
 
 function days(today: string): { text: string; callback_data: string }[][] {
   const out: { text: string; callback_data: string }[] = [], names = ['нд', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб']
@@ -141,12 +157,14 @@ export async function handleOfferCallback(d: OfferDeps, chatId: number, data: st
 export async function handleOfferText(d: OfferDeps, chatId: number, text: string): Promise<Reply[] | null> {
   const sub = await d.take(chatId)
   if (!sub) return null
-  const e = parseEdit(text)
-  if (!e) { await d.state(chatId, sub); return [{ text: 'Не зрозуміла правку.\n' + EDIT_HELP }] }
-  const r = await d.change(chatId, sub, e)
-  if (r.status === 'ok') {
+  const { edits, bad } = parseEdits(text)
+  if (!edits.length) { await d.state(chatId, sub); return [{ text: 'Не зрозуміла правку.\n' + EDIT_HELP }] }
+  let r: { status: string } = { status: 'ok' }, sent = 0
+  for (const e of edits) { r = await d.change(chatId, sub, e); if (r.status !== 'ok') break; sent++ }
+  if (sent && (r.status === 'ok' || edits.length > 1)) {
     await d.state(chatId, sub)
-    return [{ text: '📨 Правку передано власнику. Можна написати ще одну або:', extra: kb([[{ text: '📋 Мій кошторис', callback_data: 'j:w:' + sub }, { text: '🤝 Погоджую кошторис', callback_data: 'j:a:' + sub }]]) }]
+    const head = edits.length > 1 ? `📨 Передано власнику правок: ${sent} з ${edits.length}.` + (bad.length ? ` Не зрозуміла: ${bad.join(' | ')}.` : '') + (r.status === 'no_line' ? ' Одного номера рядка немає — див. «📋 Мій кошторис».' : '') : '📨 Правку передано власнику.'
+    return [{ text: head + ' Можна написати ще або:', extra: kb([[{ text: '📋 Мій кошторис', callback_data: 'j:w:' + sub }, { text: '🤝 Погоджую кошторис', callback_data: 'j:a:' + sub }]]) }]
   }
   if (r.status === 'no_line') { await d.state(chatId, sub); return [{ text: 'Немає рядка з таким номером. Подивіться номери в «📋 Мій кошторис».', extra: kb([[{ text: '📋 Мій кошторис', callback_data: 'j:w:' + sub }]]) }] }
   return [{ text: r.status === 'closed' ? 'Кошторис уже погоджено — правки тепер лише як «🔧 Додаткова робота».' : 'Не вдалося передати правку.' }]
