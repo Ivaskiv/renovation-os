@@ -2,6 +2,7 @@ import { handleCallback, handleOwnerInput, VOICE_HINT, type VoiceDeps } from './
 import { handleFile, handleFileCallback, type FileDeps } from './files.ts'
 import { keyboard, langOf, PROFILE, ROLE_HELP, welcome, type Who } from './welcome.ts'
 import { isShiftText, shiftCallback, shiftKeyboard, shiftReplies, type ShiftCall } from './shifts.ts'
+import { handleScCallback, handleScText, scKeyboard, type ScDeps } from './subcontractBot.ts'
 
 /* Owner bot (TELEGRAM-01). One bot, one event stream: project_events → owner chats; a daily digest at 7:00 Prague.
    Everything that touches data goes through the Store (service-role RPCs), so this file stays testable. */
@@ -129,7 +130,7 @@ export function formatDigest(list: Digest[]): string {
   }).join('\n\n———\n\n')
 }
 
-export function createWebhookHandler(settings: Settings, call: TelegramCall, store?: Store, voice?: VoiceDeps, files?: FileDeps) {
+export function createWebhookHandler(settings: Settings, call: TelegramCall, store?: Store, voice?: VoiceDeps, files?: FileDeps, sc?: ScDeps) {
   // Best effort only: isolates don't share memory; eviction or restart permits replay.
   const seen = new Map<number, Promise<void>>()
   const limit = 2048
@@ -177,6 +178,14 @@ export function createWebhookHandler(settings: Settings, call: TelegramCall, sto
         else if (cq.data === 'w:worker') await call('sendMessage', { chat_id: chatId, text: ROLE_HELP.worker[lang] })
         return
       }
+      /* BOT-SUBCONTRACT: c:* from the subcontractor, o:ma / o:mr / o:ia from the owner */
+      if (cq && sc && typeof cq.data === 'string' && /^(c:[six]:|o:(ma|mr|ia):)/.test(cq.data) && typeof cq.message?.chat?.id === 'number' && Number.isSafeInteger(cq.message.chat.id) && cq.message.chat.type === 'private') {
+        const chatId = cq.message.chat.id
+        await call('answerCallbackQuery', { callback_query_id: cq.id })
+        if (typeof cq.message.message_id === 'number') await call('editMessageReplyMarkup', { chat_id: chatId, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [] } })
+        for (const r of await handleScCallback(sc, chatId, cq.data.slice(0, 64), langOf(cq.from?.language_code)) ?? []) await call('sendMessage', { chat_id: chatId, text: r.text, ...(r.extra ?? {}) })
+        return
+      }
       if (cq && voice && typeof cq.data === 'string' && typeof cq.message?.chat?.id === 'number' && Number.isSafeInteger(cq.message.chat.id) && cq.message.chat.type === 'private') {
         const chatId = cq.message.chat.id
         await call('answerCallbackQuery', { callback_query_id: cq.id })
@@ -215,6 +224,8 @@ export function createWebhookHandler(settings: Settings, call: TelegramCall, sto
           await call('setChatMenuButton', { chat_id: chatId, menu_button: MENU_BUTTON(app) })
           await reply('Ваш графік на 2 тижні — тут, кнопкою «📱 Застосунок»:', { reply_markup: APP_BUTTON(app, '📱 Мій графік') })
         }
+        const scMe = result.status === 'linked' && sc ? await sc.me(chatId).catch(() => null) : null
+        if (scMe?.subs.length) { await reply('Ви на підряді (OSVČ): тут ваші етапи, дедлайни, фактури й додаткові роботи. Змін і годин немає.', { reply_markup: scKeyboard(langOf(message.from?.language_code)) }); return }
         if (result.status === 'linked' && store.shift) await reply('На об’єкті натисніть «▶️ Почати зміну», а коли їдете — «⏹ Завершити зміну». Години самі підуть у табель.', { reply_markup: shiftKeyboard('ua') })
         return
       }
@@ -222,6 +233,7 @@ export function createWebhookHandler(settings: Settings, call: TelegramCall, sto
       const chatId = message.chat.id, privateChat = message.chat.type === 'private'
       /* BOT-PASTE: a pasted invite link («https://t.me/…?start=inv_…») or a bare «inv_…» works like tapping the link. */
       const text = startFromPaste(message.text.trim())
+      let scReplies: { text: string; extra?: Record<string, unknown> }[] | null = null
       const send = (body: string, extra: Record<string, unknown> = {}) => call('sendMessage', { chat_id: chatId, text: body, ...extra })
       const start = /^\/start(?:@[A-Za-z0-9_]+)?(?:\s+(\S+))?$/.exec(text)
       if (start) {
@@ -260,6 +272,8 @@ export function createWebhookHandler(settings: Settings, call: TelegramCall, sto
       } else if (/^\/stop(?:@[A-Za-z0-9_]+)?$/.test(text)) {
         const n = store ? await store.unlink(chatId) + (store.unlinkCrew ? await store.unlinkCrew(chatId) : 0) : 0
         await send(n ? 'Сповіщення відключено. Підключити знову можна в застосунку.' : NOT_LINKED, { reply_markup: { remove_keyboard: true } })
+      } else if (privateChat && sc && (scReplies = await handleScText(sc, chatId, text, langOf(message.from?.language_code), !!isShiftText(text)).catch(() => null))) {
+        for (const r of scReplies) await send(r.text, r.extra ?? {})
       } else if (privateChat && store?.shift && isShiftText(text)) {
         for (const r of shiftReplies(langOf(message.from?.language_code), await store.shift(chatId, isShiftText(text)!))) await send(r.text, r.extra ?? {})
       } else {

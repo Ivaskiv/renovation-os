@@ -5,6 +5,7 @@ import type { WorkerDraft } from '../_shared/workerDraft.ts'
 import type { Who } from './welcome.ts'
 import type { ShiftAnswer } from './shifts.ts'
 import { receiptFromModel, receiptRequest, type FileDeps, type FileDraft, type Sender } from './files.ts'
+import type { ScDeps } from './subcontractBot.ts'
 import { appUrl, runSetup, createNotifier, createTelegramCall, createWebhookHandler, type CrewEvening, type CrewInvite, type CrewLink, type Digest, type NotifyStore, type PendingEvent, type Store } from './core.ts'
 
 // Service role: only this function may call the telegram_* RPCs (granted to service_role only).
@@ -120,7 +121,18 @@ const files: FileDeps = {
   },
   uuid: () => crypto.randomUUID(),
 }
-const webhook = createWebhookHandler({ secret: Deno.env.get('TELEGRAM_WEBHOOK_SECRET') ?? '', miniAppUrl: Deno.env.get('MINIAPP_URL') ?? '' }, call, store, voice, files)
+/* BOT-SUBCONTRACT: OSVČ subcontractor — milestones, invoices, extra work; the owner decides with buttons */
+const sc: ScDeps = {
+  me: chatId => rpc('telegram_sc_of_chat', { p_chat_id: chatId }),
+  submit: (chatId, ms) => rpc('telegram_sc_submit', { p_chat_id: chatId, p_milestone: ms }),
+  invoice: (chatId, sub, kind, ms, number) => rpc('telegram_sc_invoice', { p_chat_id: chatId, p_sub: sub, p_kind: kind, p_milestone: ms, p_number: number }),
+  extra: (chatId, sub, title, cents) => rpc('telegram_sc_extra', { p_chat_id: chatId, p_sub: sub, p_title: title, p_amount_cents: cents }),
+  state: async (chatId, kind, payload) => { await rpc<null>('telegram_sc_state', { p_chat_id: chatId, p_kind: kind, p_payload: payload }) },
+  take: chatId => rpc('telegram_sc_take', { p_chat_id: chatId }),
+  msDecide: (chatId, ms, accept) => rpc('telegram_owner_ms_decide', { p_chat_id: chatId, p_milestone: ms, p_accept: accept }),
+  invApprove: (chatId, inv) => rpc('telegram_owner_inv_approve', { p_chat_id: chatId, p_invoice: inv }),
+}
+const webhook = createWebhookHandler({ secret: Deno.env.get('TELEGRAM_WEBHOOK_SECRET') ?? '', miniAppUrl: Deno.env.get('MINIAPP_URL') ?? '' }, call, store, voice, files, sc)
 const notify = createNotifier(Deno.env.get('TELEGRAM_CRON_SECRET') ?? '', call, store, appUrl(Deno.env.get('MINIAPP_URL') ?? ''))
 
 async function setup(): Promise<Response> {
