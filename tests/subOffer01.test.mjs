@@ -73,3 +73,8 @@ test('the database keeps the rules: own prices only, both versions, start after 
   assert.doesNotMatch(sql.slice(sql.indexOf('telegram_offer_view'), sql.indexOf('telegram_offer_answer')), /project_working_estimates|customer_cents/)
   assert.match(readFileSync('supabase/functions/telegram-bot/core.ts', 'utf8'), /j:\[wyndveaxc\]/)
 })
+
+test('SUB-SCOPE: material purchase rows never go to the subcontractor', () => {
+  const src = readFileSync(new URL('../src/features/objectScreen/SubcontractCard.tsx', import.meta.url), 'utf8')
+  assert.match(src, /матеріал\|materiál\|закупівл\|nákup/)
+})
