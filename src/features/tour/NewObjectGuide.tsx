@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { createClient } from '@supabase/supabase-js'
 import assistant from '../../../references/renovation-ai-assistant-png.png'
+import { NARROW_TOUR } from '../../domain/platformTour'
 import { GUIDE, guideCurrent, guideDone, guideKey, type GuideFacts, type GuideState } from '../../domain/newObjectGuide'
 import './tour.css'
 
@@ -14,7 +15,7 @@ const EMPTY: GuideFacts = { projectId: null, workRows: 0, approved: false, activ
 
 export function NewObjectGuide({ client, tenantId, language, state, onState, onClose, goProjects, goShifts, openObject }: Props) {
   const ua = language === 'ua', L = (u: string, c: string) => (ua ? u : c)
-  const [facts, setFacts] = useState<GuideFacts>(EMPTY), [folded, setFolded] = useState(false)
+  const [facts, setFacts] = useState<GuideFacts>(EMPTY), [folded, setFolded] = useState(() => typeof window !== 'undefined' && window.innerWidth < NARROW_TOUR)
   const load = useCallback(async () => {
     const rows = async (q: PromiseLike<{ data: unknown; error: unknown }>) => { const r = await q; return r.error ? [] : (r.data as Row[] ?? []) }
     let pid = state.projectId
@@ -50,7 +51,7 @@ export function NewObjectGuide({ client, tenantId, language, state, onState, onC
         <ol className="guide-steps">{GUIDE.map((g, i) => <li key={g.id} className={done[i] ? 'ok' : i === cur ? 'now' : ''}>
           <span aria-hidden="true">{done[i] ? '✅' : i === cur ? '👉' : '○'}</span>
           <span>{i === cur ? <b>{g.say[ua ? 0 : 1]}</b> : g.say[ua ? 0 : 1].split(':')[0].split('.')[0]}</span>
-          {i === cur && <button type="button" className="tr-next" disabled={g.go === 'object' && !facts.projectId} onClick={() => go(i)}>{L('Перейти', 'Přejít')}</button>}
+          {i === cur && <button type="button" className="tr-next" disabled={g.go === 'object' && !facts.projectId} onClick={() => { go(i); if (window.innerWidth < NARROW_TOUR) setFolded(true) }}>{L('Перейти', 'Přejít')}</button>}
         </li>)}</ol>
         {all && <p><b>{L('Готово! Об’єкт живе: кошторис, бригада, графік, табель — усе справжнє.', 'Hotovo! Stavba žije: rozpočet, parta, rozvrh, docházka — vše skutečné.')}</b></p>}
         <div className="tr-actions">

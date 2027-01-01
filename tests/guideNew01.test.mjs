@@ -26,3 +26,11 @@ test('guide: wired in the owner menu, hidden in DEMO and during the tour', () =>
   const c = readFileSync('src/features/tour/NewObjectGuide.tsx', 'utf8')
   assert.match(c, /eq\('is_demo', false\)/)
 })
+test('guide UX: starts folded on phones, chip clear of the assistant; Пн–Сб skips past days; crew refreshes', () => {
+  const c = readFileSync('src/features/tour/NewObjectGuide.tsx', 'utf8')
+  assert.match(c, /useState\(\(\) => typeof window !== 'undefined' && window.innerWidth < NARROW_TOUR\)/)
+  assert.match(readFileSync('src/features/tour/tour.css', 'utf8'), /\.guide-new \.tr-chip\{right:auto;left:12px/)
+  const s = readFileSync('src/features/crew/CrewSchedule.tsx', 'utf8')
+  assert.match(s, /days\.filter\(d => d >= today && isWorkday\(d\)/)
+  assert.match(s, /addEventListener\('visibilitychange', back\)/)
+})

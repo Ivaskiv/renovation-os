@@ -106,9 +106,16 @@ export function CrewSchedule({ client, tenantId, onOpenProject }: Props) {
     return void run(() => table('crew_assignments').insert({ tenant_id: tenantId, member_id: member.id, project_id: projectId, work_date: day }))
   }
   function fillWeek(member: CrewMember, projectId: string) {
-    const rows = days.filter(d => isWorkday(d) && !weekAssignments.some(a => a.member_id === member.id && a.work_date === d)).map(d => ({ tenant_id: tenantId, member_id: member.id, project_id: projectId, work_date: d }))
+    const rows = days.filter(d => d >= today && isWorkday(d) && !weekAssignments.some(a => a.member_id === member.id && a.work_date === d)).map(d => ({ tenant_id: tenantId, member_id: member.id, project_id: projectId, work_date: d }))
     if (rows.length) void run(() => table('crew_assignments').insert(rows), member.name + ': Пн–Сб заповнено')
   }
+  /* GUIDE-UX: a worker who joins the bot while this page is open gets «Telegram ✓» when the owner comes back to the tab */
+  useEffect(() => {
+    const back = () => { if (document.visibilityState === 'visible') void load().catch(() => undefined) }
+    document.addEventListener('visibilitychange', back); window.addEventListener('focus', back)
+    const t = window.setInterval(back, 30000)
+    return () => { document.removeEventListener('visibilitychange', back); window.removeEventListener('focus', back); window.clearInterval(t) }
+  }, [load])
   function copyPrevious() {
     const rows = copyWeek(assignments, prevDays, days, weekAssignments, new Set(open.map(p => p.id))).map(r => ({ ...r, tenant_id: tenantId }))
     if (!rows.length) { setMessage('Немає чого копіювати: минулий тиждень порожній або клітинки вже заповнені.'); return }
