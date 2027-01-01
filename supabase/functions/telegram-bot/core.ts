@@ -304,9 +304,11 @@ export function createWebhookHandler(settings: Settings, call: TelegramCall, sto
 
 /* Called by pg_cron: mode "events" every minute, mode "digest" at 7:00 Prague. Marks an event only after every chat got it;
    a chat that blocked the bot (403) does not hold the queue. */
-export function createNotifier(cronSecret: string, call: TelegramCall, store: NotifyStore, app: string | null = null) {
+export function createNotifier(cronSecret: string, call: TelegramCall, store: NotifyStore, app: string | null = null, verify?: (secret: string) => Promise<boolean>) {
   return async (request: Request): Promise<Response> => {
-    if (!cronSecret || request.headers.get('x-cron-secret') !== cronSecret) return new Response('Unauthorized', { status: 401 })
+    const given = request.headers.get('x-cron-secret') ?? ''
+    const ok = (!!cronSecret && given === cronSecret) || (!!verify && given.length >= 32 && await verify(given).catch(() => false))
+    if (!ok) return new Response('Unauthorized', { status: 401 })
     if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 })
     let mode = 'events'
     try { const body = await request.json() as { mode?: unknown }; if (body && (body.mode === 'digest' || body.mode === 'crew')) mode = body.mode } catch { /* default: events */ }

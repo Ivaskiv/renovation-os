@@ -134,7 +134,7 @@ const sc: ScDeps = {
   confirm: (chatId, payout) => rpc('telegram_payout_confirm', { p_chat_id: chatId, p_payout: payout }),
 }
 const webhook = createWebhookHandler({ secret: Deno.env.get('TELEGRAM_WEBHOOK_SECRET') ?? '', miniAppUrl: Deno.env.get('MINIAPP_URL') ?? '' }, call, store, voice, files, sc)
-const notify = createNotifier(Deno.env.get('TELEGRAM_CRON_SECRET') ?? '', call, store, appUrl(Deno.env.get('MINIAPP_URL') ?? ''))
+const notify = createNotifier(Deno.env.get('TELEGRAM_CRON_SECRET') ?? '', call, store, appUrl(Deno.env.get('MINIAPP_URL') ?? ''), secret => rpc<boolean>('telegram_cron_verify', { p_secret: secret }))
 
 async function setup(): Promise<Response> {
   const api = async (method: string, body: Record<string, unknown> = {}) => {

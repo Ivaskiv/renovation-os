@@ -56,3 +56,13 @@ test('sc bot: wired in core before shifts and in index', () => {
   const sql = readFileSync('supabase/migrations/20270101150000_bot_subcontract.sql', 'utf8')
   assert.match(sql, /to service_role;/); assert.doesNotMatch(sql, /to authenticated/)
 })
+test('sc bot: Ukrainian names of milestones in a Ukrainian chat; notifier accepts the vault key', async () => {
+  const { msName } = await import('../supabase/functions/telegram-bot/subcontractBot.ts')
+  assert.equal(msName('Nové rozvody (kabely) ve všech místnostech', 'ua'), 'Нові кабелі в усіх кімнатах')
+  assert.equal(msName('Nové rozvody (kabely) ve všech místnostech', 'cz'), 'Nové rozvody (kabely) ve všech místnostech')
+  assert.equal(msName('Vícepráce D1: Nový přívod', 'ua'), 'Додаткова робота D1: Nový přívod')
+  const { createNotifier } = await import('../supabase/functions/telegram-bot/core.ts')
+  const n = createNotifier('', async () => ({}), { pending: async () => [], markNotified: async () => {}, linkedChats: async () => [], digest: async () => [] }, null, async s => s === 'k'.repeat(40))
+  assert.equal((await n(new Request('http://x/notify', { method: 'POST', headers: { 'x-cron-secret': 'bad' } }))).status, 401)
+  assert.equal((await n(new Request('http://x/notify', { method: 'POST', headers: { 'x-cron-secret': 'k'.repeat(40) }, body: '{}' }))).status, 200)
+})
