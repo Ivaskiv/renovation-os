@@ -89,3 +89,8 @@ test('SUB-OFFER: several edits in one message, bullets and «quotes» (the paste
   assert.deepEqual(parseEdits('прибрати рядок 7; змінити рядок 2 ціна 90').edits.map(e => [e.kind, e.line]), [['remove', 7], ['change', 2]])
   assert.equal(parseEdits('+ Розетки 20 шт 150').edits.length, 1)
 })
+
+test('SUB-OFFER-02: a decided change carries buttons to both sides', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/20270101220000_sub_offer_buttons.sql', import.meta.url), 'utf8')
+  assert.match(sql, /'j:a:' \|\| s\.id/); assert.match(sql, /'o:sa:' \|\| s\.id/); assert.match(sql, /Відкрити кошторис/)
+})
