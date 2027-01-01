@@ -113,3 +113,13 @@ export function contractText(sc: Subcontract, ms: Milestone[], p: { objednatel: 
   ]
   return lines.join('\n')
 }
+
+/* § 74b ZDPH from 1. 1. 2027: a VAT payer who has not paid a supplier's invoice within 3 months after its due date
+   must return the input VAT he deducted. Flag approved, unpaid subcontractor invoices that are close to / past it. */
+export function unpaidVatRisk(inv: ScInvoice[], today: string): { id: string; days: number; past: boolean }[] {
+  return inv.filter(i => i.status === 'approved' && i.due_on).map(i => {
+    const d = new Date(i.due_on! + 'T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() + 3)
+    const days = Math.round((d.getTime() - Date.parse(today + 'T12:00:00Z')) / 86400000)
+    return { id: i.id, days, past: days < 0 }
+  }).filter(x => x.days <= 14)
+}

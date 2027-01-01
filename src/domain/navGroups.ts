@@ -9,14 +9,14 @@ export const NAV_GROUPS: NavGroup[] = [
   { id: 'today', label: ['Сьогодні', 'Dnes'], sections: ['overview'] },
   { id: 'objects', label: ['Об’єкти', 'Stavby'], sections: ['projects', 'handover'] },
   { id: 'crew', label: ['Бригада', 'Parta'], sections: ['shifts', 'finance'] },
-  { id: 'money', label: ['Гроші', 'Peníze'], sections: ['invoices', 'reports'] },
+  { id: 'money', label: ['Гроші', 'Peníze'], sections: ['invoices', 'reports', 'net'] },
   { id: 'more', label: ['Ще', 'Další'], sections: ['dna', 'growth'] },
 ]
 
 /* Plain names of the screens inside the groups (tabs). */
 export const SECTION_LABEL: Record<Section, [string, string]> = {
   overview: ['Сьогодні', 'Dnes'], projects: ['Об’єкти', 'Stavby'], handover: ['Приймання', 'Přejímky'],
-  shifts: ['Графік', 'Rozvrh'], finance: ['Зарплати', 'Výplaty'], invoices: ['Фактури', 'Faktury'], reports: ['Звітність', 'Reporty'],
+  shifts: ['Графік', 'Rozvrh'], finance: ['Зарплати', 'Výplaty'], invoices: ['Фактури', 'Faktury'], reports: ['Звітність', 'Reporty'], net: ['Чистий дохід', 'Čistý zisk'],
   dna: ['Мої роботи й ціни', 'Moje práce a ceny'], growth: ['Як заробити більше', 'Jak vydělat víc'],
 }
 

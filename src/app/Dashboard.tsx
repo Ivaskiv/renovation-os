@@ -27,6 +27,7 @@ import { GrowthWorkspace } from '../features/growth/GrowthWorkspace'
 import { FeedbackDialog } from '../features/feedback/FeedbackDialog'
 import { ownerFeedback } from '../features/feedback/ownerFeedback'
 import { PlatformTour } from '../features/tour/PlatformTour'
+import { NetIncomeWorkspace } from '../features/net/NetIncomeWorkspace'
 import { NewObjectGuide } from '../features/tour/NewObjectGuide'
 import { guideKey, readGuide, type GuideState } from '../domain/newObjectGuide'
 import { AssistantChat } from '../features/assistant/AssistantChat'
@@ -241,7 +242,7 @@ export function Dashboard({ onSignOut, onRegister, identity, client }: { onSignO
   }
   const [projectResult, setProjectResult] = useState<{ status: 'loading' | 'ready' | 'error'; projects: Awaited<ReturnType<typeof listProjects>> }>({ status: 'loading', projects: [] })
   const projectColors = projectColorMap(projectResult.projects.map(project => project.id))
-  const showOverview = !projectsView && !plansView && !accountView && active !== 'shifts' && active !== 'dna' && active !== 'finance' && active !== 'invoices' && active !== 'reports' && active !== 'handover' && active !== 'growth'
+  const showOverview = !projectsView && !plansView && !accountView && active !== 'shifts' && active !== 'dna' && active !== 'finance' && active !== 'invoices' && active !== 'reports' && active !== 'net' && active !== 'handover' && active !== 'growth'
   const todayIso = pragueToday(today)
   const homeFacts = useHomeFacts(showOverview ? client : undefined, identity.tenantId, projectRevision, todayIso)
   useEffect(() => {
@@ -304,7 +305,7 @@ export function Dashboard({ onSignOut, onRegister, identity, client }: { onSignO
     setMenuOpen(false)
     const next = section === 'projects' ? lastProjectRoute : { section, projectId: null, workspace: 'estimate' as const, invalid: false }
     applyNavigation(next, 'push')
-    if (section === 'projects' || section === 'shifts' || section === 'dna' || section === 'finance' || section === 'invoices' || section === 'reports' || section === 'handover' || section === 'growth') window.scrollTo({ top: 0, behavior: 'smooth' })
+    if (section === 'projects' || section === 'shifts' || section === 'dna' || section === 'finance' || section === 'invoices' || section === 'reports' || section === 'net' || section === 'handover' || section === 'growth') window.scrollTo({ top: 0, behavior: 'smooth' })
     else requestAnimationFrame(() => document.getElementById(section)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
   }
 
@@ -374,6 +375,7 @@ export function Dashboard({ onSignOut, onRegister, identity, client }: { onSignO
         {active === 'growth' && !projectsView && !plansView && !accountView && <GrowthWorkspace key={identity.tenantId} client={client} tenantId={identity.tenantId} language={language} onOpenProject={openProject} onNav={navigate} />}
         {active === 'handover' && !projectsView && !plansView && !accountView && <HandoverWorkspace key={identity.tenantId} client={client} tenantId={identity.tenantId} language={language} onOpenProject={openProject} />}
         {active === 'reports' && !projectsView && !plansView && !accountView && <ReportsWorkspace key={identity.tenantId} client={client} tenantId={identity.tenantId} language={language} onOpenProject={openProject} />}
+        {active === 'net' && !projectsView && !plansView && !accountView && <NetIncomeWorkspace key={identity.tenantId} client={client} tenantId={identity.tenantId} language={language} onOpenProject={openProject} />}
         {active === 'invoices' && !projectsView && !plansView && !accountView && <InvoicesWorkspace key={identity.tenantId} client={client} tenantId={identity.tenantId} language={language} onOpenProject={openProject} />}
         {active === 'dna' && !projectsView && !plansView && !accountView && <DnaDictionary key={identity.tenantId} client={client} tenantId={identity.tenantId} language={language} />}
         {accountView && <div className="content"><OwnerAccount identity={identity} language={language} client={client} onNavigate={where => navigate(where)} tab={accountTab} onTab={setAccountTab} plans={<Plans language={language} selected={selectedPlan} onSelect={selectPlan} authorized={!!approvedUser} busy={activationBusy} active={activePlan} error={activationError} onActivate={() => void activatePlan()} billing={<BillingPanel client={client} tenantId={identity.tenantId} language={language} selected={selectedPlan} developer={!!approvedUser} returned={billingReturn} />} />} /></div>}
