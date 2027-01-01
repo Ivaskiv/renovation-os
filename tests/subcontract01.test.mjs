@@ -31,7 +31,7 @@ test('subcontract: contract in Czech says work for a result, not employment', ()
   assert.doesNotMatch(t, /[іїєґ]/i)
 })
 test('subcontract: card on the object before the customer approved too (the offer and the visit come first)', () => {
-  assert.match(readFileSync('src/features/objectScreen/ObjectScreen.tsx', 'utf8'), /\{view !== 2 && <SubcontractCard onToCustomer=\{toCustomer\}/)
+  assert.match(readFileSync('src/features/objectScreen/ObjectScreen.tsx', 'utf8'), /\{view === 2 && <SubcontractCard onToCustomer=\{toCustomer\}[^\n]*\n\s*\{view === 2 && <SendCard/)
 })
 test('pilot 3kk: full capital renovation with 10 electrical rows and a separate revize', async () => {
   const { PILOT_WORKS, pilotTotal, PILOT_NAME } = await import('../src/domain/pilot3kk.ts')

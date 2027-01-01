@@ -304,6 +304,7 @@ export function ObjectScreen({ client, tenantId, project, language, loadBrief, s
           <PriceCard language={language} S={S} R={R} doc={doc} edit={edit} takePrice={takePrice} go={go} locked={priceLocked || estimateLocked} />
           <CostsCard ownerTerms={ownerTerms} language={language} S={S} R={R} edit={editCosts} ui={ui} showToast={showToast} setFocus={setFocusId} origin={model.costOrigin} onMatCalc={() => setCalc({ kind: 'mat' })} />
         </>}
+        {view === 2 && <SubcontractCard onToCustomer={toCustomer} client={client} tenantId={tenantId} projectId={project.id} projectName={S.project.name} address={S.project.address} language={language} work={doc.rows.work as never} showToast={showToast} />}
         {view === 2 && <SendCard language={language} S={S} R={R} busy={lc.busy || status === 'saving'} invoices={lc.invoices} run={lifecycle} />}
         {view === 3 && (S.approved ? <StartCard language={language} S={S} R={R} busy={lc.busy} finished={L.work_status === 'finished'} run={lifecycle} /> : <LockedStage language={language} text="Відкриється, коли замовник погодить кошторис." />)}
         {(view === 1 || view === 4) && <ProfitCard client={client} tenantId={tenantId} projectId={project.id} S={S} contractCents={contractCents} taxMode={doc.taxMode} invoices={lc.invoices} t={t} />}
