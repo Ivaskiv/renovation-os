@@ -126,3 +126,10 @@ test('SUB-CABINET: current milestone and money of the subcontractor', async () =
   assert.equal(currentMilestone(ms).title, 'B')
   assert.deepEqual(subMoney([{ price_cents: 6040000, paid_cents: 1208000, invoiced_cents: 2114000 }]), { price: 6040000, paid: 1208000, invoiced: 2114000, left: 2718000 })
 })
+
+test('SUB-CABINET-02: the subcontractor page acts through the same checked RPCs as the bot', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/20270102100000_portal_sub_actions.sql', import.meta.url), 'utf8')
+  assert.match(sql, /telegram_sc_submit\(v_chat, p_id\)/); assert.match(sql, /telegram_sc_extra\(v_chat/); assert.match(sql, /to service_role/)
+  assert.match(readFileSync(new URL('../supabase/functions/portal/core.ts', import.meta.url), 'utf8'), /portal_sc_action/)
+  assert.match(readFileSync(new URL('../src/features/portal/SubCabinet.tsx', import.meta.url), 'utf8'), /act\('ready', now\.id\)/)
+})

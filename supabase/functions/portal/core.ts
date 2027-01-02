@@ -51,6 +51,13 @@ export function createPortalHandler(rpc: Rpc) {
         if (!msg) return json(200, { status: 'invalid' })
         return json(200, await rpc('portal_message', { p_session: body.session, p_body: msg }))
       }
+      /* SUB-CABINET-02: the subcontractor acts from his page — same checked RPCs as the bot */
+      if (body.action === 'sc') {
+        const id = typeof body.id === 'string' && /^[0-9a-f-]{36}$/.test(body.id) ? body.id : null
+        if (!id || (body.kind !== 'ready' && body.kind !== 'extra')) return json(200, { status: 'invalid' })
+        const cents = typeof body.amount_cents === 'number' && Number.isInteger(body.amount_cents) && body.amount_cents > 0 && body.amount_cents < 1e10 ? body.amount_cents : null
+        return json(200, await rpc('portal_sc_action', { p_session: body.session, p_action: body.kind, p_id: id, p_title: body.kind === 'extra' ? text(body.title, 200) : null, p_amount_cents: body.kind === 'extra' ? cents : null }))
+      }
       return json(400, { status: 'invalid' })
     } catch {
       return json(500, { status: 'error' })

@@ -17,8 +17,8 @@ export type PortalHandover = {
   works: { name: string; qty: string; unit: string }[]; defects: { text: string; due_on: string | null; fixed_on: string | null }[]
   signed_on: string | null; signed_by: string | null; signed_via: 'paper' | 'portal' | null
 }
-export type WorkerMilestone = { title: string; project: string; address: string | null; due: string | null; price_cents: number; status: 'planned' | 'submitted' | 'accepted' | 'rejected' }
-export type WorkerSub = { title: string; project: string; address: string | null; status: string; price_cents: number; paid_cents: number; invoiced_cents: number }
+export type WorkerMilestone = { id?: string; title: string; project: string; address: string | null; due: string | null; price_cents: number; status: 'planned' | 'submitted' | 'accepted' | 'rejected' }
+export type WorkerSub = { id?: string; title: string; project: string; address: string | null; status: string; price_cents: number; paid_cents: number; invoiced_cents: number }
 export type WorkerRequest = { kind: 'change' | 'extra'; text: string; what: string; status: string; at: string }
 export type WorkerView = { status: 'ok'; kind: 'worker'; company: string; name: string; days: { date: string; project: string; address: string | null; note: string | null }[]; milestones?: WorkerMilestone[]; subs?: WorkerSub[]; requests?: WorkerRequest[] }
 /* SUB-CABINET: the milestone the subcontractor works on now — the first one not yet accepted, by deadline */
