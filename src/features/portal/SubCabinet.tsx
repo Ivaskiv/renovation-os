@@ -13,24 +13,26 @@ export function SubCabinet({ v, lang, today, session, call, reload }: { v: Worke
   const ms = v.milestones ?? [], now = currentMilestone(ms), $ = subMoney(v.subs ?? []), req = v.requests ?? []
   const ST: Record<string, string> = { planned: L({ ua: 'заплановано', cz: 'plán' }), submitted: L({ ua: 'на перевірці', cz: 'ke kontrole' }), accepted: L({ ua: 'прийнято', cz: 'převzato' }), rejected: L({ ua: 'на доробку', cz: 'k dopracování' }),
     pending: L({ ua: 'чекає', cz: 'čeká' }), draft: L({ ua: 'чекає', cz: 'čeká' }), approved: L({ ua: 'погоджено', cz: 'schváleno' }), sent: L({ ua: 'у замовника', cz: 'u zákazníka' }), declined: L({ ua: 'відхилено', cz: 'zamítnuto' }) }
-  const [busy, setBusy] = useState(false), [note, setNote] = useState(''), [extra, setExtra] = useState(false), [title, setTitle] = useState(''), [sum, setSum] = useState('')
+  const [busy, setBusy] = useState(false), [note, setNote] = useState(''), [extra, setExtra] = useState(false), [title, setTitle] = useState(''), [sum, setSum] = useState(''), [inv, setInv] = useState(false), [num, setNum] = useState('')
+  const toBill = ms.filter(m => m.status === 'accepted' && !m.billed), [billMs, setBillMs] = useState('')
   const sub = (v.subs ?? []).find(x => x.status === 'in_progress' || x.status === 'agreed')
-  const tg = (window as unknown as { Telegram?: { WebApp?: { close?: () => void } } }).Telegram?.WebApp
-  const ANSWER: Record<string, { ua: string; cz: string }> = {
+    const ANSWER: Record<string, { ua: string; cz: string }> = {
     ok: { ua: '✅ Надіслано власнику. Він перевірить і відповість у боті.', cz: '✅ Odesláno majiteli. Zkontroluje a odpoví v botu.' },
     not_started: { ua: 'Роботи ще не почато: замовник має погодити кошторис.', cz: 'Práce ještě nezačaly: zákazník musí schválit rozpočet.' },
     not_linked: { ua: 'Спершу підключіть Telegram: відкрийте запрошення від власника.', cz: 'Nejdřív připojte Telegram: otevřete pozvánku od majitele.' },
     preview: { ua: 'Це перегляд — дії вимкнено.', cz: 'Toto je náhled — akce jsou vypnuté.' },
-    already: { ua: 'Цей етап уже на перевірці.', cz: 'Tato etapa už je ke kontrole.' },
+    already: { ua: 'Це вже надіслано раніше.', cz: 'Už odesláno dříve.' },
+    bad_number: { ua: 'Напишіть номер фактури (до 40 знаків).', cz: 'Napište číslo faktury (do 40 znaků).' },
+    not_accepted: { ua: 'Фактуру можна лише за прийнятий етап.', cz: 'Fakturovat lze jen převzatou etapu.' },
   }
-  async function act(kind: 'ready' | 'extra', id: string | undefined, more: Record<string, unknown> = {}) {
+  async function act(kind: 'ready' | 'extra' | 'invoice', id: string | undefined, more: Record<string, unknown> = {}) {
     if (!id || busy) return
     setBusy(true); setNote('')
     const r = await call({ action: 'sc', session, kind, id, ...more }).catch(() => ({ status: 'error' }))
     setBusy(false)
     const st = String(r.status ?? 'error'), a = ANSWER[st === 'submitted' || st === 'sent' ? 'ok' : st]
     setNote(a ? L(a) : L({ ua: 'Не вдалося. Спробуйте ще раз або в боті.', cz: 'Nepodařilo se. Zkuste znovu nebo v botu.' }))
-    if (st === 'ok' || st === 'submitted' || st === 'sent') { setExtra(false); setTitle(''); setSum(''); reload() }
+    if (st === 'ok' || st === 'submitted' || st === 'sent') { setExtra(false); setInv(false); setTitle(''); setSum(''); setNum(''); reload() }
   }
   const tone = (s: string) => s === 'accepted' || s === 'approved' ? 'pt-ok' : s === 'rejected' || s === 'declined' ? 'pt-reject' : 'pt-wait'
   const WHAT: Record<string, string> = { add: L({ ua: 'додати', cz: 'přidat' }), change: L({ ua: 'змінити', cz: 'změnit' }), remove: L({ ua: 'прибрати', cz: 'odebrat' }) }
@@ -67,8 +69,8 @@ export function SubCabinet({ v, lang, today, session, call, reload }: { v: Worke
       <h2>{L({ ua: 'Дії', cz: 'Akce' })}</h2>
       <div className="pt-actions-list">
         <button type="button" disabled={busy || !now || !(now.status === 'planned' || now.status === 'rejected')} onClick={() => void act('ready', now?.id)}>✅ {L({ ua: 'Етап готовий', cz: 'Etapa hotová' })}</button>
-        <button type="button" onClick={() => tg?.close ? tg.close() : setNote(L({ ua: 'Фактуру виставляєте в боті: «🧾 Моя фактура».', cz: 'Fakturu vystavíte v botu: «🧾 Moje faktura».' }))}>🧾 {L({ ua: 'Моя фактура', cz: 'Moje faktura' })}</button>
-        <button type="button" disabled={!sub} onClick={() => setExtra(x => !x)}>🔧 {L({ ua: 'Додаткова робота', cz: 'Vícepráce' })}</button>
+        <button type="button" disabled={!toBill.length} title={toBill.length ? '' : L({ ua: 'Спершу власник має прийняти етап', cz: 'Majitel musí nejdřív převzít etapu' })} onClick={() => { setInv(x => !x); setExtra(false); setBillMs(toBill[0]?.id ?? '') }}>🧾 {L({ ua: 'Моя фактура', cz: 'Moje faktura' })}</button>
+        <button type="button" disabled={!sub} onClick={() => { setExtra(x => !x); setInv(false) }}>🔧 {L({ ua: 'Додаткова робота', cz: 'Vícepráce' })}</button>
         <button type="button" onClick={() => document.getElementById('pt-ms')?.scrollIntoView({ behavior: 'smooth' })}>📋 {L({ ua: 'Мої етапи', cz: 'Moje etapy' })}</button>
       </div>
       {extra && sub && <div className="pt-extra">
@@ -76,6 +78,12 @@ export function SubCabinet({ v, lang, today, session, call, reload }: { v: Worke
         <input className="pt-input" value={sum} onChange={e => setSum(e.target.value.replace(/[^\d]/g, ''))} inputMode="numeric" placeholder={L({ ua: 'Ціна вашої роботи, Kč', cz: 'Cena vaší práce, Kč' })} />
         <button type="button" className="pt-primary" disabled={busy || !title.trim() || !Number(sum)} onClick={() => void act('extra', sub.id, { title: title.trim(), amount_cents: Number(sum) * 100 })}>📨 {L({ ua: 'Надіслати власнику', cz: 'Odeslat majiteli' })}</button>
         <p className="pt-muted">{L({ ua: 'Почніть цю роботу лише після «так» власника і замовника — інакше її можуть не оплатити.', cz: 'S prací začněte až po souhlasu majitele a zákazníka — jinak nemusí být zaplacena.' })}</p>
+      </div>}
+      {inv && toBill.length > 0 && <div className="pt-extra">
+        <select className="pt-input" value={billMs} onChange={e => setBillMs(e.target.value)}>{toBill.map(m => <option key={m.id} value={m.id}>{msTitle(m.title, lang)} · {kc(m.price_cents)}</option>)}</select>
+        <input className="pt-input" value={num} onChange={e => setNum(e.target.value)} maxLength={40} placeholder={L({ ua: 'Номер вашої фактури', cz: 'Číslo vaší faktury' })} />
+        <button type="button" className="pt-primary" disabled={busy || !num.trim() || !billMs} onClick={() => void act('invoice', billMs, { title: num.trim() })}>🧾 {L({ ua: 'Надіслати фактуру', cz: 'Odeslat fakturu' })}</button>
+        <p className="pt-muted">{L({ ua: 'Суму беру з договору, строк оплати — 14 днів. Саму фактуру (PDF) надішліть власнику як завжди.', cz: 'Částku beru ze smlouvy, splatnost 14 dní. Samotnou fakturu (PDF) pošlete majiteli jako obvykle.' })}</p>
       </div>}
       {note && !now && <p className="pt-muted" role="status">{note}</p>}
     </section>
