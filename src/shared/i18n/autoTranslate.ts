@@ -8,7 +8,7 @@ export function setAutoTranslate(fn: Remote | null) { remote = fn }
 
 const CYR = /[\u0400-\u04FF]/
 const CZ_MARK = /[ěščřžůĚŠČŘŽŮ]|[áíéýú][a-zěščřžýáíéůú]/i
-const SKIP = 'input, textarea, select, script, style, code, [contenteditable="true"], [translate="no"]'
+const SKIP = 'input, textarea, script, style, code, [contenteditable="true"], [translate="no"]'
 const ATTRS = ['placeholder', 'title', 'aria-label', 'alt']
 const KEY = 'i18n-auto-v1'
 
