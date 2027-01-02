@@ -178,3 +178,10 @@ test('SHIFT-01: sub can ask to move a deadline, owner decides, later stages move
   assert.match(readFileSync('src/features/objectScreen/SubcontractCard.tsx', 'utf8'), /owner_ms_shift/)
   assert.match(readFileSync('supabase/functions/portal/core.ts', 'utf8'), /portal_sc_shift/)
 })
+
+test('I18N-02: names go to Latin, leftover text is queued for AI both ways', async () => {
+  const { nameLatin, needs } = await import('../src/shared/i18n/autoTranslate.ts')
+  assert.equal(nameLatin('Віра'), 'Vira'); assert.equal(nameLatin('Роман Іваськів'), 'Roman Ivaskiv'); assert.equal(nameLatin('Тестовий юзер'), null)
+  assert.equal(needs('ПІЛОТ · Квартира 3+kk', 'cz'), true); assert.equal(needs('Testovací 12, 190 00 Praha 9', 'ua'), false)
+  assert.equal(needs('Nový rozvaděč, jističe a proudové chrániče', 'ua'), true); assert.equal(needs('Jana Dvořáková', 'ua'), false)
+})

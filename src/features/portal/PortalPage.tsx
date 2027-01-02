@@ -1,3 +1,4 @@
+import { setAutoTranslate } from '../../shared/i18n/autoTranslate'
 import { useCzScreen } from '../../shared/i18n/useCzScreen'
 /* Page for a customer or a worker who opened the owner's link (#portal=<token>). No account:
    last 4 digits of their phone → a session kept on this device. Czech by default, Ukrainian on request. */
@@ -33,6 +34,12 @@ export function PortalPage({ token, call = portalCall, today: fixedToday, sessio
   const [digits, setDigits] = useState('')
   const [loginMsg, setLoginMsg] = useState('')
   const [version, setVersion] = useState(0)
+  /* I18N-02: words the dictionary does not know are translated by the AI through this page's session. */
+  useEffect(() => {
+    if (!session || token === 'preview') return
+    setAutoTranslate(async (texts, to) => { const r = await call({ action: 'translate', session, texts, to }); return (r.translations ?? {}) as Record<string, string> })
+    return () => setAutoTranslate(null)
+  }, [session, call, token])
 
   useEffect(() => {
     if (!session) return

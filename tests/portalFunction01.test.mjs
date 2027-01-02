@@ -34,7 +34,7 @@ test('CORS preflight, wrong method, broken JSON, oversize body and database erro
   assert.equal((await handler(new Request('https://x', { method: 'OPTIONS' }))).status, 204)
   assert.equal((await handler(new Request('https://x', { method: 'GET' }))).status, 405)
   assert.equal((await handler(post('{oops'))).status, 400)
-  assert.equal((await handler(post('x'.repeat(5000)))).status, 413)
+  assert.equal((await handler(post('x'.repeat(17000)))).status, 413)
   const failed = await handler(post({ action: 'view', session: SESSION }))
   assert.equal(failed.status, 500)
   assert.deepEqual(await failed.json(), { status: 'error' })
