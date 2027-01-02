@@ -143,3 +143,9 @@ test('SUB-INVOICE-PDF: Czech invoice page, draft vs signed, fields to fill befor
   assert.match(draft, /NÁVRH/); assert.match(signed, /Elektronicky podepsáno/); assert.match(signed, /ab12/); assert.match(signed, /12\s080,00 Kč/)
   assert.doesNotMatch(signed, /[іїєґ]/i)
 })
+
+test('BOT-FORMAT: first line bold, blank line, escaped, amounts with a space', async () => {
+  const { richText } = await import('../supabase/functions/telegram-bot/core.ts')
+  assert.equal(richText('🔧 Віра <тест>\nЦіна: 8,000 Kč'), '<b>🔧 Віра &lt;тест&gt;</b>\n\nЦіна: 8\u00a0000 Kč')
+  assert.equal(richText('Коротко.'), '<b>Коротко.</b>')
+})

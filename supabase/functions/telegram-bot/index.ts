@@ -142,6 +142,7 @@ const sc: ScDeps = {
   msDecide: (chatId, ms, accept) => rpc('telegram_owner_ms_decide', { p_chat_id: chatId, p_milestone: ms, p_accept: accept }),
   invApprove: (chatId, inv) => rpc('telegram_owner_inv_approve', { p_chat_id: chatId, p_invoice: inv }),
   confirm: (chatId, payout) => rpc('telegram_payout_confirm', { p_chat_id: chatId, p_payout: payout }),
+  addendum: (chatId, id, send) => rpc('telegram_owner_addendum', { p_chat_id: chatId, p_addendum: id, p_send: send }),
   /* SUB-OFFER-01: job offer → scope → visit → changes → both agree */
   offer: {
     view: (chatId, sub) => rpc('telegram_offer_view', { p_chat_id: chatId, p_sub: sub }),

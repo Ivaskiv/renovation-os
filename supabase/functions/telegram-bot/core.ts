@@ -179,7 +179,7 @@ export function createWebhookHandler(settings: Settings, call: TelegramCall, sto
         return
       }
       /* BOT-SUBCONTRACT: c:* from the subcontractor, o:ma / o:mr / o:ia from the owner */
-      if (cq && sc && typeof cq.data === 'string' && /^(c:[sixr]:|j:[wyndveaxc]|o:(ma|mr|ia|ca|cr|sa|vc):)/.test(cq.data) && typeof cq.message?.chat?.id === 'number' && Number.isSafeInteger(cq.message.chat.id) && cq.message.chat.type === 'private') {
+      if (cq && sc && typeof cq.data === 'string' && /^(c:[sixr]:|j:[wyndveaxc]|o:(ma|mr|ia|ca|cr|sa|vc|da|dr):)/.test(cq.data) && typeof cq.message?.chat?.id === 'number' && Number.isSafeInteger(cq.message.chat.id) && cq.message.chat.type === 'private') {
         const chatId = cq.message.chat.id
         await call('answerCallbackQuery', { callback_query_id: cq.id })
         if (typeof cq.message.message_id === 'number') await call('editMessageReplyMarkup', { chat_id: chatId, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [] } })
@@ -355,12 +355,26 @@ export function createNotifier(cronSecret: string, call: TelegramCall, store: No
 
 export class TelegramError extends Error { status: number; constructor(status: number) { super('Telegram request failed'); this.status = status } }
 
+/* BOT-FORMAT: every message reads as a card — the first line bold, a blank line after it, amounts «12 080 Kč».
+   Plain text in, Telegram HTML out (escaped); if Telegram cannot parse it the plain text is sent instead. */
+export function richText(text: string): string {
+  const esc = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/(\d),(\d{3})(?=\s?Kč)/g, '$1\u00a0$2')
+  const [head, ...rest] = esc.split('\n')
+  if (!rest.length) return head.length > 90 ? head.replace(/^(.{20,90}?[.:!?])\s+/, '<b>$1</b>\n') : `<b>${head}</b>`
+  return `<b>${head}</b>\n` + (rest[0].trim() ? '\n' : '') + rest.join('\n')
+}
 export function createTelegramCall(token: string, fetchImpl: typeof fetch = fetch): TelegramCall {
-  return async (method, body) => {
-    if (!token) throw new Error('TELEGRAM_BOT_TOKEN not configured')
+  const post = async (method: string, body: Record<string, unknown>) => {
     const response = await fetchImpl(`https://api.telegram.org/bot${token}/${method}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
     const result = await response.json() as { ok?: boolean }
-    if (!response.ok || result.ok !== true) throw new TelegramError(response.status)
+    return { ok: response.ok && result.ok === true, status: response.status }
+  }
+  return async (method, body) => {
+    if (!token) throw new Error('TELEGRAM_BOT_TOKEN not configured')
+    const rich = method === 'sendMessage' && typeof body.text === 'string' && !body.parse_mode
+    let r = await post(method, rich ? { ...body, text: richText(body.text as string), parse_mode: 'HTML' } : body)
+    if (!r.ok && rich && r.status === 400) r = await post(method, body)
+    if (!r.ok) throw new TelegramError(r.status)
   }
 }
 
