@@ -74,7 +74,7 @@ export function PortalPage({ token, call = portalCall, today: fixedToday, sessio
 
   if (!view) return <main className="pt">{head}<p className="pt-card" role={state === 'error' ? 'alert' : 'status'}>{state === 'error' ? L('Nepodařilo se načíst. Obnovte stránku.', 'Не вдалося завантажити. Оновіть сторінку.') : L('Načítám…', 'Завантаження…')}</p></main>
   if (view.status !== 'ok') return null
-  return <main className="pt">{head}{view.kind === 'customer' ? <Customer v={view} lang={lang} today={today} session={session} call={call} reload={() => setVersion(x => x + 1)} /> : <Worker v={view} lang={lang} today={today} />}
+  return <main className="pt">{head}{view.kind === 'customer' ? <Customer v={view} lang={lang} today={today} session={session} call={call} reload={() => setVersion(x => x + 1)} /> : <Worker v={view} lang={lang} today={today} session={session} call={call} reload={() => setVersion(x => x + 1)} />}
     <button type="button" className="pt-feedback" onClick={() => setFeedback(true)}>💬 {L('Napište nám — nápad, chyba nebo pochvala', 'Відгук — ідея, помилка чи похвала')}</button>
     {feedback && <FeedbackDialog lang={lang} onClose={() => setFeedback(false)} send={async f => {
       const r = await call({ action: 'feedback', session, kind: f.kind, rating: f.rating, body: f.body, page: view.kind }).catch(() => ({ status: 'error' }) as Record<string, unknown>)
@@ -127,11 +127,11 @@ function Customer({ v, lang, today, session, call, reload }: { v: CustomerView; 
   </>
 }
 
-function Worker({ v, lang, today }: { v: WorkerView; lang: Lang; today: string }) {
+function Worker({ v, lang, today, session, call, reload }: { v: WorkerView; lang: Lang; today: string; session: string; call: Call; reload: () => void }) {
   const L = (cz: string, ua: string) => lang === 'ua' ? ua : cz
   const planned = v.days.filter(d => d.date >= today).length, ms = v.milestones ?? []
   return <><WorkerIntro lang={lang} />
-    {ms.length > 0 && <SubCabinet v={v} lang={lang} today={today} />}
+    {ms.length > 0 && <SubCabinet v={v} lang={lang} today={today} session={session} call={call} reload={reload} />}
     <section className="pt-card">{ms.length === 0 && <h1>{L('Ahoj', 'Привіт')}, {v.name}</h1>}<p className="pt-muted">{L('Váš rozvrh na 14 dní', 'Ваш графік на 14 днів')}{planned === 0 && ms.length === 0 ? ' · ' + L('zatím nemáte naplánováno', 'поки роботу не заплановано') : ''}</p>
     {ms.some(m => m.due && m.status !== 'accepted') && <p className="pt-muted">{L('Vše hotovo do', 'Усе має бути готово до')} {day(ms.filter(m => m.due).map(m => m.due!).sort().at(-1)!)}</p>}
     <ul className="pt-days">{workerFortnight(v.days, today, 14, ms).map(d => <li key={d.date} className={d.work.length || d.due?.length || d.stage ? '' : 'pt-free'}><b>{weekday(d.date, lang)}</b>

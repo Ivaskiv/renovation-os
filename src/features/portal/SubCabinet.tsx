@@ -1,16 +1,37 @@
 /* SUB-CABINET: the OSVČ subcontractor's page (mini-app / link) — what to do now, his money, his requests, his milestones.
    Layout follows the «Кабінет працівника — превʼю» design; the hourly blocks (shift, hours, advance) are for DPP/HPP only. */
+import { useState } from 'react'
 import { currentMilestone, msTitle, subMoney, type WorkerView } from '../../domain/portal'
+import type { Call } from './portalApi'
 
 type Lang = 'cz' | 'ua'
 const kc = (c: number) => Math.round(c / 100).toLocaleString('cs-CZ') + ' Kč'
 const day = (iso: string) => Number(iso.slice(8, 10)) + '. ' + Number(iso.slice(5, 7)) + '.'
 
-export function SubCabinet({ v, lang, today }: { v: WorkerView; lang: Lang; today: string }) {
+export function SubCabinet({ v, lang, today, session, call, reload }: { v: WorkerView; lang: Lang; today: string; session: string; call: Call; reload: () => void }) {
   const L = (t: { ua: string; cz: string }) => lang === 'ua' ? t.ua : t.cz
   const ms = v.milestones ?? [], now = currentMilestone(ms), $ = subMoney(v.subs ?? []), req = v.requests ?? []
   const ST: Record<string, string> = { planned: L({ ua: 'заплановано', cz: 'plán' }), submitted: L({ ua: 'на перевірці', cz: 'ke kontrole' }), accepted: L({ ua: 'прийнято', cz: 'převzato' }), rejected: L({ ua: 'на доробку', cz: 'k dopracování' }),
     pending: L({ ua: 'чекає', cz: 'čeká' }), draft: L({ ua: 'чекає', cz: 'čeká' }), approved: L({ ua: 'погоджено', cz: 'schváleno' }), sent: L({ ua: 'у замовника', cz: 'u zákazníka' }), declined: L({ ua: 'відхилено', cz: 'zamítnuto' }) }
+  const [busy, setBusy] = useState(false), [note, setNote] = useState(''), [extra, setExtra] = useState(false), [title, setTitle] = useState(''), [sum, setSum] = useState('')
+  const sub = (v.subs ?? []).find(x => x.status === 'in_progress' || x.status === 'agreed')
+  const tg = (window as unknown as { Telegram?: { WebApp?: { close?: () => void } } }).Telegram?.WebApp
+  const ANSWER: Record<string, { ua: string; cz: string }> = {
+    ok: { ua: '✅ Надіслано власнику. Він перевірить і відповість у боті.', cz: '✅ Odesláno majiteli. Zkontroluje a odpoví v botu.' },
+    not_started: { ua: 'Роботи ще не почато: замовник має погодити кошторис.', cz: 'Práce ještě nezačaly: zákazník musí schválit rozpočet.' },
+    not_linked: { ua: 'Спершу підключіть Telegram: відкрийте запрошення від власника.', cz: 'Nejdřív připojte Telegram: otevřete pozvánku od majitele.' },
+    preview: { ua: 'Це перегляд — дії вимкнено.', cz: 'Toto je náhled — akce jsou vypnuté.' },
+    already: { ua: 'Цей етап уже на перевірці.', cz: 'Tato etapa už je ke kontrole.' },
+  }
+  async function act(kind: 'ready' | 'extra', id: string | undefined, more: Record<string, unknown> = {}) {
+    if (!id || busy) return
+    setBusy(true); setNote('')
+    const r = await call({ action: 'sc', session, kind, id, ...more }).catch(() => ({ status: 'error' }))
+    setBusy(false)
+    const st = String(r.status ?? 'error'), a = ANSWER[st === 'submitted' || st === 'sent' ? 'ok' : st]
+    setNote(a ? L(a) : L({ ua: 'Не вдалося. Спробуйте ще раз або в боті.', cz: 'Nepodařilo se. Zkuste znovu nebo v botu.' }))
+    if (st === 'ok' || st === 'submitted' || st === 'sent') { setExtra(false); setTitle(''); setSum(''); reload() }
+  }
   const tone = (s: string) => s === 'accepted' || s === 'approved' ? 'pt-ok' : s === 'rejected' || s === 'declined' ? 'pt-reject' : 'pt-wait'
   const WHAT: Record<string, string> = { add: L({ ua: 'додати', cz: 'přidat' }), change: L({ ua: 'змінити', cz: 'změnit' }), remove: L({ ua: 'прибрати', cz: 'odebrat' }) }
   return <>
@@ -28,7 +49,9 @@ export function SubCabinet({ v, lang, today }: { v: WorkerView; lang: Lang; toda
         <div><small>{L({ ua: 'Стан', cz: 'Stav' })}</small><b>{ST[now.status]}</b></div>
       </div>
       <p className="pt-muted">{now.status === 'submitted' ? L({ ua: 'Власник перевіряє етап — напишу, щойно прийме.', cz: 'Majitel etapu kontroluje — napíšu, až ji převezme.' })
-        : L({ ua: 'Готово? У боті натисніть «✅ Етап готовий» — власник прийме, і виставите фактуру.', cz: 'Hotovo? V botu klepněte «✅ Etapa hotová» — majitel ji převezme a vystavíte fakturu.' })}</p>
+        : L({ ua: 'Готово? Натисніть «✅ Етап готовий» — власник перевірить і прийме, тоді виставите фактуру.', cz: 'Hotovo? Klepněte «✅ Etapa hotová» — majitel zkontroluje a převezme, pak vystavíte fakturu.' })}</p>
+      {(now.status === 'planned' || now.status === 'rejected') && <button type="button" className="pt-primary" disabled={busy} onClick={() => void act('ready', now.id)}>✅ {L({ ua: 'Етап готовий', cz: 'Etapa hotová' })}</button>}
+      {note && <p className="pt-muted" role="status">{note}</p>}
     </section>}
     {(v.subs ?? []).length > 0 && <section className="pt-card">
       <h2>{L({ ua: 'Гроші за підряд', cz: 'Peníze za subdodávku' })}</h2>
@@ -41,17 +64,26 @@ export function SubCabinet({ v, lang, today }: { v: WorkerView; lang: Lang; toda
       <p className="pt-muted">{L({ ua: 'Фактуру виставляєте після приймання етапу: у боті «🧾 Моя фактура».', cz: 'Fakturu vystavíte po převzetí etapy: v botu «🧾 Moje faktura».' })}</p>
     </section>}
     <section className="pt-card">
-      <h2>{L({ ua: 'У боті', cz: 'V botu' })}</h2>
-      <ul className="pt-actions-list">
-        <li>✅ {L({ ua: 'Етап готовий', cz: 'Etapa hotová' })}</li><li>🧾 {L({ ua: 'Моя фактура', cz: 'Moje faktura' })}</li>
-        <li>🔧 {L({ ua: 'Додаткова робота', cz: 'Vícepráce' })}</li><li>📋 {L({ ua: 'Мої етапи', cz: 'Moje etapy' })}</li>
-      </ul>
+      <h2>{L({ ua: 'Дії', cz: 'Akce' })}</h2>
+      <div className="pt-actions-list">
+        <button type="button" disabled={busy || !now || !(now.status === 'planned' || now.status === 'rejected')} onClick={() => void act('ready', now?.id)}>✅ {L({ ua: 'Етап готовий', cz: 'Etapa hotová' })}</button>
+        <button type="button" onClick={() => tg?.close ? tg.close() : setNote(L({ ua: 'Фактуру виставляєте в боті: «🧾 Моя фактура».', cz: 'Fakturu vystavíte v botu: «🧾 Moje faktura».' }))}>🧾 {L({ ua: 'Моя фактура', cz: 'Moje faktura' })}</button>
+        <button type="button" disabled={!sub} onClick={() => setExtra(x => !x)}>🔧 {L({ ua: 'Додаткова робота', cz: 'Vícepráce' })}</button>
+        <button type="button" onClick={() => document.getElementById('pt-ms')?.scrollIntoView({ behavior: 'smooth' })}>📋 {L({ ua: 'Мої етапи', cz: 'Moje etapy' })}</button>
+      </div>
+      {extra && sub && <div className="pt-extra">
+        <input className="pt-input" value={title} onChange={e => setTitle(e.target.value)} maxLength={200} placeholder={L({ ua: 'Що треба зробити додатково', cz: 'Co je potřeba udělat navíc' })} />
+        <input className="pt-input" value={sum} onChange={e => setSum(e.target.value.replace(/[^\d]/g, ''))} inputMode="numeric" placeholder={L({ ua: 'Ціна вашої роботи, Kč', cz: 'Cena vaší práce, Kč' })} />
+        <button type="button" className="pt-primary" disabled={busy || !title.trim() || !Number(sum)} onClick={() => void act('extra', sub.id, { title: title.trim(), amount_cents: Number(sum) * 100 })}>📨 {L({ ua: 'Надіслати власнику', cz: 'Odeslat majiteli' })}</button>
+        <p className="pt-muted">{L({ ua: 'Почніть цю роботу лише після «так» власника і замовника — інакше її можуть не оплатити.', cz: 'S prací začněte až po souhlasu majitele a zákazníka — jinak nemusí být zaplacena.' })}</p>
+      </div>}
+      {note && !now && <p className="pt-muted" role="status">{note}</p>}
     </section>
     {req.length > 0 && <section className="pt-card">
       <h2>{L({ ua: 'Мої запити', cz: 'Moje požadavky' })}</h2>
       <ul className="pt-req">{req.map((r, i) => <li key={i}><span>{r.kind === 'extra' ? '🔧 ' + r.what : '✏️ ' + (WHAT[r.what] ?? r.what)}: {r.text || '—'}</span><b className={tone(r.status)}>{ST[r.status] ?? r.status}</b></li>)}</ul>
     </section>}
-    <section className="pt-card">
+    <section className="pt-card" id="pt-ms">
       <h2>{L({ ua: 'Етапи й дедлайни', cz: 'Etapy a termíny' })}</h2>
       <ul className="pt-days">{ms.map((m, i) => { const late = !!m.due && m.due < today && m.status !== 'accepted'
         return <li key={i} className={m.status === 'accepted' ? 'pt-free' : m === now ? 'pt-cur' : ''}><b>{m.due ? day(m.due) : '—'}</b><span><span className="pt-work">{i + 1}. {msTitle(m.title, lang)}<small>{kc(m.price_cents)} · {ST[m.status]}{late ? ' · ' + L({ ua: 'прострочено', cz: 'po termínu' }) : ''}</small></span></span></li> })}</ul>
