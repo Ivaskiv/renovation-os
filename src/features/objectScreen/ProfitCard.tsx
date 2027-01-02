@@ -58,7 +58,12 @@ export function ProfitCard({ client, tenantId, projectId, S, contractCents, taxM
     return { label: (site.length ? t('бригада об’єкта') : t('уся бригада')) + ` (${avg.size})`, who: counted, rateSuggested: !avg.rateKc }
   }, [workers, who, onSite, year, t])
 
-  const inputs = S.groups.flatMap(g => g.rows.map(r => ({ id: r.id, group: g.name, name: r.name, qty: r.qty, unit: r.unit, price: r.price })))
+  /* SIMPLE-01: rows the crew does not do itself are not counted by norms — material purchase, and the trade a signed
+     subcontract covers (its price is already a labour cost row «🔧 OSVČ …»). Only the crew's own work gets norms. */
+  const scLabor = S.costs.labor.rows.reduce((s, r) => s + (r.payer === 'we' && r.name.startsWith('🔧 OSVČ') ? num(r.amount) : 0), 0)
+  const notCrew = (g: string) => /матеріал|materiál|закупівл|nákup/i.test(g) || (scLabor > 0 && /електр|elektr/i.test(g))
+  const inputs = S.groups.filter(g => !notCrew(g.name)).flatMap(g => g.rows.map(r => ({ id: r.id, group: g.name, name: r.name, qty: r.qty, unit: r.unit, price: r.price })))
+  const outside = S.groups.filter(g => notCrew(g.name)).reduce((s, g) => s + g.rows.reduce((a, r) => a + num(r.price) * (String(r.qty).trim() === '' ? 1 : num(r.qty)), 0), 0)
   const keyOf = (r: (typeof inputs)[number]) => normKey(r.name, r.unit, r.unit === 'паушально' || String(r.qty).trim() === '')
   /* ДЕМО uses its own norms and never writes to the company's norms. */
   /* Norm: what the owner typed → the company's saved norm → a typical norm for this kind of work (marked «типова»).
@@ -71,8 +76,9 @@ export function ProfitCard({ client, tenantId, projectId, S, contractCents, taxM
   const typicalCount = inputs.filter(r => isTypical(keyOf(r), r)).length
   const F = costForecast(S)
   const laborInCosts = S.costs.labor.rows.reduce((s, r) => s + (r.payer === 'we' && num(r.amount) > 0 ? num(r.amount) : 0), 0)
-  const other = Math.max(0, F.known / 100 - laborInCosts)
+  const other = Math.max(0, F.known / 100 - (laborInCosts - scLabor))
   const sum = profitSummary(rows, contractCents / 100, other, taxMode)
+  const [openTable, setOpenTable] = useState(false)
   const live = invoices.filter(i => i.status !== 'cancelled'), issued = live.reduce((s, i) => s + i.amount_cents / 100, 0), paid = live.filter(i => i.status === 'paid').reduce((s, i) => s + i.amount_cents / 100, 0)
 
   async function saveNorm(k: string) {
@@ -100,6 +106,8 @@ export function ProfitCard({ client, tenantId, projectId, S, contractCents, taxM
   function pick(id: string) { setWho(id); try { localStorage.setItem(whoKey(projectId), id) } catch { /* private mode */ } }
 
   const shown = rows.filter(r => r.status !== 'skip')
+  /* SIMPLE-01: no HPP contributions → «Працівнику» and «Коштує вам» are the same number; show it once. */
+  const same = shown.every(r => Math.abs((r.pay ?? 0) - (r.cost ?? 0)) < 1)
   const groups = [...new Set(shown.map(r => r.group))]
   return <section className="card profit" id="sec-profit" aria-labelledby="profit-title">
     <div className="profit-head"><div><h2 id="profit-title">{t('Скільки лишається')}</h2>
@@ -108,10 +116,11 @@ export function ProfitCard({ client, tenantId, projectId, S, contractCents, taxM
         <option value="">{crew.label && !who ? crew.label : t('бригада об’єкта (середнє)')}</option>
         {(workers ?? []).map(w => <option key={w.id} value={w.id}>{w.name}{w.rateKc ? ` · ${w.rateKc} Kč/год` : ''}{w.speed !== 1 ? ` · ×${w.speed}` : ''}</option>)}</select></label></div>
     {workers && crew.rateSuggested && <p className="profit-warn">{t('Ставки ще немає — рахую за типовою ставкою') + ` ${SUGGESTED_RATE_KC} Kč/` + t('год') + '. ' + t('Свою ставку вкажіть у профілі працівника: «Бригада» → «Профіль».')}</p>}
-    {shown.length === 0 ? <p className="profit-empty">{t('Додайте в кошторис роботи з ціною й кількістю — тут з’явиться розрахунок.')}</p> :
+    {shown.length > 0 && <button type="button" className="btn sm" aria-expanded={openTable} onClick={() => setOpenTable(o => !o)}>{openTable ? t('Сховати розрахунок по роботах') : t('Показати розрахунок по роботах') + ` (${shown.length})`}</button>}
+    {!openTable ? null : shown.length === 0 ? <p className="profit-empty">{t('Додайте в кошторис роботи з ціною й кількістю — тут з’явиться розрахунок.')}</p> :
       <div className="profit-scroll"><table className="profit-table">
-        <thead><tr><th scope="col">{t('Робота')}</th><th scope="col">{t('Обсяг')}</th><th scope="col">{t('Клієнт платить')}</th><th scope="col">{t('Норма за день')}</th><th scope="col">{t('Годин')}</th><th scope="col">{t('Працівнику')}</th><th scope="col">{t('Коштує вам')}</th><th scope="col">{t('Лишається')}</th></tr></thead>
-        {groups.map(g => <tbody key={g}>{g && <tr className="profit-group"><th colSpan={8} scope="rowgroup">{g}</th></tr>}
+        <thead><tr><th scope="col">{t('Робота')}</th><th scope="col">{t('Обсяг')}</th><th scope="col">{t('Клієнт платить')}</th><th scope="col">{t('Норма за день')}</th><th scope="col">{t('Годин')}</th><th scope="col">{t('Працівнику')}</th>{!same && <th scope="col">{t('Коштує вам')}</th>}<th scope="col">{t('Лишається')}</th></tr></thead>
+        {groups.map(g => <tbody key={g}>{g && <tr className="profit-group"><th colSpan={same ? 7 : 8} scope="rowgroup">{g}</th></tr>}
           {shown.filter(r => r.group === g).map(r => { const src = inputs.find(i => i.id === r.id)!, k = keyOf(src), typical = isTypical(k, src)
             return <tr key={r.id} className={'profit-' + r.status}>
               <th scope="row" data-label={t('Робота')}>{r.name || '—'}{(r.status === 'loss' || r.status === 'thin') && r.minNorm !== null && r.maxRate !== null &&
@@ -124,24 +133,24 @@ export function ProfitCard({ client, tenantId, projectId, S, contractCents, taxM
                 <small>{r.lump ? t('днів на всю роботу') : r.unit + '/' + t('день')}{typical ? ' · ' + t('пропозиція') : ''}</small></td>
               <td data-label={t('Годин')}>{num1(r.hours)}</td>
               <td data-label={t('Працівнику')}>{kc(r.pay)}</td>
-              <td data-label={t('Коштує вам')}>{kc(r.cost)}</td>
+              {!same && <td data-label={t('Коштує вам')}>{kc(r.cost)}</td>}
               <td data-label={t('Лишається')} className="profit-left"><b>{kc(r.left)}</b>{r.leftPct !== null && <small>{Math.round(r.leftPct)} %{r.leftPerUnit !== null ? ` · ${kc(r.leftPerUnit)}/${r.unit}` : ''}</small>}
                 {r.status === 'no_norm' && <small>{t('вкажіть норму')}</small>}{r.status === 'no_rate' && <small>{t('немає ставки')}</small>}</td></tr> })}</tbody>)}
       </table></div>}
-    {typicalCount > 0 && <p className="profit-typical">{t('Жовті числа — мої пропозиції, щоб рахунок був одразу. Поправте, де ваша бригада робить інакше, або прийміть усі.')} ({typicalCount}){!demo && <> <button type="button" className="home-btn profit-accept" onClick={() => void acceptAll()}>{t('Прийняти всі пропозиції')}</button></>}</p>}
+    {openTable && typicalCount > 0 && <p className="profit-typical">{t('Жовті числа — мої пропозиції, щоб рахунок був одразу. Поправте, де ваша бригада робить інакше, або прийміть усі.')} ({typicalCount}){!demo && <> <button type="button" className="home-btn profit-accept" onClick={() => void acceptAll()}>{t('Прийняти всі пропозиції')}</button></>}</p>}
     <div className="profit-sum">
       <dl>
         <div><dt>{t('Клієнт платить (ціна договору)')}</dt><dd>{kc(sum.price)}</dd></div>
         {sum.vatRate > 0 && <div><dt>{t('ПДВ')} {Math.round(sum.vatRate * 100)} % — {t('не ваші гроші, віддаєте державі')}</dt><dd>{kc(sum.vat)}</dd></div>}
         {sum.vatRate > 0 && <div><dt>{t('Сума рахунків клієнту з ПДВ')}</dt><dd>{kc(sum.invoiceTotal)}</dd></div>}
         <div><dt>{t('Працівникам (ставка × години)')}</dt><dd>{kc(sum.pay)}</dd></div>
-        <div><dt>{t('Праця коштує вам (з внесками за HPP)')}</dt><dd>{kc(sum.labor)}</dd></div>
+        {Math.abs(sum.labor - sum.pay) >= 1 && <div><dt>{t('Праця коштує вам (з внесками за HPP)')}</dt><dd>{kc(sum.labor)}</dd></div>}
         <div><dt>{t('Матеріали та інші витрати (з «Мої витрати»)')}</dt><dd>{kc(sum.other)}{!F.complete && <small>{t('ще не все вказано')}</small>}</dd></div>
         <div className="profit-total"><dt>{t('Лишається вам до податків')}</dt><dd>{sum.left === null ? '—' : kc(sum.left)}{sum.leftPct !== null && <small>{Math.round(sum.leftPct)} %</small>}</dd></div>
       </dl>
       {contractCents > 0 && Math.abs(sum.rowsRevenue - sum.price) >= 1 && <p className="profit-note">{t('Роботи в кошторисі разом')} {kc(sum.rowsRevenue)}, {t('ціна договору')} {kc(sum.price)}. {t('Підсумок рахую за ціною договору.')}</p>}
       {sum.missing > 0 && <p className="profit-warn">{t('Не пораховано робіт')}: {sum.missing} ({kc(sum.missingRevenue)}). {t('Вкажіть норму за день — підсумок з’явиться.')}</p>}
-      {laborInCosts > 0 && <p className="profit-note">{t('Праця з «Мої витрати»')} ({kc(laborInCosts)}) {t('тут не рахується вдруге: її замінює розрахунок за нормами.')}</p>}
+      {outside > 0 && <p className="profit-note">{t('Не за нормами бригади')}: {kc(outside)} — {t('матеріал і роботи підрядника; їх вартість — у «Мої витрати»')}{scLabor > 0 ? ` (${t('підряд')} ${kc(scLabor)})` : ''}.</p>}
       {sum.loss > 0 && <p className="profit-warn">{t('Збиткових робіт')}: {sum.loss}. {t('Під ними підказка, яка норма або ставка виведе в нуль.')}</p>}
       <p className="profit-note">{t('Рахунки клієнту')}: {t('виставлено')} {kc(issued)}, {t('оплачено')} {kc(paid)}, {t('ще виставити')} {kc(Math.max(0, sum.price - issued))}.</p>
       <p className="profit-note">{t('Податок з прибутку залежить від вашої форми (OSVČ чи s.r.o.) — його додамо наступним кроком.')}</p>

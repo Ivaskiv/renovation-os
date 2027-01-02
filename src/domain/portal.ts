@@ -111,3 +111,15 @@ export function workerFortnight(days: WorkerView['days'], today: string, length 
     return { date, weekend, work: days.filter(x => x.date === date), due: milestones.filter(m => m.due === date && m.status !== 'accepted'), stage }
   })
 }
+
+/* SIMPLE-02: one row per run of identical days (same stage only, or free), not 14 copies of the same card. */
+export type FortnightRun = { from: string; to: string; days: FortnightDay[] }
+export function compactFortnight(days: readonly FortnightDay[]): FortnightRun[] {
+  const sig = (d: FortnightDay) => d.work.length || d.due?.length ? null : d.stage ? 's:' + d.stage.title : d.weekend ? 'w' : 'f'
+  const out: FortnightRun[] = []
+  for (const d of days) {
+    const last = out.at(-1), k = sig(d)
+    if (last && k !== null && sig(last.days[0]) === k) { last.to = d.date; last.days.push(d) } else out.push({ from: d.date, to: d.date, days: [d] })
+  }
+  return out
+}

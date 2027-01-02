@@ -8,7 +8,7 @@ import { WorkerIntro } from './WorkerIntro'
 import { SubCabinet } from './SubCabinet'
 import { PortalAddenda } from './PortalAddenda'
 import { useEffect, useState } from 'react'
-import { customerStep, groupWorks, invoiceState, sessionKey, msTitle, workerFortnight, type CustomerView, type PortalView, type WorkerView } from '../../domain/portal'
+import { customerStep, groupWorks, invoiceState, sessionKey, msTitle, workerFortnight, compactFortnight, type CustomerView, type PortalView, type WorkerView } from '../../domain/portal'
 import { portalCall, type Call } from './portalApi'
 import './portal.css'
 
@@ -136,9 +136,9 @@ function Worker({ v, lang, today, session, call, reload }: { v: WorkerView; lang
     {ms.length > 0 && <SubCabinet v={v} lang={lang} today={today} session={session} call={call} reload={reload} />}
     <section className="pt-card">{ms.length === 0 && <h1>{L('Ahoj', 'Привіт')}, {v.name}</h1>}<p className="pt-muted">{L('Váš rozvrh na 14 dní', 'Ваш графік на 14 днів')}{planned === 0 && ms.length === 0 ? ' · ' + L('zatím nemáte naplánováno', 'поки роботу не заплановано') : ''}</p>
     {ms.some(m => m.due && m.status !== 'accepted') && <p className="pt-muted">{L('Vše hotovo do', 'Усе має бути готово до')} {day(ms.filter(m => m.due).map(m => m.due!).sort().at(-1)!)}</p>}
-    <ul className="pt-days">{workerFortnight(v.days, today, 14, ms).map(d => <li key={d.date} className={d.work.length || d.due?.length || d.stage ? '' : 'pt-free'}><b>{weekday(d.date, lang)}</b>
+    <ul className="pt-days">{compactFortnight(workerFortnight(v.days, today, 14, ms)).map(({ from, to, days: [d] }) => <li key={from} className={d.work.length || d.due?.length || d.stage ? '' : 'pt-free'}><b>{weekday(from, lang)}{to !== from ? ' – ' + weekday(to, lang) : ''}</b>
       {d.work.length || d.due?.length || d.stage ? <span>{d.work.map(w => <span key={w.project} className="pt-work">{w.project}{w.address && <a href={'https://maps.google.com/?q=' + encodeURIComponent(w.address)} target="_blank" rel="noreferrer">{w.address}</a>}{w.note && <small>{w.note}</small>}</span>)}
         {d.due?.length ? d.due.map(m => <span key={m.title} className="pt-work">⏰ {L('termín', 'дедлайн')}: {msTitle(m.title, lang)}<small>{m.project}</small></span>)
-          : d.stage && <span className="pt-work">🔧 {msTitle(d.stage.title, lang)}<small>{d.stage.project}{d.stage.address ? ' · ' + d.stage.address : ''}</small></span>}</span>
+          : d.stage && <span className="pt-work">🔧 {msTitle(d.stage.title, lang)}{ms.length === 0 && <small>{d.stage.project}{d.stage.address ? ' · ' + d.stage.address : ''}</small>}</span>}</span>
         : <span className="pt-muted">{d.weekend ? L('volno', 'вихідний') : L('zatím nic', 'поки нічого')}</span>}</li>)}</ul></section></>
 }
