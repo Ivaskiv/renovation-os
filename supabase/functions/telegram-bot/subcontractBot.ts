@@ -21,6 +21,8 @@ export type ScDeps = {
   confirm?: (chatId: number, payout: string) => Promise<{ status: string; amount?: number }>
   /* SUB-OFFER-01: the job offer before the subcontract is agreed */
   offer?: OfferDeps
+  /* AUTO-D: the owner's one tap on extra work the assistant priced */
+  addendum?: (chatId: number, id: string, send: boolean) => Promise<{ status: string; code?: string; title?: string; project?: string; customer_cents?: number; state?: string }>
 }
 type Reply = { text: string; extra?: Record<string, unknown> }
 
@@ -135,6 +137,12 @@ export async function handleScCallback(d: ScDeps, chatId: number, data: string, 
     if (r.status === 'accepted') return [{ text: `✅ Етап «${msName(r.title ?? '', 'ua')}» прийнято. Підрядник може надіслати фактуру — вона прийде сюди.` }]
     if (r.status === 'rejected') return [{ text: `↩️ Етап «${msName(r.title ?? '', 'ua')}» повернуто на доробку. Напишіть підряднику, що виправити.` }]
     return [{ text: r.status === 'already' ? 'Цей етап уже вирішено.' : 'Не вдалося.' }]
+  }
+  if (p[0] === 'o' && (p[1] === 'da' || p[1] === 'dr') && uuid && d.addendum) {
+    const r = await d.addendum(chatId, uuid, p[1] === 'da')
+    if (r.status === 'sent') return [{ text: `📨 ${r.code} «${r.title}» надіслано замовнику: ${kc(r.customer_cents ?? 0)}.\nПідрядник знає, що починати можна після погодження замовника.` }]
+    if (r.status === 'cancelled') return [{ text: `↩️ ${r.code} відхилено. Підряднику написано не виконувати цю роботу.` }]
+    return [{ text: r.status === 'already' ? 'Цей додаток уже вирішено.' : 'Не вдалося.' }]
   }
   if (p[0] === 'o' && p[1] === 'ia' && uuid) {
     const r = await d.invApprove(chatId, uuid)
