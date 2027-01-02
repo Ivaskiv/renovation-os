@@ -149,3 +149,11 @@ test('BOT-FORMAT: first line bold, blank line, escaped, amounts with a space', a
   assert.equal(richText('🔧 Віра <тест>\nЦіна: 8,000 Kč'), '<b>🔧 Віра &lt;тест&gt;</b>\n\nЦіна: 8\u00a0000 Kč')
   assert.equal(richText('Коротко.'), '<b>Коротко.</b>')
 })
+
+test('WAIT-01 + ADD-APPROVE: waiting items become tasks; the customer decides extra work on his page', async () => {
+  const { waitingTasks } = await import('../src/domain/waiting.ts')
+  const t = waitingTasks([{ kind: 'addendum_sent', project: 'P', projectId: 'x', code: 'D1', cents: 10400, since: '2026-12-30T10:00:00Z' }], '2027-01-02')
+  assert.match(t[0].ua, /замовник ще не погодив D1 на 10\s400 Kč · 3 дн\. — нагадайте/); assert.equal(t[0].rank, 2)
+  assert.match(readFileSync(new URL('../supabase/functions/portal/core.ts', import.meta.url), 'utf8'), /portal_addendum_decide/)
+  assert.match(readFileSync(new URL('../src/features/portal/PortalPage.tsx', import.meta.url), 'utf8'), /<PortalAddenda/)
+})

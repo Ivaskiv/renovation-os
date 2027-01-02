@@ -51,6 +51,12 @@ export function createPortalHandler(rpc: Rpc) {
         if (!msg) return json(200, { status: 'invalid' })
         return json(200, await rpc('portal_message', { p_session: body.session, p_body: msg }))
       }
+      /* ADD-APPROVE: the customer approves or rejects extra work (Vícepráce D…) */
+      if (body.action === 'addendum') {
+        const id = typeof body.id === 'string' && /^[0-9a-f-]{36}$/.test(body.id) ? body.id : null
+        if (!id || typeof body.approve !== 'boolean') return json(200, { status: 'invalid' })
+        return json(200, await rpc('portal_addendum_decide', { p_session: body.session, p_addendum: id, p_approve: body.approve, p_comment: text(body.comment, 1000) }))
+      }
       /* SUB-INVOICE-PDF: the subcontractor signs his invoice (and fills IČO / address / account once) */
       if (body.action === 'sc_sign') {
         const id = typeof body.id === 'string' && /^[0-9a-f-]{36}$/.test(body.id) ? body.id : null

@@ -6,7 +6,8 @@ import type { Lang } from './welcome.ts'
 import { handleOfferCallback, handleOfferText, type OfferDeps } from './offerBot.ts'
 
 type Ms = { id: string; title: string; due: string | null; price: number; status: 'planned' | 'submitted' | 'accepted' | 'rejected'; billed: boolean }
-type Sub = { id: string; title: string; project: string; status: string; price: number; advance: number; paid: number; advance_billed: boolean; milestones: Ms[] }
+type Extra = { code: string; title: string; price: number; status: 'draft' | 'sent' | 'approved' | 'rejected' }
+type Sub = { id: string; title: string; project: string; status: string; price: number; advance: number; paid: number; advance_billed: boolean; milestones: Ms[]; extras?: Extra[] }
 export type ScMe = { member: string; name: string; subs: Sub[] } | null
 export type ScDeps = {
   me: (chatId: number) => Promise<ScMe>
@@ -37,6 +38,8 @@ export function scButton(text: string): 'list' | 'done' | 'inv' | 'extra' | null
 const kc = (c: number) => Math.round(c / 100).toLocaleString('cs-CZ').replace(/\s/g, '\u00a0') + '\u00a0Kč'
 const day = (iso: string | null) => iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.` : '—'
 const MS_UA = { planned: '⏳', submitted: '🔎 на перевірці', accepted: '✅ прийнято', rejected: '↩️ на доробку' } as const
+const EX_UA = { draft: '📝 у власника', sent: '⏳ чекає замовника — не починайте', approved: '✅ погоджено — можна робити', rejected: '↩️ не погоджено — не робіть' } as const
+const EX_CZ = { draft: '📝 u majitele', sent: '⏳ čeká na zákazníka — nezačínejte', approved: '✅ schváleno — můžete', rejected: '↩️ neschváleno — nedělejte' } as const
 const MS_CZ = { planned: '⏳', submitted: '🔎 ke kontrole', accepted: '✅ převzato', rejected: '↩️ k dopracování' } as const
 /* «1200 Kč», «8 000», «8000,-» at the end of the sentence = his price */
 export function parseExtra(text: string): { title: string; cents: number } | null {
@@ -57,6 +60,7 @@ export const msName = (title: string, lang: Lang) => lang === 'ua' ? (UA_TITLE[t
 function list(me: NonNullable<ScMe>, lang: Lang): string {
   const ua = lang === 'ua'
   return me.subs.map(s => [`📐 «${s.project}» · ${s.title}`, ...s.milestones.map((m, i) => `${i + 1}. ${msName(m.title, lang)} — ${ua ? 'до' : 'do'} ${day(m.due)} · ${kc(m.price)} · ${(ua ? MS_UA : MS_CZ)[m.status]}`),
+    ...(s.extras ?? []).map(x => `🔧 ${x.code} ${x.title} · ${kc(x.price)} · ${(ua ? EX_UA : EX_CZ)[x.status]}`),
     ua ? `Разом ${kc(s.price)} · отримано ${kc(s.paid)} · лишилось ${kc(s.price - s.paid)}` : `Celkem ${kc(s.price)} · přijato ${kc(s.paid)} · zbývá ${kc(s.price - s.paid)}`].join('\n')).join('\n\n')
 }
 
