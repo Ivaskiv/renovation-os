@@ -9,6 +9,7 @@ import { crowns } from '../../domain/portfolio'
 import { lifecycleError, type Invoice } from '../objectScreen/useLifecycle'
 import { czDate, invoiceDocKind, printInvoice } from '../objectScreen/invoicePdf'
 import './invoices.css'
+import { ScInvoicesPanel } from './ScInvoicesPanel'
 
 type Client = ReturnType<typeof createClient>
 type Props = { client: Client; tenantId: string; language: 'ua' | 'cz'; onOpenProject: (id: string) => void }
@@ -32,6 +33,7 @@ async function load(client: Client, tenantId: string): Promise<Full[]> {
 }
 
 export function InvoicesWorkspace({ client, tenantId, language, onOpenProject }: Props) {
+  const [side, setSide] = useState<'customers' | 'subs'>('customers')
   const ua = language === 'ua', L = (u: string, c: string) => (ua ? u : c)
   const [today] = useState(() => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Prague' }))
   const [list, setList] = useState<Full[] | null>(null), [failed, setFailed] = useState(false)
@@ -68,6 +70,11 @@ export function InvoicesWorkspace({ client, tenantId, language, onOpenProject }:
   return <div className="content inv-page">
     <header className="home-head"><div><p className="home-eyebrow">{L('Усі фактури всіх об’єктів · ДЕМО у підсумки не входить', 'Všechny faktury všech staveb · DEMO se nepočítá')}</p><h1>{L('Фактури', 'Faktury')}</h1></div></header>
 
+    <div className="home-filter" role="group" aria-label={L('Чиї фактури', 'Čí faktury')}>
+      <button type="button" aria-pressed={side === 'customers'} onClick={() => setSide('customers')}>{L('Замовникам', 'Zákazníkům')}</button>
+      <button type="button" aria-pressed={side === 'subs'} onClick={() => setSide('subs')}>{L('Від підрядників', 'Od subdodavatelů')}</button>
+    </div>
+    {side === 'subs' ? <section className="home-panel inv-panel"><ScInvoicesPanel client={client} language={language} onOpenProject={onOpenProject} /></section> : <>
     <section className="home-kpis inv-kpis" aria-label={L('Підсумки', 'Souhrn')}>
       <article><span>{L('Виставлено', 'Vystaveno')}</span><strong>{list ? crowns(totals.issuedCents) : '—'}</strong><small>{L('без скасованих', 'bez zrušených')}</small></article>
       <article><span>{L('Отримано', 'Přijato')}</span><strong>{list ? crowns(totals.paidCents) : '—'}</strong><small>{L('оплачені фактури', 'zaplacené faktury')}</small></article>
@@ -109,5 +116,6 @@ export function InvoicesWorkspace({ client, tenantId, language, onOpenProject }:
         </li>
       })}</ul>}
     </section>
+    </>}
   </div>
 }

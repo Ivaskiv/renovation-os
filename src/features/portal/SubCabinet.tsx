@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { currentMilestone, msTitle, subMoney, type WorkerView } from '../../domain/portal'
 import type { Call } from './portalApi'
+import { SubInvoices } from './SubInvoices'
 
 type Lang = 'cz' | 'ua'
 const kc = (c: number) => Math.round(c / 100).toLocaleString('cs-CZ') + ' Kč'
@@ -87,6 +88,7 @@ export function SubCabinet({ v, lang, today, session, call, reload }: { v: Worke
       </div>}
       {note && !now && <p className="pt-muted" role="status">{note}</p>}
     </section>
+    <SubInvoices v={v} lang={lang} session={session} call={call} reload={reload} />
     {req.length > 0 && <section className="pt-card">
       <h2>{L({ ua: 'Мої запити', cz: 'Moje požadavky' })}</h2>
       <ul className="pt-req">{req.map((r, i) => <li key={i}><span>{r.kind === 'extra' ? '🔧 ' + r.what : '✏️ ' + (WHAT[r.what] ?? r.what)}: {r.text || '—'}</span><b className={tone(r.status)}>{ST[r.status] ?? r.status}</b></li>)}</ul>

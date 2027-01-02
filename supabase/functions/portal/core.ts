@@ -51,6 +51,12 @@ export function createPortalHandler(rpc: Rpc) {
         if (!msg) return json(200, { status: 'invalid' })
         return json(200, await rpc('portal_message', { p_session: body.session, p_body: msg }))
       }
+      /* SUB-INVOICE-PDF: the subcontractor signs his invoice (and fills IČO / address / account once) */
+      if (body.action === 'sc_sign') {
+        const id = typeof body.id === 'string' && /^[0-9a-f-]{36}$/.test(body.id) ? body.id : null
+        if (!id) return json(200, { status: 'invalid' })
+        return json(200, await rpc('portal_sc_sign', { p_session: body.session, p_invoice: id, p_ico: text(body.ico, 8), p_address: text(body.address, 200), p_bank: text(body.bank, 60) }))
+      }
       /* SUB-CABINET-02: the subcontractor acts from his page — same checked RPCs as the bot */
       if (body.action === 'sc') {
         const id = typeof body.id === 'string' && /^[0-9a-f-]{36}$/.test(body.id) ? body.id : null
