@@ -17,7 +17,20 @@ export function SubCabinet({ v, lang, today, session, call, reload }: { v: Worke
   const [busy, setBusy] = useState(false), [note, setNote] = useState(''), [extra, setExtra] = useState(false), [title, setTitle] = useState(''), [sum, setSum] = useState(''), [inv, setInv] = useState(false), [num, setNum] = useState('')
   const toBill = ms.filter(m => m.status === 'accepted' && !m.billed), [billMs, setBillMs] = useState('')
   const sub = (v.subs ?? []).find(x => x.status === 'in_progress' || x.status === 'agreed')
-    const ANSWER: Record<string, { ua: string; cz: string }> = {
+    const [shift, setShift] = useState(false), [sDue, setSDue] = useState(''), [sWhy, setSWhy] = useState('')
+  /* SHIFT-01: force majeure — ask the owner to move the deadline; later stages move by the same days after his yes. */
+  async function askShift(id: string | undefined) {
+    if (!id || busy || !sDue || !sWhy.trim()) return
+    setBusy(true); setNote('')
+    const r = await call({ action: 'sc_shift', session, id, due: sDue, reason: sWhy.trim() }).catch(() => ({ status: 'error' }))
+    setBusy(false)
+    const st = String(r.status ?? 'error')
+    setNote(st === 'sent' ? L({ ua: '📨 Запит надіслано власнику. Відповідь прийде в боті.', cz: '📨 Žádost odeslána majiteli. Odpověď přijde v botu.' })
+      : st === 'invalid' ? L({ ua: 'Вкажіть нову дату (не в минулому) і причину.', cz: 'Zadejte nové datum (ne v minulosti) a důvod.' })
+      : L({ ua: 'Не вдалося. Спробуйте ще раз.', cz: 'Nepodařilo se. Zkuste znovu.' }))
+    if (st === 'sent') { setShift(false); setSWhy(''); reload() }
+  }
+  const ANSWER: Record<string, { ua: string; cz: string }> = {
     ok: { ua: '✅ Надіслано власнику. Він перевірить і відповість у боті.', cz: '✅ Odesláno majiteli. Zkontroluje a odpoví v botu.' },
     not_started: { ua: 'Роботи ще не почато: замовник має погодити кошторис.', cz: 'Práce ještě nezačaly: zákazník musí schválit rozpočet.' },
     not_linked: { ua: 'Спершу підключіть Telegram: відкрийте запрошення від власника.', cz: 'Nejdřív připojte Telegram: otevřete pozvánku od majitele.' },
@@ -54,6 +67,14 @@ export function SubCabinet({ v, lang, today, session, call, reload }: { v: Worke
       <p className="pt-muted">{now.status === 'submitted' ? L({ ua: 'Власник перевіряє етап — напишу, щойно прийме.', cz: 'Majitel etapu kontroluje — napíšu, až ji převezme.' })
         : L({ ua: 'Готово? Натисніть «✅ Етап готовий» — власник перевірить і прийме, тоді виставите фактуру.', cz: 'Hotovo? Klepněte «✅ Etapa hotová» — majitel zkontroluje a převezme, pak vystavíte fakturu.' })}</p>
       {(now.status === 'planned' || now.status === 'rejected') && <button type="button" className="pt-primary" disabled={busy} onClick={() => void act('ready', now.id)}>✅ {L({ ua: 'Етап готовий', cz: 'Etapa hotová' })}</button>}
+      {now.proposed_due ? <p className="pt-muted">⏳ {L({ ua: 'Запит перенести дедлайн на', cz: 'Žádost o posun termínu na' })} {day(now.proposed_due)} — {L({ ua: 'чекає власника', cz: 'čeká na majitele' })}</p>
+        : now.status !== 'accepted' && <button type="button" className="pt-link" aria-expanded={shift} onClick={() => setShift(x => !x)}>📅 {L({ ua: 'Не встигаю — перенести дедлайн', cz: 'Nestihnu — posunout termín' })}</button>}
+      {shift && !now.proposed_due && <div className="pt-extra">
+        <input className="pt-input" type="date" value={sDue} min={today} onChange={e => setSDue(e.target.value)} aria-label={L({ ua: 'Нова дата', cz: 'Nové datum' })} />
+        <input className="pt-input" value={sWhy} onChange={e => setSWhy(e.target.value)} maxLength={300} placeholder={L({ ua: 'Причина: хворію, немає матеріалу, не пустили на об’єкт…', cz: 'Důvod: nemoc, chybí materiál, nepustili na stavbu…' })} />
+        <button type="button" className="pt-primary" disabled={busy || !sDue || !sWhy.trim()} onClick={() => void askShift(now.id)}>📨 {L({ ua: 'Попросити власника', cz: 'Požádat majitele' })}</button>
+        <p className="pt-muted">{L({ ua: 'Після «так» власника наступні етапи зсунуться на стільки ж днів.', cz: 'Po souhlasu majitele se další etapy posunou o stejný počet dní.' })}</p>
+      </div>}
       {note && <p className="pt-muted" role="status">{note}</p>}
     </section>}
     {(v.subs ?? []).length > 0 && <section className="pt-card">

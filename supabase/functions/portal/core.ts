@@ -63,6 +63,13 @@ export function createPortalHandler(rpc: Rpc) {
         if (!id) return json(200, { status: 'invalid' })
         return json(200, await rpc('portal_sc_sign', { p_session: body.session, p_invoice: id, p_ico: text(body.ico, 8), p_address: text(body.address, 200), p_bank: text(body.bank, 60) }))
       }
+      /* SHIFT-01: the subcontractor asks to move a deadline */
+      if (body.action === 'sc_shift') {
+        const id = typeof body.id === 'string' && /^[0-9a-f-]{36}$/.test(body.id) ? body.id : null
+        const due = typeof body.due === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.due) ? body.due : null
+        if (!id || !due) return json(200, { status: 'invalid' })
+        return json(200, await rpc('portal_sc_shift', { p_session: body.session, p_milestone: id, p_due: due, p_reason: text(body.reason, 300) }))
+      }
       /* SUB-CABINET-02: the subcontractor acts from his page — same checked RPCs as the bot */
       if (body.action === 'sc') {
         const id = typeof body.id === 'string' && /^[0-9a-f-]{36}$/.test(body.id) ? body.id : null
