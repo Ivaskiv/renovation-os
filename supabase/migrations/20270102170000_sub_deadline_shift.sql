@@ -13,7 +13,7 @@ begin
   select * into s from public.subcontracts where id = x.subcontract_id;
   if x.id is null or s.member_id <> l.member_id then return pg_catalog.jsonb_build_object('status', 'not_found'); end if;
   if x.status = 'accepted' then return pg_catalog.jsonb_build_object('status', 'already'); end if;
-  if p_due is null or p_due < pg_catalog.current_date or coalesce(pg_catalog.btrim(p_reason), '') = '' then return pg_catalog.jsonb_build_object('status', 'invalid'); end if;
+  if p_due is null or p_due < current_date or coalesce(pg_catalog.btrim(p_reason), '') = '' then return pg_catalog.jsonb_build_object('status', 'invalid'); end if;
   update public.subcontract_milestones set proposed_due = p_due, proposed_reason = left(pg_catalog.btrim(p_reason), 300) where id = x.id;
   select name into v_who from public.crew_members where id = s.member_id;
   select name into v_proj from public.projects where id = s.project_id;
