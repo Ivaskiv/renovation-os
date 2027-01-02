@@ -34,6 +34,15 @@ export function PortalPage({ token, call = portalCall, today: fixedToday, sessio
   const [digits, setDigits] = useState('')
   const [loginMsg, setLoginMsg] = useState('')
   const [version, setVersion] = useState(0)
+  /* LIVE-01: what the owner did (payment, accepted stage, new deadline) appears without reopening the page:
+     refresh when the page comes back to the screen and every 30 s while it is open. */
+  useEffect(() => {
+    if (!session || token === 'preview') return
+    const again = () => { if (document.visibilityState === 'visible') setVersion(x => x + 1) }
+    const t = setInterval(again, 30000)
+    document.addEventListener('visibilitychange', again); window.addEventListener('focus', again)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', again); window.removeEventListener('focus', again) }
+  }, [session, token])
   /* I18N-02: words the dictionary does not know are translated by the AI through this page's session. */
   useEffect(() => {
     if (!session || token === 'preview') return
