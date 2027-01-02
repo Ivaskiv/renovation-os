@@ -50,3 +50,18 @@
 .pt-intro-bubble p{margin:0;font-size:14px;line-height:1.5}.pt-intro-bubble small{font-size:11px;font-weight:800;color:#6c963d}
 /* WORKER-14: free days are visible but quiet */
 .pt-days li.pt-free{border-style:dashed;background:transparent}.pt-days .pt-work{display:grid;gap:2px}
+/* SUB-CABINET */
+.pt-now{border:2px solid var(--brand)}
+.pt-label{margin:0;font-size:var(--fs-xs);font-weight:800;letter-spacing:.06em;color:var(--brand)}
+.pt-now-title{font-size:var(--fs-lg)}
+.pt-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-2)}
+.pt-stats-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pt-stats>div{display:grid;gap:var(--space-1);padding:var(--space-3);border-radius:var(--radius-card);background:var(--surface-soft)}
+.pt-stats small{font-size:var(--fs-xs);color:var(--text-muted)}.pt-stats b{font-size:var(--fs-md)}
+.pt-stats .pt-stat-main{background:var(--success-soft)}
+.pt-actions-list{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-2)}
+.pt-actions-list li{padding:var(--space-3);border-radius:var(--radius-card);background:var(--surface-soft);font-weight:700;font-size:var(--fs-sm)}
+.pt-req{margin:0;padding:0;list-style:none;display:grid;gap:var(--space-2)}
+.pt-req li{display:flex;justify-content:space-between;gap:var(--space-2);font-size:var(--fs-sm)}
+.pt-req .pt-wait{color:var(--text-muted)}.pt-req .pt-ok{color:var(--success)}.pt-req .pt-reject{color:var(--danger)}
+.pt-days li.pt-cur{outline:2px solid var(--brand);border-radius:var(--radius-card)}
