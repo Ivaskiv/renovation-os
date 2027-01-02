@@ -23,6 +23,9 @@ export type ScDeps = {
   /* SUB-OFFER-01: the job offer before the subcontract is agreed */
   offer?: OfferDeps
   /* AUTO-D: the owner's one tap on extra work the assistant priced */
+  /* BOT v26: deadline shift from the subcontractor's request card; Czech title for the customer */
+  shift?: (chatId: number, ms: string, approve: boolean) => Promise<{ status: string; title?: string; due?: string; later?: number; days?: number }>
+  addendumCz?: (chatId: number, id: string, title: string) => Promise<void>
   addendum?: (chatId: number, id: string, send: boolean) => Promise<{ status: string; code?: string; title?: string; project?: string; customer_cents?: number; state?: string }>
 }
 type Reply = { text: string; extra?: Record<string, unknown> }
@@ -144,9 +147,17 @@ export async function handleScCallback(d: ScDeps, chatId: number, data: string, 
   }
   if (p[0] === 'o' && (p[1] === 'da' || p[1] === 'dr') && uuid && d.addendum) {
     const r = await d.addendum(chatId, uuid, p[1] === 'da')
+    if (r.status === 'sent' && r.title && d.addendumCz) await d.addendumCz(chatId, uuid, r.title).catch(() => undefined)
     if (r.status === 'sent') return [{ text: `📨 ${r.code} «${r.title}» надіслано замовнику: ${kc(r.customer_cents ?? 0)}.\nПідрядник знає, що починати можна після погодження замовника.` }]
     if (r.status === 'cancelled') return [{ text: `↩️ ${r.code} відхилено. Підряднику написано не виконувати цю роботу.` }]
     return [{ text: r.status === 'already' ? 'Цей додаток уже вирішено.' : 'Не вдалося.' }]
+  }
+  if (p[0] === 'o' && (p[1] === 'sh' || p[1] === 'sn') && uuid && d.shift) {
+    const r = await d.shift(chatId, uuid, p[1] === 'sh')
+    const dd = (iso?: string) => iso ? iso.slice(0, 10).split('-').reverse().join('.') : '—'
+    if (r.status === 'moved') return [{ text: `✅ Дедлайн «${r.title}» перенесено на ${dd(r.due)}.${r.later ? `\nНаступні етапи (${r.later}) зсунуто на ${r.days} дн.` : ''}\nПідрядника повідомлено.` }]
+    if (r.status === 'kept') return [{ text: `↩️ Дедлайн «${r.title}» лишився ${dd(r.due)}. Підрядника повідомлено.` }]
+    return [{ text: r.status === 'already' ? 'Цей запит уже вирішено.' : 'Не вдалося.' }]
   }
   if (p[0] === 'o' && p[1] === 'ia' && uuid) {
     const r = await d.invApprove(chatId, uuid)

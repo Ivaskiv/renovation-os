@@ -49,6 +49,8 @@ export function HomeOverview({ language, companyName, now, today, projects, fact
   const created = (iso: string | null) => (iso ? new Intl.DateTimeFormat('cs-CZ', { day: 'numeric', month: 'numeric', year: '2-digit' }).format(new Date(iso)) : '')
   const dash = '—', ready = facts.status === 'ready', loadingNote = L('завантажуємо…', 'načítáme…')
 
+  const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  const tap = (go: () => void) => ({ role: 'button', tabIndex: 0, onClick: go, onKeyDown: (e: { key: string; preventDefault: () => void }) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go() } } })
   return <div className="home">
     <header className="home-head">
       <div><p className="home-eyebrow">{companyName} · {date}</p><h1>{L('Сьогодні', 'Dnes')}</h1></div>
@@ -61,14 +63,15 @@ export function HomeOverview({ language, companyName, now, today, projects, fact
     {/* UX-09: the DEMO card is the first thing on Home, not below the fold. */}
     {demo && <div className="home-demo-top">{demo}</div>}
 
+    {/* TAP-01: every number tile opens what it counts */}
     <section id="finance" className="home-kpis" aria-label={L('Головні цифри', 'Hlavní čísla')}>
-      <article><span>{L('Активні об’єкти', 'Aktivní stavby')}</span><strong>{projects.status === 'ready' ? active.length : dash}</strong>
+      <article {...tap(() => { setFilter('active'); jump('home-list-title') })}><span>{L('Активні об’єкти', 'Aktivní stavby')}</span><strong>{projects.status === 'ready' ? active.length : dash}</strong>
         <small>{known ? L(`у роботі ${inWork} · кошторис ${inEstimate}`, `probíhá ${inWork} · rozpočet ${inEstimate}`) : loadingNote}</small></article>
-      <article><span>{L('Сьогодні на об’єктах', 'Dnes na stavbách')}</span><strong>{facts.status === 'ready' && !facts.unavailable.crew ? people : dash}</strong>
+      <article {...tap(onCrew)}><span>{L('Сьогодні на об’єктах', 'Dnes na stavbách')}</span><strong>{facts.status === 'ready' && !facts.unavailable.crew ? people : dash}</strong>
         <small>{!ready ? loadingNote : facts.unavailable.crew ? L('графік недоступний', 'rozvrh není dostupný') : sites.length ? L(`людей · об’єктів: ${sites.length}`, `lidí · staveb: ${sites.length}`) : L('на сьогодні нікого не заплановано', 'na dnes nikdo naplánován')}</small></article>
-      <article><span>{L('Отримано', 'Přijato')}</span><strong>{facts.status === 'ready' && !facts.unavailable.invoices ? crowns(money.receivedCents) : dash}</strong>
+      <article {...tap(() => onGo({ section: 'invoices' }))}><span>{L('Отримано', 'Přijato')}</span><strong>{facts.status === 'ready' && !facts.unavailable.invoices ? crowns(money.receivedCents) : dash}</strong>
         <small className={money.overdueCents ? 'warn' : ''}>{!ready ? loadingNote : facts.unavailable.invoices ? L('рахунки недоступні', 'faktury nejsou dostupné') : money.overdueCents ? L(`прострочено ${crowns(money.overdueCents)}`, `po splatnosti ${crowns(money.overdueCents)}`) : L(`очікуємо ${crowns(money.expectedCents)}`, `očekáváme ${crowns(money.expectedCents)}`)}</small></article>
-      <article className={daily.tasks.length ? 'alert' : ''}><span>{L('Справи на сьогодні', 'Úkoly na dnes')}</span><strong>{daily.ready ? daily.tasks.length : dash}</strong>
+      <article className={daily.tasks.length ? 'alert' : ''} {...tap(() => jump('home-attention-title'))}><span>{L('Справи на сьогодні', 'Úkoly na dnes')}</span><strong>{daily.ready ? daily.tasks.length : dash}</strong>
         <small>{!daily.ready ? L('Рулетка перевіряє…', 'Metrinka kontroluje…') : daily.tasks.length ? L('спершу: ', 'nejdřív: ') + daily.tasks[0][ua ? 'ua' : 'cz'].split(':')[0] : L('усе під контролем', 'vše pod kontrolou')}</small></article>
     </section>
 
