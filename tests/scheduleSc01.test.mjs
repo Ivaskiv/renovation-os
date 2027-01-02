@@ -10,6 +10,6 @@ test('schedule: a subcontractor sees his deadlines on the right day', () => {
 })
 test('schedule: portal and owner screen show milestones', () => {
   assert.match(readFileSync('supabase/migrations/20270101170000_portal_milestones.sql', 'utf8'), /'milestones', coalesce/)
-  assert.match(readFileSync('src/features/portal/PortalPage.tsx', 'utf8'), /Підряд: етапи й дедлайни/)
+  assert.match(readFileSync('src/features/portal/SubCabinet.tsx', 'utf8'), /Гроші за підряд/)
   assert.match(readFileSync('src/features/crew/CrewWorkspace.tsx', 'utf8'), /<SubcontractDeadlines/)
 })

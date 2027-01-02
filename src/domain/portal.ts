@@ -18,7 +18,15 @@ export type PortalHandover = {
   signed_on: string | null; signed_by: string | null; signed_via: 'paper' | 'portal' | null
 }
 export type WorkerMilestone = { title: string; project: string; address: string | null; due: string | null; price_cents: number; status: 'planned' | 'submitted' | 'accepted' | 'rejected' }
-export type WorkerView = { status: 'ok'; kind: 'worker'; company: string; name: string; days: { date: string; project: string; address: string | null; note: string | null }[]; milestones?: WorkerMilestone[] }
+export type WorkerSub = { title: string; project: string; address: string | null; status: string; price_cents: number; paid_cents: number; invoiced_cents: number }
+export type WorkerRequest = { kind: 'change' | 'extra'; text: string; what: string; status: string; at: string }
+export type WorkerView = { status: 'ok'; kind: 'worker'; company: string; name: string; days: { date: string; project: string; address: string | null; note: string | null }[]; milestones?: WorkerMilestone[]; subs?: WorkerSub[]; requests?: WorkerRequest[] }
+/* SUB-CABINET: the milestone the subcontractor works on now — the first one not yet accepted, by deadline */
+export const currentMilestone = (ms: WorkerMilestone[]) => ms.filter(m => m.status !== 'accepted').sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999'))[0]
+export function subMoney(subs: WorkerSub[]) {
+  const price = subs.reduce((a, x) => a + x.price_cents, 0), paid = subs.reduce((a, x) => a + x.paid_cents, 0), invoiced = subs.reduce((a, x) => a + x.invoiced_cents, 0)
+  return { price, paid, invoiced, left: Math.max(0, price - paid - invoiced) }
+}
 export type PortalView = CustomerView | WorkerView | { status: 'expired' }
 
 export const PORTAL_HASH = '#portal='

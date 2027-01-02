@@ -119,3 +119,10 @@ test('SUB-LABOR: agreed subcontract becomes one labour cost row, kept equal to i
   assert.equal(withSubcontractLabor(a, [{ id: 'x', title: 'Elektro', who: 'Віра', price_cents: 6040000 }]), a)
   assert.equal(withSubcontractLabor(a, [{ id: 'x', title: 'Elektro', who: 'Віра', price_cents: 6100000 }]).rows.labor[0].rate, '61000')
 })
+
+test('SUB-CABINET: current milestone and money of the subcontractor', async () => {
+  const { currentMilestone, subMoney } = await import('../src/domain/portal.ts')
+  const ms = [{ title: 'A', due: '2027-01-07', status: 'accepted' }, { title: 'C', due: '2027-01-19', status: 'planned' }, { title: 'B', due: '2027-01-15', status: 'submitted' }]
+  assert.equal(currentMilestone(ms).title, 'B')
+  assert.deepEqual(subMoney([{ price_cents: 6040000, paid_cents: 1208000, invoiced_cents: 2114000 }]), { price: 6040000, paid: 1208000, invoiced: 2114000, left: 2718000 })
+})
