@@ -10,7 +10,7 @@ Deno.serve(createPortalHandler(async (fn, args) => {
   return data
 }, async (texts, to) => {
   const key = Deno.env.get('OPENAI_API_KEY') ?? '', model = Deno.env.get('OPENAI_MODEL') ?? ''
-  if (!key || !model) return {}
+  if (!key || !model) { console.error('translate not configured'); return {} }
   const schema = { type: 'object', additionalProperties: false, properties: Object.fromEntries(texts.map(t => [t, { type: 'string' }])), required: texts }
   const r = await fetch('https://api.openai.com/v1/responses', { method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
     body: JSON.stringify({ model, store: false, max_output_tokens: 6000, input: [
@@ -19,5 +19,5 @@ Deno.serve(createPortalHandler(async (fn, args) => {
   if (!r.ok) { console.error('openai', r.status); return {} }
   const d = await r.json()
   const txt = (d.output ?? []).flatMap((i: { type?: string; content?: { type?: string; text?: string }[] }) => i.type === 'message' ? (i.content ?? []).filter(c => c.type === 'output_text').map(c => c.text ?? '') : []).join('')
-  try { const o = JSON.parse(txt) as Record<string, unknown>; return Object.fromEntries(texts.filter(t => typeof o[t] === 'string').map(t => [t, String(o[t]).slice(0, 300)])) } catch { return {} }
+  try { const o = JSON.parse(txt) as Record<string, unknown>; return Object.fromEntries(texts.filter(t => typeof o[t] === 'string').map(t => [t, String(o[t]).slice(0, 300)])) } catch { console.error('translate parse', d?.status ?? '', d?.incomplete_details?.reason ?? ''); return {} }
 }))

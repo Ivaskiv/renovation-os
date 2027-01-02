@@ -143,6 +143,8 @@ const sc: ScDeps = {
   invApprove: (chatId, inv) => rpc('telegram_owner_inv_approve', { p_chat_id: chatId, p_invoice: inv }),
   confirm: (chatId, payout) => rpc('telegram_payout_confirm', { p_chat_id: chatId, p_payout: payout }),
   addendum: (chatId, id, send) => rpc('telegram_owner_addendum', { p_chat_id: chatId, p_addendum: id, p_send: send }),
+  shift: (chatId, ms, approve) => rpc('telegram_owner_ms_shift', { p_chat_id: chatId, p_milestone: ms, p_approve: approve }),
+  addendumCz: async (chatId, id, title) => { const t = createAi(k => Deno.env.get(k)).translate; if (!t) return; const r = await t(title, 'cz'); await rpc<null>('telegram_addendum_cz', { p_chat_id: chatId, p_addendum: id, p_title_cz: r.text }) },
   /* SUB-OFFER-01: job offer → scope → visit → changes → both agree */
   offer: {
     view: (chatId, sub) => rpc('telegram_offer_view', { p_chat_id: chatId, p_sub: sub }),

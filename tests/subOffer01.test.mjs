@@ -185,3 +185,9 @@ test('I18N-02: names go to Latin, leftover text is queued for AI both ways', asy
   assert.equal(needs('ПІЛОТ · Квартира 3+kk', 'cz'), true); assert.equal(needs('Testovací 12, 190 00 Praha 9', 'ua'), false)
   assert.equal(needs('Nový rozvaděč, jističe a proudové chrániče', 'ua'), true); assert.equal(needs('Jana Dvořáková', 'ua'), false)
 })
+
+test('BOT v26: owner decides a deadline shift in Telegram', () => {
+  const bot = readFileSync('supabase/functions/telegram-bot/subcontractBot.ts', 'utf8')
+  assert.match(bot, /p\[1\] === 'sh'/); assert.match(readFileSync('supabase/functions/telegram-bot/core.ts', 'utf8'), /sh\|sn/)
+  assert.match(readFileSync('supabase/migrations/20270102190000_shift_buttons.sql', 'utf8'), /o:sh:/)
+})

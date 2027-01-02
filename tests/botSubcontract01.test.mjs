@@ -52,7 +52,7 @@ test('sc bot: extra work → addendum draft; owner buttons decide milestone, ear
 test('sc bot: wired in core before shifts and in index', () => {
   const core = readFileSync('supabase/functions/telegram-bot/core.ts', 'utf8'), idx = readFileSync('supabase/functions/telegram-bot/index.ts', 'utf8')
   assert.ok(core.indexOf('handleScText(sc') < core.indexOf("store?.shift && isShiftText(text)) {"))
-  assert.match(core, /\^\(c:\[sixr\]:\|j:\[wyndveaxc\]\|o:\(ma\|mr\|ia\|ca\|cr\|sa\|vc\|da\|dr\):\)/); assert.match(idx, /files, sc\)/)
+  assert.match(core, /\^\(c:\[sixr\]:\|j:\[wyndveaxc\]\|o:\(ma\|mr\|ia\|ca\|cr\|sa\|vc\|da\|dr\|sh\|sn\):\)/); assert.match(idx, /files, sc\)/)
   const sql = readFileSync('supabase/migrations/20270101150000_bot_subcontract.sql', 'utf8')
   assert.match(sql, /to service_role;/); assert.doesNotMatch(sql, /to authenticated/)
 })
