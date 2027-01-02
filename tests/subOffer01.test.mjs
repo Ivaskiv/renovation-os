@@ -157,3 +157,16 @@ test('WAIT-01 + ADD-APPROVE: waiting items become tasks; the customer decides ex
   assert.match(readFileSync(new URL('../supabase/functions/portal/core.ts', import.meta.url), 'utf8'), /portal_addendum_decide/)
   assert.match(readFileSync(new URL('../src/features/portal/PortalPage.tsx', import.meta.url), 'utf8'), /<PortalAddenda/)
 })
+
+test('SIMPLE-02: fortnight groups identical stage days into one run', async () => {
+  const { compactFortnight } = await import('../src/domain/portal.ts')
+  const st = { title: 'X' }
+  const runs = compactFortnight([
+    { date: '2027-01-03', weekend: true, work: [] },
+    { date: '2027-01-04', weekend: false, work: [], stage: st },
+    { date: '2027-01-05', weekend: false, work: [], stage: st },
+    { date: '2027-01-06', weekend: false, work: [], stage: st },
+    { date: '2027-01-07', weekend: false, work: [], due: [st] },
+  ])
+  assert.deepEqual(runs.map(r => [r.from, r.to]), [['2027-01-03', '2027-01-03'], ['2027-01-04', '2027-01-06'], ['2027-01-07', '2027-01-07']])
+})
