@@ -43,6 +43,13 @@ export function SubcontractCard({ client, tenantId, projectId, projectName, addr
     insert: (v: Row | Row[]) => { select: (c: string) => PromiseLike<{ data: Row[] | null; error: unknown }> } & PromiseLike<{ error: unknown }>
     update: (v: Row) => { eq: (k: string, v: string) => PromiseLike<{ error: unknown }> } }
 
+  /* SHIFT-01: the subcontractor's force-majeure request — one tap moves this and later deadlines, he is told in the bot. */
+  async function shiftMs(m: Milestone, approve: boolean) {
+    const r = await (client.rpc.bind(client) as unknown as (f: string, a: Record<string, unknown>) => PromiseLike<{ data: { status?: string; later?: number } | null; error: unknown }>)('owner_ms_shift', { p_milestone: m.id, p_approve: approve })
+    if (r.error) { showToast(L('Не вдалося. Спробуйте ще раз.', 'Nepodařilo se. Zkuste znovu.')); return }
+    showToast(approve ? L(`Дедлайн перенесено${r.data?.later ? `, наступних етапів зсунуто: ${r.data.later}` : ''}`, `Termín posunut${r.data?.later ? `, posunuto dalších etap: ${r.data.later}` : ''}`) : L('Дедлайн лишився', 'Termín zůstává'))
+    void load()
+  }
   const load = useCallback(async () => {
     const [s, m] = await Promise.all([db('subcontracts').select('*').eq('project_id', projectId), db('crew_members').select('id,name,engagement,trade,active,is_demo,bank_account').eq('tenant_id', tenantId)])
     const scs = (s.data ?? []) as unknown as Subcontract[]
@@ -153,6 +160,9 @@ export function SubcontractCard({ client, tenantId, projectId, projectName, addr
           {sc.status === 'in_progress' && (m.status === 'planned' || m.status === 'rejected') && <button className="btn sm" type="button" disabled={busy} onClick={() => void setM(m, { status: 'submitted' }, L('Етап здано на перевірку', 'Etapa předána'))}>{L('Здано', 'Předáno')}</button>}
           {sc.status === 'in_progress' && m.status === 'submitted' && <><button className="btn sm primary" type="button" disabled={busy} onClick={() => void setM(m, { status: 'accepted' }, L('Етап прийнято', 'Etapa převzata'))}>{L('Прийняти', 'Převzít')}</button>
             <button className="btn sm" type="button" disabled={busy} onClick={() => void setM(m, { status: 'rejected' }, L('Повернуто на доробку', 'Vráceno k dopracování'))}>{L('Повернути', 'Vrátit')}</button></>}
+          {m.proposed_due && <span className="sc-shift">📅 {L('Просить перенести на', 'Žádá posun na')} <b>{m.proposed_due.split('-').reverse().join('.')}</b>{m.proposed_reason ? ` — ${m.proposed_reason}` : ''}
+            <button className="btn sm primary" type="button" disabled={busy} onClick={() => void shiftMs(m, true)}>{L('Погодити', 'Schválit')}</button>
+            <button className="btn sm" type="button" disabled={busy} onClick={() => void shiftMs(m, false)}>{L('Ні', 'Ne')}</button></span>}
         </li>)}</ol>
         {bills.length > 0 && <ul className="sc-inv">{bills.map(i => <li key={i.id}><span>{i.number || L('фактура', 'faktura')} · {i.kind === 'advance' ? L('аванс', 'záloha') : i.kind === 'final' ? L('кінцева', 'konečná') : i.kind === 'extra' ? L('vícepráce', 'vícepráce') : msTitle(own.find(m => m.id === i.milestone_id)?.title ?? L('етап', 'etapa'), ua)}</span>
           <b>{kc(i.amount_cents)}</b><span className="meta">{T(IS[i.status])}{i.due_on ? ' · ' + L('до ', 'do ') + i.due_on.split('-').reverse().join('.') : ''}</span>

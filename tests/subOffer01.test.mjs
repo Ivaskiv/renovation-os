@@ -170,3 +170,11 @@ test('SIMPLE-02: fortnight groups identical stage days into one run', async () =
   ])
   assert.deepEqual(runs.map(r => [r.from, r.to]), [['2027-01-03', '2027-01-03'], ['2027-01-04', '2027-01-06'], ['2027-01-07', '2027-01-07']])
 })
+
+test('SHIFT-01: sub can ask to move a deadline, owner decides, later stages move', () => {
+  const sql = readFileSync('supabase/migrations/20270102170000_sub_deadline_shift.sql', 'utf8')
+  assert.match(sql, /portal_sc_shift/); assert.match(sql, /owner_ms_shift/); assert.match(sql, /due_date \+ v_days/)
+  assert.match(readFileSync('src/features/portal/SubCabinet.tsx', 'utf8'), /sc_shift/)
+  assert.match(readFileSync('src/features/objectScreen/SubcontractCard.tsx', 'utf8'), /owner_ms_shift/)
+  assert.match(readFileSync('supabase/functions/portal/core.ts', 'utf8'), /portal_sc_shift/)
+})

@@ -7,7 +7,7 @@ export type InvStatus = 'received' | 'approved' | 'paid' | 'rejected'
 export type VatMode = 'unknown' | 'reverse_charge' | 'no_vat' | 'standard'
 export type Subcontract = { id: string; project_id: string; member_id: string; title: string; scope_rows: string[]; price_cents: number; advance_cents: number
   vat_mode: VatMode; warranty_months: number; penalty_per_day_cents: number; status: ScStatus; agreed_at: string | null; done_at: string | null }
-export type Milestone = { id: string; subcontract_id: string; position: number; title: string; due_date: string | null; price_cents: number; status: MsStatus; note: string | null }
+export type Milestone = { id: string; subcontract_id: string; position: number; title: string; due_date: string | null; price_cents: number; status: MsStatus; note: string | null; proposed_due?: string | null; proposed_reason?: string | null }
 export type ScInvoice = { id: string; subcontract_id: string; milestone_id: string | null; kind: 'advance' | 'milestone' | 'final' | 'extra'; number: string | null
   amount_cents: number; issued_on: string | null; due_on: string | null; status: InvStatus; paid_at: string | null }
 
