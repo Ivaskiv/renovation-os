@@ -38,6 +38,7 @@ import { DEMO_OFFER_KEY, DEMO_OFFER_LATER_KEY, demoOfferSeen, showDemoOffer } fr
 import { FIRST_RUN_KEY, showFirstRun } from '../domain/firstRun'
 import { GUEST_TOUR_KEY, autoGuestTour } from '../domain/guest'
 import { GuestBanner } from '../features/guest/GuestBanner'
+import { setAutoTranslate } from '../shared/i18n/autoTranslate'
 import { useCzScreen } from '../shared/i18n/useCzScreen'
 import { RolePreview } from '../features/roles/RolePreview'
 import type { PreviewRole } from '../domain/rolePreview'
@@ -167,6 +168,12 @@ const groupIcons: Record<GroupId, ReactNode> = {
 export function Dashboard({ onSignOut, onRegister, identity, client }: { onSignOut: () => void; onRegister?: () => void; identity: OwnerIdentity; client: ReturnType<typeof createClient> }) {
   const [language, setLanguage] = useState<Language>('ua')
   useCzScreen(language)
+  /* I18N-02: the owner's own words, names and rows the dictionary does not know — AI, cached on this device. */
+  useEffect(() => {
+    if (identity.guest) return
+    setAutoTranslate(async (terms, to) => { const r = await client.functions.invoke('translate-terms', { body: { tenantId: identity.tenantId, terms, to } }); return ((r.data as { translations?: Record<string, string> } | null)?.translations) ?? {} })
+    return () => setAutoTranslate(null)
+  }, [client, identity.tenantId, identity.guest])
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const newFeedback = useFeedbackCount(client, identity.guest !== true)
   const [tourStep, setTourStep] = useState<number | null>(null)

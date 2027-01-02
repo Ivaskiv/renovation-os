@@ -3,7 +3,7 @@ const send = (status: number, error: string) => new Response(JSON.stringify({ er
 type Dependencies = {
   authorize: (token: string, tenantId: string) => Promise<'owner' | 'unauthorized' | 'forbidden'>
   configured: boolean
-  generate: (terms: string[], signal: AbortSignal) => Promise<unknown>
+  generate: (terms: string[], signal: AbortSignal, to: 'cz' | 'ua') => Promise<unknown>
   save: (token: string, tenantId: string, result: Record<string, string>) => Promise<void>
   timeoutMs?: number
 }
@@ -14,7 +14,7 @@ export function createHandler(deps: Dependencies) {
     if (req.method !== 'POST') return send(405, 'method_not_allowed')
     const token = /^Bearer\s+(\S+)$/i.exec(req.headers.get('authorization') ?? '')?.[1]
     if (!token) return send(401, 'unauthorized')
-    let input: { tenantId?: unknown; terms?: unknown }
+    let input: { tenantId?: unknown; terms?: unknown; to?: unknown }
     try {
       const reader = req.body?.getReader()
       const decoder = new TextDecoder()
@@ -31,7 +31,7 @@ export function createHandler(deps: Dependencies) {
     if (!input || typeof input.tenantId !== 'string' || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(input.tenantId) ||
       !Array.isArray(input.terms) || input.terms.length < 1 || input.terms.length > 50 ||
       input.terms.some(term => typeof term !== 'string' || !term.trim() || [...term].length > 200)) return send(400, 'invalid_request')
-    const tenantId = input.tenantId
+    const tenantId = input.tenantId, to: 'cz' | 'ua' = input.to === 'ua' ? 'ua' : 'cz'
     const terms = [...new Set((input.terms as string[]).map(term => term.trim()))]
     let access: Awaited<ReturnType<Dependencies['authorize']>>
     try { access = await deps.authorize(token, tenantId) } catch { return send(503, 'authorization_unavailable') }
@@ -43,13 +43,14 @@ export function createHandler(deps: Dependencies) {
       const deadline = new Promise<never>((_, reject) => {
         timer = setTimeout(() => { controller.abort(); reject(new Error('timeout')) }, deps.timeoutMs ?? 20000)
       })
-      const output = await Promise.race([deps.generate(terms, controller.signal), deadline])
+      const output = await Promise.race([deps.generate(terms, controller.signal, to), deadline])
       if (!output || typeof output !== 'object' || Array.isArray(output)) return send(502, 'invalid_provider_response')
       const result = output as Record<string, unknown>
       if (Object.keys(result).length !== terms.length || terms.some(term => !Object.hasOwn(result, term) || typeof result[term] !== 'string' || !String(result[term]).trim() || [...String(result[term])].length > 200)) return send(502, 'invalid_provider_response')
       const translations = Object.fromEntries(terms.map(term => [term, String(result[term]).trim()]))
-      await deps.save(token, tenantId, translations)
-      return new Response(JSON.stringify({ ok: true }), { headers: cors })
+      /* I18N-02: Ukrainian→Czech terms also grow the company's dictionary; the screen gets them back at once */
+      if (to === 'cz') await deps.save(token, tenantId, translations)
+      return new Response(JSON.stringify({ ok: true, translations }), { headers: cors })
     } catch { return send(controller.signal.aborted ? 504 : 502, controller.signal.aborted ? 'provider_timeout' : 'translation_failed') }
     finally { clearTimeout(timer) }
   }

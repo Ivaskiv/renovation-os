@@ -8,7 +8,7 @@
    All checks live in the database functions (portal_login / portal_view / portal_decide / portal_sign_handover / portal_feedback, service role only);
    this layer only validates the shape of the input and never echoes secrets. */
 
-export type Rpc = (fn: 'portal_login' | 'portal_view' | 'portal_decide' | 'portal_sign_handover' | 'portal_feedback' | 'portal_message', args: Record<string, unknown>) => Promise<unknown>
+export type Rpc = (fn: string, args: Record<string, unknown>) => Promise<unknown>
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
   'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Cache-Control': 'no-store', 'Content-Type': 'application/json', 'Referrer-Policy': 'no-referrer' }
@@ -17,12 +17,15 @@ const hex = (v: unknown, len: number) => typeof v === 'string' && v.length === l
 const uuid = (v: unknown) => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)
 const text = (v: unknown, max: number) => typeof v === 'string' ? v.slice(0, max) : ''
 
-export function createPortalHandler(rpc: Rpc) {
+/* I18N-02: AI translation of leftover words for a person with a valid portal session */
+export type Translate = (texts: string[], to: 'cz' | 'ua') => Promise<Record<string, string>>
+
+export function createPortalHandler(rpc: Rpc, translate?: Translate) {
   return async (req: Request): Promise<Response> => {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors })
     if (req.method !== 'POST') return json(405, { status: 'invalid' })
     let body: Record<string, unknown>
-    try { const raw = await req.text(); if (raw.length > 4000) return json(413, { status: 'invalid' }); body = JSON.parse(raw) } catch { return json(400, { status: 'invalid' }) }
+    try { const raw = await req.text(); if (raw.length > 16000) return json(413, { status: 'invalid' }); body = JSON.parse(raw) } catch { return json(400, { status: 'invalid' }) }
     if (!body || typeof body !== 'object') return json(400, { status: 'invalid' })
     try {
       if (body.action === 'login') {
@@ -62,6 +65,13 @@ export function createPortalHandler(rpc: Rpc) {
         const id = typeof body.id === 'string' && /^[0-9a-f-]{36}$/.test(body.id) ? body.id : null
         if (!id) return json(200, { status: 'invalid' })
         return json(200, await rpc('portal_sc_sign', { p_session: body.session, p_invoice: id, p_ico: text(body.ico, 8), p_address: text(body.address, 200), p_bank: text(body.bank, 60) }))
+      }
+      if (body.action === 'translate') {
+        const texts = Array.isArray(body.texts) ? [...new Set(body.texts.filter((t): t is string => typeof t === 'string' && t.trim().length > 1 && t.length <= 200).map(t => t.trim()))].slice(0, 50) : []
+        if (!texts.length || !translate) return json(200, { translations: {} })
+        const ok = await rpc('portal_session_ok', { p_session: body.session })
+        if (ok !== true) return json(200, { status: 'expired' })
+        return json(200, { translations: await translate(texts, body.to === 'ua' ? 'ua' : 'cz') })
       }
       /* SHIFT-01: the subcontractor asks to move a deadline */
       if (body.action === 'sc_shift') {
