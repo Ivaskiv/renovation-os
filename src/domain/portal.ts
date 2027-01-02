@@ -20,7 +20,9 @@ export type PortalHandover = {
 export type WorkerMilestone = { id?: string; title: string; project: string; address: string | null; due: string | null; price_cents: number; status: 'planned' | 'submitted' | 'accepted' | 'rejected'; billed?: boolean }
 export type WorkerSub = { id?: string; title: string; project: string; address: string | null; status: string; price_cents: number; paid_cents: number; invoiced_cents: number }
 export type WorkerRequest = { kind: 'change' | 'extra'; text: string; what: string; status: string; at: string }
-export type WorkerView = { status: 'ok'; kind: 'worker'; company: string; name: string; days: { date: string; project: string; address: string | null; note: string | null }[]; milestones?: WorkerMilestone[]; subs?: WorkerSub[]; requests?: WorkerRequest[] }
+export type WorkerView = { status: 'ok'; kind: 'worker'; company: string; name: string; days: { date: string; project: string; address: string | null; note: string | null }[]; milestones?: WorkerMilestone[]; subs?: WorkerSub[]; requests?: WorkerRequest[]
+  profile?: { ico: string | null; address: string | null; bank: string | null }
+  invoices?: { id: string; number: string; amount_cents: number; status: string; signed_at: string | null; hash: string | null; doc: import('./scInvoice').ScInvoiceDoc }[] }
 /* SUB-CABINET: the milestone the subcontractor works on now — the first one not yet accepted, by deadline */
 export const currentMilestone = (ms: WorkerMilestone[]) => ms.filter(m => m.status !== 'accepted').sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999'))[0]
 export function subMoney(subs: WorkerSub[]) {

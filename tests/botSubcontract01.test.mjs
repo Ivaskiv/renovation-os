@@ -38,7 +38,7 @@ test('sc bot: etap hotový offers only open milestones; invoice only for accepte
   assert.deepEqual(inv[0].extra.reply_markup.inline_keyboard.map(r => r[0].callback_data), [`c:i:${packId(SUB)}:${packId(MS1)}`])
   await handleScCallback(d, 1, `c:i:${packId(SUB)}:${packId(MS1)}`, 'ua')
   const saved = await handleScText(d, 1, 'FV-2027-004', 'ua', false)
-  assert.deepEqual(calls.at(-1), ['invoice', SUB, 'milestone', MS1, 'FV-2027-004']); assert.match(saved[0].text, /передано власнику/)
+  assert.deepEqual(calls.at(-1), ['invoice', SUB, 'milestone', MS1, 'FV-2027-004']); assert.match(saved[0].text, /підготовлено.*підпишіть/)
   for (const row of inv[0].extra.reply_markup.inline_keyboard) assert.ok(Buffer.byteLength(row[0].callback_data) <= 64)
 })
 test('sc bot: extra work → addendum draft; owner buttons decide milestone, early invoice blocked', async () => {

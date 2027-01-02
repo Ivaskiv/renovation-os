@@ -133,3 +133,13 @@ test('SUB-CABINET-02: the subcontractor page acts through the same checked RPCs 
   assert.match(readFileSync(new URL('../supabase/functions/portal/core.ts', import.meta.url), 'utf8'), /portal_sc_action/)
   assert.match(readFileSync(new URL('../src/features/portal/SubCabinet.tsx', import.meta.url), 'utf8'), /act\('ready', now\.id\)/)
 })
+
+test('SUB-INVOICE-PDF: Czech invoice page, draft vs signed, fields to fill before signing', async () => {
+  const { scInvoiceHtml, missingForSign } = await import('../src/domain/scInvoice.ts')
+  const doc = { number: '1', issued: '2027-01-02', due: '2027-01-16', amount_cents: 1208000, currency: 'CZK', vs: '1', item: 'Demontáž — PILOT', project: 'P', address: 'Praha',
+    supplier: { name: 'Vira', ico: null, address: null, bank: '1/0100', vat: 'Není plátce DPH' }, buyer: { name: 'VIRASRO', ico: null, dic: null, address: '' } }
+  assert.deepEqual(missingForSign(doc), ['ico', 'address'])
+  const draft = scInvoiceHtml(doc, { at: null, by: null, hash: null }), signed = scInvoiceHtml(doc, { at: '2027-01-02T17:00:00Z', by: 'Vira', hash: 'ab12' })
+  assert.match(draft, /NÁVRH/); assert.match(signed, /Elektronicky podepsáno/); assert.match(signed, /ab12/); assert.match(signed, /12\s080,00 Kč/)
+  assert.doesNotMatch(signed, /[іїєґ]/i)
+})

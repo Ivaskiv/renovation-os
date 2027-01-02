@@ -68,7 +68,7 @@ export async function handleScText(d: ScDeps, chatId: number, text: string, lang
     const pending = await d.take(chatId)
     if (pending?.kind === 'invoice') {
       const r = await d.invoice(chatId, pending.payload.sub, pending.payload.kind as 'advance' | 'milestone', pending.payload.ms || null, text.trim().slice(0, 40))
-      if (r.status === 'ok') return [{ text: ua ? `🧾 Фактуру № ${r.number} на ${kc(r.amount ?? 0)} передано власнику. Строк оплати ${day(r.due ?? null)}. Я напишу, коли її підтвердять.` : `🧾 Faktura č. ${r.number} na ${kc(r.amount ?? 0)} předána majiteli. Splatnost ${day(r.due ?? null)}.`, extra: kb(lang) }]
+      if (r.status === 'ok') return [{ text: ua ? `🧾 Фактуру № ${r.number} на ${kc(r.amount ?? 0)} підготовлено (строк оплати ${day(r.due ?? null)}). Перевірте PDF і підпишіть у «📱 Застосунок» → «Мої фактури» — тоді її побачить власник.` : `🧾 Faktura č. ${r.number} na ${kc(r.amount ?? 0)} připravena (splatnost ${day(r.due ?? null)}). Zkontrolujte PDF a podepište v aplikaci → «Moje faktury».`, extra: kb(lang) }]
       return [{ text: ua ? 'Не вдалося записати фактуру. Спробуйте ще раз: «🧾 Моя фактура».' : 'Fakturu se nepodařilo zapsat. Zkuste znovu.', extra: kb(lang) }]
     }
     if (pending?.kind === 'extra') {

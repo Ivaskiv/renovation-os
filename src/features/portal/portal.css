@@ -67,3 +67,5 @@
 .pt-req li{display:flex;justify-content:space-between;gap:var(--space-2);font-size:var(--fs-sm)}
 .pt-req .pt-wait{color:var(--text-muted)}.pt-req .pt-ok{color:var(--success)}.pt-req .pt-reject{color:var(--danger)}
 .pt-days li.pt-cur{outline:2px solid var(--brand);border-radius:var(--radius-card)}
+.pt-doc{width:100%;height:calc(var(--space-5) * 30);border:1px solid var(--surface-3);border-radius:var(--radius-card);background:var(--surface)}
+.pt-link{border:0;background:none;padding:0;color:var(--brand);font:inherit;text-decoration:underline;cursor:pointer;text-align:left}
