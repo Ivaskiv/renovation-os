@@ -1,10 +1,12 @@
 /* Portal (customer / worker page opened from a link) — pure helpers shared by the page and the owner's link card. */
 export type PortalWork = { description?: unknown; quantity?: unknown; unit?: unknown; rate?: unknown; category?: unknown }
 export type PortalInvoice = { number: string; title: string; amount_cents: number; issued_on: string; due_on: string; paid_on: string | null; status: string; variable_symbol: string; period_month?: string | null }
+export type PortalAddendum = { id: string; code: string; title: string; cents: number; status: 'sent' | 'approved' | 'rejected'; reason: string | null; at: string }
 export type CustomerView = {
   status: 'ok'; kind: 'customer'; company: string
   project: { name: string; address: string | null; estimate_status: string; estimate_version: number; sent_at: string | null; approved_at: string | null; work_status: string; started_at: string | null; finished_at: string | null; price_cents: number | null }
   tax_mode: string | null; works: PortalWork[]; invoices: PortalInvoice[]
+  addenda?: PortalAddendum[]
   pay_to: { legal_name: string | null; ico: string | null; bank_account: string | null; iban: string | null } | null
   handovers?: PortalHandover[]
   /* LANG-01 / MSG-01 */

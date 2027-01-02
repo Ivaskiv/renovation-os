@@ -6,6 +6,7 @@ import { PortalMessages } from './PortalMessages'
 import { FeedbackDialog } from '../feedback/FeedbackDialog'
 import { WorkerIntro } from './WorkerIntro'
 import { SubCabinet } from './SubCabinet'
+import { PortalAddenda } from './PortalAddenda'
 import { useEffect, useState } from 'react'
 import { customerStep, groupWorks, invoiceState, sessionKey, msTitle, workerFortnight, type CustomerView, type PortalView, type WorkerView } from '../../domain/portal'
 import { portalCall, type Call } from './portalApi'
@@ -104,6 +105,7 @@ function Customer({ v, lang, today, session, call, reload }: { v: CustomerView; 
       <ol className="pt-steps">{steps.map((s, i) => <li key={s} className={i + 1 <= step ? 'done' : i + 1 === step + 1 ? 'next' : ''}><span>{i + 1 <= step ? '✓' : i + 1}</span>{s}</li>)}</ol>
       {msg && <p className="pt-ok" role="status">{msg}</p>}</section>
 
+    <PortalAddenda list={v.addenda ?? []} lang={lang} session={session} call={call} reload={reload} />
     <PortalHandovers list={v.handovers ?? []} lang={lang} session={session} call={call} reload={reload} />
     <PortalMessages list={v.messages ?? []} company={v.company} lang={lang} session={session} call={call} reload={reload} />
     {open.length > 0 && <section className="pt-card"><h2>{L('K úhradě', 'До оплати')}</h2>

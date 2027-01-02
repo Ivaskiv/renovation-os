@@ -4,6 +4,8 @@
    the 7:00 Telegram digest (the site stores a snapshot, the bot repeats it). */
 import { attentionText, type Attention } from './portfolio'
 import type { crewFacts } from './assistantFacts'
+import { waitingTasks, type Waiting } from './waiting'
+export type { Waiting } from './waiting'
 
 export type TaskGo = { project: string } | { section: 'shifts' | 'finance' | 'invoices' | 'reports' }
 export type DailyTask = { key: string; rank: number; ua: string; cz: string; go: TaskGo }
@@ -15,8 +17,8 @@ const MONTHS_CZ = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', '
 const kc = (n: number) => Math.round(n).toLocaleString('cs-CZ').replace(/\s/g, ' ') + ' Kč'
 const RANK: Record<Attention['kind'], number> = { overdue: 1, rejected: 3, start: 3, waiting: 6, noPrice: 8 }
 
-export function dailyTasks(a: { today: string; attention: readonly Attention[]; crew: Crew | null; unbilled: readonly string[]; noRate: readonly string[] }): DailyTask[] {
-  const out: DailyTask[] = []
+export function dailyTasks(a: { today: string; attention: readonly Attention[]; crew: Crew | null; unbilled: readonly string[]; noRate: readonly string[]; waiting?: readonly Waiting[] }): DailyTask[] {
+  const out: DailyTask[] = [...waitingTasks(a.waiting ?? [], a.today)]
   for (const x of a.attention) out.push({ key: `att:${x.kind}:${x.projectId}`, rank: RANK[x.kind], ua: `${x.projectName}: ${attentionText(x, true)}`, cz: `${x.projectName}: ${attentionText(x, false)}`, go: { project: x.projectId } })
   if (a.crew) {
     const thisMonth = a.today.slice(0, 7) + '-01'
